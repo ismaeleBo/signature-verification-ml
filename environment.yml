@@ -1,0 +1,32 @@
+# Ambiente del progetto. Ricreabile con:
+#   conda env create -f environment.yml
+#   conda activate signature-verification
+#
+# Python 3.10 come richiesto dal laboratorio del corso.
+# Canale conda-forge, coerente con l'installazione Miniforge.
+name: signature-verification
+
+channels:
+  - conda-forge
+
+dependencies:
+  # --- richiesti dal corso ---
+  - python=3.10
+  - numpy
+  - scipy
+  - matplotlib
+  - pandas
+  - sympy
+  - pytorch
+  - torchvision
+
+  # --- necessari per il progetto ---
+  - scikit-learn      # SVM, Random Forest, grid search, k-fold, metriche
+  - scikit-image      # soglia di Otsu, HOG
+  - pillow            # lettura PNG (grayscale, palette, RGBA)
+
+  # --- ambiente di lavoro ---
+  - jupyterlab
+  - ipywidgets
+  - tqdm
+  - pip

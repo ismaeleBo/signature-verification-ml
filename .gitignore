@@ -1,0 +1,28 @@
+# Dataset — non versionare: CEDAR, le firme del gruppo, gli array preprocessati
+data/*
+!data/.gitkeep
+
+# Gli split invece SI: sono l'artefatto di riproducibilita' del progetto
+!data/splits/
+data/splits/*
+!data/splits/*.json
+
+# Modelli e artefatti di training
+results/*.pt
+results/*.pth
+results/*.ckpt
+!results/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Ambiente e sistema
+.DS_Store
+.env

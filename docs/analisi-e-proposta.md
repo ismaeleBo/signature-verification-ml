@@ -10,14 +10,14 @@ Il corso è tenuto da Giovanni Maria Farinella e Rosario Leonardi (DMI, Universi
 
 ### Vincoli espliciti del progetto
 
-Da `Laboratorio fino a 23 Nov/Introduzione ai Laboratori di Machine Learning.pdf` e dal repository template indicato in quelle slide:
+Da `Laboratorio fino a 23 Nov/Introduzione ai Laboratori di Machine Learning.pdf` e dal materiale di laboratorio indicato in quelle slide:
 
 - Gruppi da 2–3 persone; il progetto **pesa il 50% del voto finale**; +2 punti bonus sul voto di laboratorio con almeno l'80% di presenze.
-- Si parte dal template GitHub `leonardirosario97/unict-ml-year-x-group-x`, creando un repository **privato** rinominato `unict-ml-year-XX-group-XX` e aggiungendo il docente come collaboratore. Struttura prevista: `data/`, `docs/`, `media/`, `notebooks/`, `results/`, `src/`.
+- Il codice va in un repository GitHub **privato**, con il docente fra i collaboratori. Struttura prevista: `data/`, `docs/`, `media/`, `notebooks/`, `results/`, `src/`.
 - Relazione in `docs/` (Markdown o PDF), **massimo 5000–6000 parole**, file multimediali in `media/`.
 - Il template della relazione prevede, in ordine: Abstract, Introduzione, Dataset, Metodologia, Esperimenti, **Demo**, Conclusioni, Appendici, Riferimenti.
 
-Due punti del template sono rilevanti per le scelte progettuali, e vanno letti come segnali di ciò che il docente si aspetta:
+Due punti delle istruzioni per la relazione sono rilevanti per le scelte progettuali, e vanno letti come segnali di ciò che il docente si aspetta:
 
 1. La sezione Dataset chiede esplicitamente di descrivere **"la parte di dati che il gruppo ha acquisito direttamente"**: come sono stati raccolti, con quali strumenti, quanti esempi, quali difficoltà. L'idea di aggiungere firme proprie non è un extra: è una voce del report.
 2. La sezione Demo chiede di descrivere **l'interfaccia grafica** e di includere screenshot. Una demo minima sembra attesa, non opzionale. Il progetto di esempio riportato nelle dispense (classificatore di risonanze magnetiche) include infatti una demo con GUI.
@@ -133,7 +133,7 @@ Il requisito da cui dipende tutto: le immagini devono essere **organizzate per f
 
 ### Sulle licenze, da chiarire prima di iniziare
 
-Questo è un punto su cui non posso dare una risposta definitiva e che vale la pena verificare, anche perché il corso include un seminario su *Data and AI Law*. I mirror Kaggle di CEDAR e BHSig260 dichiarano "Other (specified in description)" e la descrizione rimanda solo ai lavori originali; il mirror di ICDAR 2011 dichiara CC0, ma chi carica un mirror non può cambiare la licenza dell'originale. Per un uso didattico interno, con citazione delle fonti originali nella relazione, il rischio è basso; è comunque corretto citare i lavori originali (CEDAR: Kalera, Srihari, Xu; BHSig260: Pal et al.; SigComp 2011: Liwicki et al.) e non ridistribuire i dati nel repository del gruppo. Il `.gitignore` del template serve anche a questo: i dati stanno in `data/`, non su GitHub.
+Questo è un punto su cui non posso dare una risposta definitiva e che vale la pena verificare, anche perché il corso include un seminario su *Data and AI Law*. I mirror Kaggle di CEDAR e BHSig260 dichiarano "Other (specified in description)" e la descrizione rimanda solo ai lavori originali; il mirror di ICDAR 2011 dichiara CC0, ma chi carica un mirror non può cambiare la licenza dell'originale. Per un uso didattico interno, con citazione delle fonti originali nella relazione, il rischio è basso; è comunque corretto citare i lavori originali (CEDAR: Kalera, Srihari, Xu; BHSig260: Pal et al.; SigComp 2011: Liwicki et al.) e non ridistribuire i dati nel repository del gruppo. Il `.gitignore` serve anche a questo: i dati stanno in `data/`, non su GitHub.
 
 ### La scelta
 
@@ -328,7 +328,7 @@ Le fasi 1–3 sono condivise e vanno fatte insieme, perché da lì dipende tutto
 
 - La demo è obbligatoria, o la sezione del template è compilabile anche descrivendo un'interfaccia minima o un notebook?
 - Quanto conta la parte di dati raccolta dal gruppo? La sezione "Acquisizione del dataset" è un requisito o un'opzione?
-- È accettabile un progetto costruito su un benchmark di ricerca (CEDAR) invece che su uno dei dataset Kaggle elencati in `project_ideas.md`? La nota dice che ogni gruppo può cercare dataset autonomamente, ma vale la pena confermarlo.
+- È accettabile un progetto costruito su un benchmark di ricerca (CEDAR) invece che su uno dei dataset Kaggle suggeriti a lezione? Le indicazioni dicono che ogni gruppo può cercare dataset autonomamente, ma vale la pena confermarlo.
 - È ben visto introdurre metriche non viste a lezione (FAR/FRR/EER) e descrittori non visti (HOG), spiegandoli nella relazione?
 
 ### Decisioni che restano nostre
@@ -354,7 +354,6 @@ Tutti in `Appunti e dispense/Terzo Semestre/Machine Learning/`:
 - `Teoria/Teoria/` — slide per data: `done/05102026`, `done/12102026` (Basic Concepts), `done/16102026` (regressione), `23102026` (classificazione, regressione logistica, cross-entropy), `26102026` (multiclasse, overfitting, valutazione, softmax), `13112026` (decision tree, random forest, reti neurali).
 - `Machine-Learning.pdf` — appunti di E. Galiano e D. Trovato, UniCT DMI, A.A. 2025/2026, CC BY-SA 4.0: capitoli 5 (valutazione), 7 (decision tree), 8 (random forest), 9 (SVM), 10 (ensemble) e appendice A (progetto di esempio).
 - `Esami/scritto_2020_2021.txt` — tracce d'esame.
-- [leonardirosario97/unict-ml-year-x-group-x](https://github.com/leonardirosario97/unict-ml-year-x-group-x) — template del progetto, con `docs/report-template.md` e `project_ideas/project_ideas.md`.
 
 Non utilizzabili: `MachineLearning-2025.pdf` e `Machine Learning 2023.pdf` non sono stati estratti in modo leggibile. I PDF in `Teoria/Teoria/.../* - Apri con Google Crome.pdf` sono in buona parte immagini e ne ho letto solo i titoli e i frammenti di testo estraibili.
 
