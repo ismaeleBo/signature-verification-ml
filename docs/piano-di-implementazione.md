@@ -115,6 +115,8 @@ Queste asserzioni restano nel codice consegnato. Sono la prova, leggibile dal do
 
 ## Fase 3 — Baseline a soglia
 
+> **Stato: eseguita il 2026-11-25.** Risultati in [`../results/fase3-baseline.md`](../results/fase3-baseline.md). Migliore: **IoU sulle binarie con aggregazione per massimo**, EER **0,219** combinata, **0,140** sulle casuali, **0,296** sulle abili. È il pavimento che le Fasi 4 e 5 devono battere. Metriche riusabili in `src/evaluation.py`.
+
 **Cosa si fa**
 
 Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate della coppia e si sceglie una soglia sul **validation set**. Due righe di tabella quasi gratuite:

@@ -95,7 +95,7 @@ conda run -n signature-verification python -m src.figures
 | 0 — Verifica del dataset | fatta |
 | 1 — Preprocessing e split | fatta |
 | 2 — Generazione delle coppie | fatta |
-| 3 — Baseline a soglia | da fare |
+| 3 — Baseline a soglia | fatta |
 | 4 — Feature esplicite + SVM | da fare |
 | 5 — CNN a due rami | da fare |
 | 6 — Esperimenti di metodo | da fare |
