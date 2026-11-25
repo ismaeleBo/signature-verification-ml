@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from skimage.filters import threshold_otsu
-from skimage.morphology import remove_small_objects
+from skimage.morphology import remove_small_objects, skeletonize
 
 # Altezza x larghezza dell'immagine finale. Le firme sono piu' larghe che alte.
 TARGET_H = 128
@@ -163,7 +163,7 @@ def fit_pad(img: np.ndarray, h: int = TARGET_H, w: int = TARGET_W) -> np.ndarray
     return canvas
 
 
-def preprocess(path: Path) -> tuple[np.ndarray, np.ndarray, dict]:
+def preprocess(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
     """Esegue la catena su un file. Ritorna (grigio normalizzato, binaria, info).
 
     Le due uscite servono a scopi diversi:
@@ -172,7 +172,11 @@ def preprocess(path: Path) -> tuple[np.ndarray, np.ndarray, dict]:
       - `binary` butta via anche la texture ed e' immune per costruzione a
         qualunque differenza di intensita'. E' il controllo: se un modello
         va bene sulla grigia e male sulla binaria, la differenza misura
-        quanto stava usando l'intensita'.
+        quanto stava usando l'intensita';
+      - `skeleton` butta via anche lo spessore del tratto. La densita' di
+        inchiostro di una firma binaria e' lunghezza x spessore: sullo
+        scheletro lo spessore vale 1 ovunque, quindi resta solo la geometria.
+        E' il controllo sul canale "quanto inchiostro c'e'".
     """
     gray = to_gray(path)
     mask, thr = ink_mask(gray)
@@ -197,6 +201,7 @@ def preprocess(path: Path) -> tuple[np.ndarray, np.ndarray, dict]:
         warn.append("nessun inchiostro rilevato")
         return (np.zeros((TARGET_H, TARGET_W), np.float32),
                 np.zeros((TARGET_H, TARGET_W), np.float32),
+                np.zeros((TARGET_H, TARGET_W), np.float32),
                 {"otsu": thr, "ink_frac": ink_frac, "crop_w": 0, "crop_h": 0,
                  "n_blobs_kept": 0, "n_edge_lines": 0, "warning": "; ".join(warn)})
 
@@ -209,8 +214,13 @@ def preprocess(path: Path) -> tuple[np.ndarray, np.ndarray, dict]:
 
     gray_out = fit_pad(normalize_crop(g_crop, m_crop))
     bin_out = fit_pad(m_crop.astype(np.float32))
+    # scheletro: lo spessore del tratto diventa 1 px ovunque, resta solo la
+    # geometria. Serve a separare la forma dallo spessore, che varia di circa
+    # quattro volte fra le immagini (mediana 2,08 px) ed e' in parte un effetto
+    # della penna e della pressione piu' che della mano.
+    skel_out = skeletonize(fit_pad(m_crop.astype(np.float32)) > 0.5).astype(np.float32)
 
-    return gray_out, bin_out, {
+    return gray_out, bin_out, skel_out, {
         "otsu": thr, "ink_frac": ink_frac,
         "crop_w": int(r - l + 1), "crop_h": int(b - t + 1),
         "n_blobs_kept": n_blobs, "n_edge_lines": n_lines,
@@ -247,12 +257,14 @@ def run(raw_root: Path, out_dir: Path) -> None:
 
     gray_all = np.zeros((n, TARGET_H, TARGET_W), dtype=np.uint8)
     bin_all = np.zeros((n, TARGET_H, TARGET_W), dtype=np.uint8)
+    skel_all = np.zeros((n, TARGET_H, TARGET_W), dtype=np.uint8)
     metas: list[Meta] = []
 
     for i, (p, signer, label) in enumerate(items):
-        g, bw, info = preprocess(p)
+        g, bw, sk, info = preprocess(p)
         gray_all[i] = np.round(g * 255).astype(np.uint8)
         bin_all[i] = (bw > 0.5).astype(np.uint8) * 255
+        skel_all[i] = (sk > 0.5).astype(np.uint8) * 255
         with Image.open(p) as im:
             ow, oh = im.size
         metas.append(Meta(index=i, path=str(p.relative_to(raw_root)), signer=signer,
@@ -263,6 +275,7 @@ def run(raw_root: Path, out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     np.save(out_dir / "images_gray.npy", gray_all)
     np.save(out_dir / "images_bin.npy", bin_all)
+    np.save(out_dir / "images_skel.npy", skel_all)
     with open(out_dir / "manifest.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(asdict(metas[0]).keys()))
         w.writeheader()
@@ -273,6 +286,7 @@ def run(raw_root: Path, out_dir: Path) -> None:
     print(f"\nscritti in {out_dir}:")
     print(f"  images_gray.npy  {gray_all.shape} uint8")
     print(f"  images_bin.npy   {bin_all.shape} uint8")
+    print(f"  images_skel.npy  {skel_all.shape} uint8")
     print(f"  manifest.csv     {len(metas)} righe")
     print(f"\nimmagini con avvisi: {len(warned)}")
     for m in warned[:10]:

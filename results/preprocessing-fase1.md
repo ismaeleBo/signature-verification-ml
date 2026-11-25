@@ -44,8 +44,9 @@ Ogni operazione è calcolata **sulla singola immagine**, mai su statistiche del 
 | 5 | ridimensionamento a 128×256 con proporzioni conservate e padding | le 1.937 dimensioni originali distinte |
 | 6 | normalizzazione per-immagine fra carta e cuore del tratto | ciò che resta dell'intensità assoluta |
 
-Uscite in `data/processed/`: `images_gray.npy` e `images_bin.npy`, entrambi
-`(2640, 128, 256)` uint8, più `manifest.csv` con una riga per immagine
+Uscite in `data/processed/`: `images_gray.npy`, `images_bin.npy` e `images_skel.npy`
+(scheletro a 1 px, aggiunto dopo la diagnosi di Fase 3), tutti `(2640, 128, 256)` uint8,
+più `manifest.csv` con una riga per immagine
 (firmatario, etichetta, dimensioni originali, soglia di Otsu, frazione di inchiostro,
 dimensioni del ritaglio, componenti connesse, avvisi).
 

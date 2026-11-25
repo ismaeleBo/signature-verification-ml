@@ -111,3 +111,81 @@ IoU dà EER 0,220 sulle abili in validation e 0,296 in test. Cinquanta decisioni
 differenza su insiemi da 11 firmatari producono scarti di questa entità: è la ragione
 per cui l'esperimento E5 ripeterà tutto con tre seed diversi, e per cui due modelli
 distanti due o tre punti non andranno presentati come distinguibili.
+
+---
+
+# La soluzione
+
+Il controllo a densità appaiata *rileva* il problema. Non lo risolve. Quello che segue
+è il rimedio, con i numeri che lo giustificano.
+
+## Primo: qual è esattamente l'obiettivo
+
+Non eliminare la dipendenza dalla densità. Sarebbe sbagliato, perché **la densità non è
+un trucco**: l'artefatto di acquisizione è già stato rimosso in Fase 1 (un classificatore
+cieco alla forma, su immagini binarie, sta a 0,501, cioè al caso). Quello che resta è
+informazione legittima sullo scrivente — quanto preme, che penna usa, quanto è fitto il
+suo tratto.
+
+L'obiettivo è: **sapere quanta parte del risultato viene dalla densità, e assicurarsi che
+il modello non sia solo quella.**
+
+## Il meccanismo: scheletrizzare
+
+La densità di inchiostro in una firma binaria è *lunghezza del tratto × spessore del
+tratto*. Lo spessore misurato su CEDAR ha mediana **2,08 px** e varia da 1,17 a 5,03:
+quattro volte fra un'immagine e l'altra. È il canale fisico su cui chamfer e HOG si
+appoggiano.
+
+Scheletrizzando, lo spessore diventa 1 px ovunque e resta solo la geometria.
+
+| Variante | Comparatore | EER combinata | EER abili | EER a densità appaiata | Scarto |
+|---|---|---|---|---|---|
+| piena | chamfer | **0,130** | 0,186 | 0,187 | +0,057 |
+| piena | HOG coseno | **0,125** | 0,192 | 0,195 | +0,071 |
+| **scheletro** | chamfer | 0,145 | 0,201 | **0,179** | **+0,034** |
+| **scheletro** | HOG coseno | 0,144 | 0,211 | **0,179** | **+0,035** |
+
+Lo scheletro **dimezza la dipendenza** (+0,071 → +0,035) e **migliora l'EER a densità
+appaiata** (0,195 → 0,179), che è la misura onesta della capacità di confrontare forme.
+
+Costa 1,5–2 punti in aggregato. Non è un difetto del metodo: è la prova che lo spessore
+*conteneva* informazione vera sullo scrivente, non solo rumore. Togliendolo si perde
+qualcosa di reale.
+
+## La ricetta per le Fasi 4 e 5
+
+**1. Tre varianti, non una.** `images_gray.npy`, `images_bin.npy`, `images_skel.npy` sono
+ora tutte prodotte dal preprocessing. Ogni modello si addestra almeno su binaria e
+scheletro, e **la differenza fra le due è un risultato da riportare**: quantifica quanta
+parte della prestazione viene dallo spessore del tratto.
+
+**2. Vettore di feature diviso in blocchi.** In Fase 4 le feature si separano in:
+
+| Blocco | Contenuto |
+|---|---|
+| forma | HOG, chamfer, profili di proiezione, momenti normalizzati |
+| densità e dimensione | frazione di inchiostro, spessore medio, numero di componenti |
+
+Si addestrano **tre SVM**: solo forma, solo densità, entrambe. Quella su sola densità è
+il pavimento onesto; quella su sola forma è il risultato di forma; quella completa è il
+modello pratico. Tre righe di tabella invece di una, e il contributo diventa esplicito
+invece che nascosto.
+
+**3. La regola di scelta, che è la parte che risolve davvero.** Fra due modelli candidati
+si sceglie guardando **l'EER a densità appaiata**, non quello aggregato. Un modello che
+vince in aggregato e perde lì non viene preferito.
+
+Senza questa regola, i punti 1 e 2 producono solo informazione. È il punto 3 che impedisce
+la scelta sbagliata — e senza il controllo avrei scelto HOG per il suo 0,125 aggregato
+senza accorgermi che un settimo di quel vantaggio svanisce quando la densità non aiuta più.
+
+**4. Allineare prima di confrontare.** Tre righe, due punti sulle abili. Per la CNN
+corrisponde a un'augmentation di traslazione contenuta.
+
+## Cosa NON faccio, e perché
+
+**Non normalizzo le immagini a densità costante** (dilatazione o erosione verso uno
+spessore target). Distruggerebbe lo spessore come segnale invece di isolarlo, e lo
+spessore è informazione reale sullo scrivente. Lo scheletro fa la stessa cosa in modo
+pulito e reversibile: la variante piena resta disponibile accanto.
