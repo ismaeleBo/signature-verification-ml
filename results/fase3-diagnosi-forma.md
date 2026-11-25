@@ -130,7 +130,65 @@ suo tratto.
 L'obiettivo è: **sapere quanta parte del risultato viene dalla densità, e assicurarsi che
 il modello non sia solo quella.**
 
-## Il meccanismo: scheletrizzare
+## Correzione: lo spessore è segnale vero, non va rimosso
+
+> Scritto dopo una verifica successiva, che ha ribaltato la conclusione di questa sezione.
+> Quanto segue sullo scheletro resta valido come **misura**; non va letto come un invito
+> a sostituire la rappresentazione.
+
+L'artefatto di acquisizione è un effetto di **sessione**: tutte le autentiche sono di
+dicembre 2003, tutte le falsificate di gennaio 2004. Ne segue una proprietà utile:
+
+| Condizione | Composizione | Sessioni | Stato |
+|---|---|---|---|
+| positive | autentica–autentica | dic vs dic | **pulita** |
+| negative casuali | autentica–autentica | dic vs dic | **pulita** |
+| negative abili | autentica–falsificazione | dic vs gen | contaminata |
+
+La condizione *positive contro negative casuali* è quindi **libera dall'artefatto per
+costruzione**: entrambe le immagini di ogni coppia vengono sempre dalla stessa sessione.
+Lì si può misurare onestamente se spessore e pressione portano informazione sullo
+scrivente.
+
+Su validation, con aggregazione per massimo:
+
+| Comparatore | EER condizione pulita | AUC pulita | EER condizione contaminata |
+|---|---|---|---|
+| HOG su grigio | **0,028** | 0,995 | 0,178 |
+| HOG su binaria | 0,038 | 0,995 | 0,192 |
+| HOG su scheletro | 0,042 | 0,987 | 0,211 |
+| **solo spessore del tratto** | **0,230** | **0,862** | 0,353 |
+| **solo pressione** (intensità media dentro il tratto) | **0,258** | **0,832** | 0,368 |
+| solo variabilità della pressione | 0,334 | 0,740 | 0,355 |
+
+Lo spessore **da solo**, senza nessuna informazione di forma e dove l'artefatto non può
+agire, raggiunge EER 0,230 e AUC 0,862. La pressione da sola 0,258 e 0,832. Sono lontani
+dal caso: **sono informazione reale sullo scrivente**, non scanner.
+
+Spessore e pressione variano in modo sostanziale fra le immagini — spessore da 1,17 a
+5,03 px, intensità media nel tratto da 0,518 a 0,827 — e quella variazione è in buona
+parte la mano, non la macchina.
+
+**Conseguenza: lo scheletro non sostituisce niente.** Resta come terza variante e come
+controllo: la differenza fra piena e scheletro *misura* quanto una prestazione dipende
+dallo spessore. Usarlo come rappresentazione principale butterebbe via un canale che
+vale, da solo, AUC 0,862.
+
+### Il limite che resta, e che va dichiarato
+
+Sulla condizione pulita possiamo fidarci di spessore e pressione. Sulle **falsificazioni
+abili** — cioè sul problema che conta — le due immagini vengono da sessioni diverse, e
+lì un guadagno dovuto a spessore o intensità **non è attribuibile**: può essere la mano
+o può essere lo scanner. Con CEDAR non si separa.
+
+Esiste però un esperimento che lo separa, ed è già in programma: la **Fase 7**, le firme
+raccolte dal gruppo. Se autentiche e falsificazioni reciproche vengono acquisite **in una
+sola sessione**, quel piccolo dataset non ha alcun confondimento, e diventa il test pulito
+di quanto spessore e pressione aiutino sulle falsificazioni abili. Vale la pena progettare
+l'acquisizione con questo obiettivo esplicito: stessa penna, stessa carta, stessa
+scansione, tutto in una volta.
+
+## La scheletrizzazione come misura
 
 La densità di inchiostro in una firma binaria è *lunghezza del tratto × spessore del
 tratto*. Lo spessore misurato su CEDAR ha mediana **2,08 px** e varia da 1,17 a 5,03:
@@ -155,17 +213,21 @@ qualcosa di reale.
 
 ## La ricetta per le Fasi 4 e 5
 
-**1. Tre varianti, non una.** `images_gray.npy`, `images_bin.npy`, `images_skel.npy` sono
-ora tutte prodotte dal preprocessing. Ogni modello si addestra almeno su binaria e
-scheletro, e **la differenza fra le due è un risultato da riportare**: quantifica quanta
-parte della prestazione viene dallo spessore del tratto.
+**1. Tre varianti, nessuna scartata.** `images_gray.npy`, `images_bin.npy`,
+`images_skel.npy` sono tutte prodotte dal preprocessing. Lo scheletro è un **controllo**,
+non la rappresentazione preferita: la differenza fra piena e scheletro quantifica quanta
+prestazione viene dallo spessore, che è un canale legittimo da AUC 0,862 e non va
+eliminato.
 
 **2. Vettore di feature diviso in blocchi.** In Fase 4 le feature si separano in:
 
 | Blocco | Contenuto |
 |---|---|
 | forma | HOG, chamfer, profili di proiezione, momenti normalizzati |
-| densità e dimensione | frazione di inchiostro, spessore medio, numero di componenti |
+| densità, spessore e pressione | frazione di inchiostro, spessore medio del tratto, intensità media e deviazione standard dentro il tratto, numero di componenti |
+
+Il secondo blocco **va incluso**: misurato dove l'artefatto non può agire, vale da solo
+EER 0,230. Non è un trucco da rimuovere, è una famiglia di feature da dichiarare.
 
 Si addestrano **tre SVM**: solo forma, solo densità, entrambe. Quella su sola densità è
 il pavimento onesto; quella su sola forma è il risultato di forma; quella completa è il
