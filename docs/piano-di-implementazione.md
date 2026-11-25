@@ -80,6 +80,8 @@ Il punto 2 ha ora una **seconda motivazione**, emersa dall'inventario: la binari
 
 ## Fase 2 — Generazione delle coppie
 
+> **Stato: eseguita il 2026-11-25.** Codice in `src/pairs.py`, verifica in [`../notebooks/02-coppie.ipynb`](../notebooks/02-coppie.ipynb), conteggi in [`../results/conteggi-coppie.csv`](../results/conteggi-coppie.csv). Enumerazione coincidente con le formule, tutte le asserzioni passate, più una verifica indipendente calcolata dal manifest invece che dallo split. Training: **18.216 coppie bilanciate 1:1**. Validation e test: **737 decisioni ciascuno** (209 positive, 264 negative abili, 264 negative casuali), 3.685 confronti query-riferimento. Il controllo `leaky_pairs()` per l'esperimento E1 è pronto e condivide 1.986 immagini fra i due insiemi, come deve.
+
 La fase più corta e la più importante. Qui si decide se il progetto è valido.
 
 **Cosa si fa**
