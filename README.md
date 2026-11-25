@@ -43,6 +43,8 @@ Dataset: **CEDAR**, 55 firmatari, 24 firme autentiche e 24 falsificazioni abili 
 | [`docs/piano-di-implementazione.md`](docs/piano-di-implementazione.md) | Piano di lavoro in dieci fasi |
 | [`results/inventario-cedar.md`](results/inventario-cedar.md) | Verifica del dataset sui file reali |
 | [`results/preprocessing-fase1.md`](results/preprocessing-fase1.md) | Preprocessing, misura dell'artefatto di acquisizione, split |
+| [`results/fase3-baseline.md`](results/fase3-baseline.md) | Baseline a soglia: il pavimento da battere |
+| [`results/fase3-diagnosi-forma.md`](results/fase3-diagnosi-forma.md) | Forma, spessore o densità: che cosa distingue davvero due firme |
 
 ## Ambiente
 

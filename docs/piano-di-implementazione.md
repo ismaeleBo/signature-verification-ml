@@ -115,7 +115,7 @@ Queste asserzioni restano nel codice consegnato. Sono la prova, leggibile dal do
 
 ## Fase 3 — Baseline a soglia
 
-> **Stato: eseguita il 2026-11-25.** Risultati in [`../results/fase3-baseline.md`](../results/fase3-baseline.md). Migliore: **IoU sulle binarie con aggregazione per massimo**, EER **0,219** combinata, **0,140** sulle casuali, **0,296** sulle abili. È il pavimento che le Fasi 4 e 5 devono battere. Metriche riusabili in `src/evaluation.py`.
+> **Stato: eseguita il 2026-11-25.** Risultati in [`../results/fase3-baseline.md`](../results/fase3-baseline.md), con lo studio di approfondimento in [`../results/fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md), che ha cambiato le scelte della Fase 4 e il protocollo della Fase 7. Migliore: **IoU sulle binarie con aggregazione per massimo**, EER **0,219** combinata, **0,140** sulle casuali, **0,296** sulle abili. È il pavimento che le Fasi 4 e 5 devono battere. Metriche riusabili in `src/evaluation.py`.
 
 **Cosa si fa**
 
@@ -140,10 +140,18 @@ Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate 
 
 **Cosa si fa**
 
-Per ogni **singola firma**, un vettore di feature:
+> **Rivisto dopo lo studio di Fase 3** ([`../results/fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md)): il vettore va diviso in due blocchi e si addestrano tre SVM, perché spessore e pressione valgono da soli AUC 0,862 dove l'artefatto non può agire, e vanno dichiarati invece che nascosti o rimossi.
 
-- geometriche e statistiche: rapporto d'aspetto, densità di inchiostro, centroide, momenti centrali, numero di componenti connesse, spessore medio del tratto, profili di proiezione orizzontale e verticale
-- HOG, come descrittore di forma locale
+Per ogni **singola firma**, un vettore di feature diviso in due blocchi:
+
+| Blocco | Contenuto |
+|---|---|
+| **forma** | HOG, chamfer, profili di proiezione orizzontale e verticale, momenti centrali normalizzati, rapporto d'aspetto, centroide |
+| **spessore, pressione e densità** | frazione di inchiostro, spessore medio del tratto, intensità media e deviazione standard **dentro** il tratto, numero di componenti connesse |
+
+Si addestrano **tre SVM**: solo forma, solo spessore/pressione, entrambe. La seconda è il pavimento onesto, la prima il risultato di forma, la terza il modello pratico.
+
+Le immagini vanno **allineate sui centroidi prima del confronto**: costa tre righe e vale due punti sulle falsificazioni abili, misurato in Fase 3.
 
 Per ogni **coppia**, la rappresentazione è il valore assoluto della differenza, `|f_a − f_b|`: la *dichotomy transformation*. Due proprietà che vanno dette in relazione: è **simmetrica per costruzione**, quindi la decisione non dipende dall'ordine; e **non contiene l'identità del firmatario**, quindi questo modello non può barare nemmeno volendo. È per questo che è il controllo della Fase 6.
 
@@ -217,6 +225,7 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 | E3 | Firmatari **visti** contro **non visti**, stesso modello addestrato | La misura diretta della generalizzazione writer-independent, sui vostri dati | 1 mezza giornata |
 | E4 | Prestazioni al variare del numero di **riferimenti** registrati (1, 3, 5, 10) e della regola di aggregazione (media, massimo, minimo) | Che il sistema ha un costo di registrazione e qual è | 1 mezza giornata |
 | E5 | Ripetizione con **3 seed di split diversi**, media e dispersione | Che due modelli distanti due punti percentuali non sono distinguibili su 11 firmatari di test | 1 mezza giornata |
+| E7 | Riportare per ogni modello la **condizione pulita** (positive contro negative casuali, dove entrambe le immagini vengono da dicembre 2003) accanto a quella contaminata, e l'**EER a densità appaiata** | La prima è l'unica condizione in cui i numeri sono interpretabili senza riserve sull'artefatto di sessione; la seconda dice se il modello si appoggia alla quantità di inchiostro | già nel codice |
 | E6 ✅ | *Già eseguito in Fase 1.* Classificatore sulle **sole statistiche globali di intensità** (media, deviazione standard, livelli distinti, densità di inchiostro), senza nessuna informazione di forma | Misura la dimensione dell'artefatto di sessione: se separa le classi meglio del caso, quanto del risultato non viene dalla scrittura. **Misurato**: originali 1,000 — la sola media dei pixel ne dà 0,973 — preprocessate grigie 0,729, binarizzate 0,501 (il caso). Da ripetere sui modelli veri | fatto |
 
 **Metriche.** Le standard come principali — accuracy, precision, recall, F1, matrice di confusione — più una sezione dedicata a **FAR, FRR ed EER** con la curva al variare della soglia. Qui la formulazione a coppie paga: c'è **un solo parametro operativo**, quindi l'EER è ben definito senza congelare niente di arbitrario, e i numeri sono confrontabili con la letteratura su CEDAR. Mezza pagina di relazione spiega cosa sono e perché in questo dominio accettare una falsificazione costa più che rifiutare una firma vera.
@@ -239,13 +248,16 @@ Il template chiede esplicitamente, nella sezione *Dataset*, di descrivere **"la 
 
 **Ed è anche la dimostrazione più convincente possibile della formulazione scelta**: firmatari che il modello non ha mai visto, acquisiti da voi, riconosciuti senza un solo riaddestramento.
 
+> **La Fase 7 è diventata un esperimento, non solo una raccolta dati.** Lo studio di Fase 3 ha lasciato una domanda che CEDAR non può chiudere: sulle falsificazioni abili, spessore e pressione aiutano perché sono la mano del falsario, o perché autentiche e falsificazioni sono state scansionate in due sessioni diverse? Se le firme del gruppo vengono acquisite **tutte in una sola sessione**, quel dataset non ha alcun confondimento e risponde. È il motivo per cui il punto 3 qui sotto non è un dettaglio.
+
 **Protocollo**
 
 1. Ogni membro del gruppo produce un numero fissato di firme autentiche — 20 è un buon numero — in una sola sessione, con la stessa penna.
 2. **Falsificazioni mutue**: ciascuno imita le firme degli altri, avendo l'originale sotto gli occhi. Sono falsificazioni abili vere, non casuali.
-3. **Scansione, non fotografia.** Il modello è addestrato su scansioni uniformi: ombre, prospettiva e messa a fuoco di una foto da telefono lo portano fuori distribuzione, e il calo sarebbe un artefatto di acquisizione scambiato per un limite del metodo. Se si usa il telefono, va usata un'app di scansione con raddrizzamento, e va detto in relazione.
-4. Stessa risoluzione e stesso formato di CEDAR, foglio bianco, firme ben separate.
-5. Stessa catena di preprocessing della Fase 1, senza eccezioni.
+3. **Tutto in una sola sessione, autentiche e falsificazioni insieme.** Stessa penna, stessa carta, stessa scansione, stesse impostazioni, stesso giorno. È la condizione che elimina il confondimento che CEDAR ha, e che rende questo piccolo dataset capace di rispondere a una domanda su cui il benchmark è muto.
+4. **Scansione, non fotografia.** Il modello è addestrato su scansioni uniformi: ombre, prospettiva e messa a fuoco di una foto da telefono lo portano fuori distribuzione, e il calo sarebbe un artefatto di acquisizione scambiato per un limite del metodo. Se si usa il telefono, va usata un'app di scansione con raddrizzamento, e va detto in relazione.
+5. Stessa risoluzione e stesso formato di CEDAR, foglio bianco, firme ben separate.
+6. Stessa catena di preprocessing della Fase 1, senza eccezioni.
 
 **Nota sui dati personali**: le firme sono dei membri del gruppo, che sono gli autori della relazione, e questo è il caso più semplice. Non raccogliete firme di terzi senza il loro consenso esplicito, e non committate firme di persone esterne al gruppo in un repository, anche privato.
 

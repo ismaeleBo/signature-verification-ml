@@ -1,6 +1,15 @@
-comparatore,EER combinata,AUC combinata,EER solo casuali,AUC solo casuali,EER solo abili,AUC solo abili,EER densita appaiata
-ink (nessuna forma),0.3356,0.737,0.2432,0.8366,0.4036,0.6374,0.4709
-iou,0.1714,0.9086,0.0909,0.9679,0.2199,0.8493,0.1624
-iou allineato,0.1437,0.9322,0.0804,0.9771,0.2009,0.8873,0.1341
-chamfer,0.1299,0.9329,0.0485,0.9919,0.1861,0.8739,0.187
-hog coseno,0.1247,0.9387,0.0381,0.9952,0.1923,0.8822,0.1952
+comparatore,esperimento,AUC combinata,AUC contaminata (pos vs abili),AUC pulita (pos vs casuali),EER combinata,EER contaminata (pos vs abili),EER densita appaiata,EER pulita (pos vs casuali),scarto densita
+ink (nessuna forma),"A. Comparatori di forma, su immagine piena",0.737,0.6374,0.8366,0.3356,0.4036,0.4709,0.2432,0.1353
+iou,"A. Comparatori di forma, su immagine piena",0.9086,0.8493,0.9679,0.1714,0.2199,0.1624,0.0909,-0.009
+iou con centroidi allineati,"A. Comparatori di forma, su immagine piena",0.9322,0.8873,0.9771,0.1437,0.2009,0.1341,0.0804,-0.0096
+chamfer,"A. Comparatori di forma, su immagine piena",0.9329,0.8739,0.9919,0.1299,0.1861,0.187,0.0485,0.0571
+hog coseno,"A. Comparatori di forma, su immagine piena",0.9387,0.8822,0.9952,0.1247,0.1923,0.1952,0.0381,0.0705
+ink su scheletro,B. Le stesse misure sullo scheletro (spessore = 1 px ovunque),0.7548,0.7016,0.8081,0.316,0.3617,0.4839,0.2751,0.1679
+chamfer su scheletro,B. Le stesse misure sullo scheletro (spessore = 1 px ovunque),0.9233,0.8563,0.9903,0.1447,0.2009,0.1789,0.0485,0.0342
+hog coseno su scheletro,B. Le stesse misure sullo scheletro (spessore = 1 px ovunque),0.9284,0.8694,0.9874,0.1437,0.2113,0.1789,0.0424,0.0352
+solo spessore del tratto,"C. Spessore e pressione da soli, e le tre varianti a confronto",0.7806,0.6989,0.8623,0.3003,0.3532,0.313,0.2304,0.0127
+solo pressione (int. nel tratto),"C. Spessore e pressione da soli, e le tre varianti a confronto",0.7695,0.7072,0.8318,0.3108,0.3679,0.386,0.258,0.0752
+solo variabilita' della pressione,"C. Spessore e pressione da soli, e le tre varianti a confronto",0.721,0.7024,0.7395,0.3446,0.3551,0.3823,0.3341,0.0377
+hog su grigio,"C. Spessore e pressione da soli, e le tre varianti a confronto",0.9511,0.9076,0.9946,0.1152,0.1775,0.1706,0.0276,0.0554
+hog su binaria,"C. Spessore e pressione da soli, e le tre varianti a confronto",0.9387,0.8822,0.9952,0.1247,0.1923,0.1952,0.0381,0.0705
+hog su scheletro,"C. Spessore e pressione da soli, e le tre varianti a confronto",0.9284,0.8694,0.9874,0.1437,0.2113,0.1788,0.0424,0.0351
