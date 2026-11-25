@@ -66,6 +66,7 @@ Matrice di confusione, condizione combinata:
 | combinata | **0,219** |
 | falsificazioni casuali | **0,140** |
 | falsificazioni abili | **0,296** |
+| a densità appaiata | **0,231** |
 
 Il numero che conta è quello sulle **abili**: è il problema vero.
 
@@ -87,13 +88,17 @@ direzione è chiara.
 media assoluta fra pixel è dominata da quanto inchiostro c'è e da disallineamenti residui;
 IoU normalizza sull'unione e misura davvero una sovrapposizione.
 
-**4. Un avvertimento sulla condizione difficile.** Sulle abili, `ink` — che confronta
-solo la densità di inchiostro, senza sapere nulla di forma — arriva a EER 0,326 contro
-lo 0,296 di IoU. La differenza c'è ma è di tre punti. Vuol dire che sulle falsificazioni
-abili **il confronto di forma non sta ancora aggiungendo molto**, ed è esattamente il
-margine su cui i modelli delle Fasi 4 e 5 devono lavorare. Se una CNN arrivasse a 0,30
-sulle abili, non starebbe battendo una baseline di forma: starebbe pareggiando con un
-contatore di pixel.
+**4. Attenzione a come si leggono queste righe.** A prima vista `ink` con la media
+(0,326 sulle abili) sembra vicinissimo a IoU con il massimo (0,296). Il confronto però
+mette ciascuno con la propria aggregazione migliore: **a parità di aggregazione** il
+divario è di 7,4 punti sul test e di 18,4 su validation. Il confronto di forma sta
+aggiungendo parecchio.
+
+Che non si tratti di densità mascherata è verificato: nella colonna a densità appaiata
+`ink` crolla a 0,429 e 0,502, cioè al caso, mentre IoU regge a 0,231. L'approfondimento
+è in [`fase3-diagnosi-forma.md`](fase3-diagnosi-forma.md), che mostra anche come
+comparatori più tolleranti al disallineamento — centroidi allineati, chamfer, HOG —
+battano IoU in modo netto.
 
 ## Un controllo che è andato bene
 

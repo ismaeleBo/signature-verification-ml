@@ -179,12 +179,22 @@ def metrics_at(scores: np.ndarray, labels: np.ndarray, thr: float) -> Metrics:
 
 
 def evaluate(name: str, val_scores, val_labels, test_scores, test_labels,
-             test_kinds, aggregate: str = "mean") -> dict:
+             test_kinds, aggregate: str = "mean",
+             test_density_gap: np.ndarray | None = None) -> dict:
     """Valutazione completa di un modello. La soglia viene da validation.
 
     Riporta la condizione combinata e, separatamente, il caso facile
     (negative casuali) e quello difficile (negative abili): un numero solo
     nasconderebbe quale dei due problemi il modello sta risolvendo.
+
+    `test_density_gap` abilita una quarta condizione, **densita appaiata**:
+    il terzile di decisioni in cui le due immagini hanno quasi la stessa
+    densita di inchiostro. Li' un modello non puo' cavarsela confrontando
+    quanto inchiostro c'e', e deve guardare come e' distribuito. Un crollo
+    rispetto alla condizione combinata segnala che il modello si appoggiava
+    alla densita'; va pero' letto sapendo che quel sottoinsieme e' anche
+    intrinsecamente piu' difficile, perche' trattiene le negative piu'
+    insidiose.
     """
     thr = pick_threshold(val_scores, val_labels)
     out = {"modello": name, "aggregazione": aggregate, "soglia": round(thr, 6),
@@ -196,6 +206,9 @@ def evaluate(name: str, val_scores, val_labels, test_scores, test_labels,
         "solo_casuali": pos | (test_kinds == "negativa_casuale"),
         "solo_abili": pos | (test_kinds == "negativa_abile"),
     }
+    if test_density_gap is not None:
+        cut = np.quantile(test_density_gap, 1 / 3)
+        conditions["densita_appaiata"] = test_density_gap <= cut
     for cname, mask in conditions.items():
         m = metrics_at(test_scores[mask], test_labels[mask], thr)
         e, _ = eer(test_scores[mask], test_labels[mask])

@@ -1,0 +1,113 @@
+# La forma non serve, o IoU la misura male?
+
+Approfondimento della Fase 3, eseguito il 2026-11-25.
+Codice: [`src/shape_check.py`](../src/shape_check.py). Dati: [`fase3-diagnosi-forma.csv`](fase3-diagnosi-forma.csv).
+
+**Tutto su validation.** Il test set è stato aperto una volta in Fase 3 e non si riapre
+per una diagnosi: sarebbe esattamente il riuso ripetuto del test che il piano elenca
+fra le fonti di leakage.
+
+## Prima di tutto: una correzione
+
+Nel riassunto della Fase 3 avevo scritto che sulle falsificazioni abili `ink` arriva a
+EER 0,326 contro lo 0,296 di IoU, "tre punti", concludendo che il confronto di forma
+non stesse aggiungendo molto.
+
+**Il confronto era sbagliato.** Mettevo `ink` con la *sua* aggregazione migliore (media)
+contro IoU con la *sua* (massimo). A parità di aggregazione il quadro cambia:
+
+| Confronto | `ink` | `iou` | Divario |
+|---|---|---|---|
+| test, aggregazione massimo | 0,370 | 0,296 | 7,4 punti |
+| validation, aggregazione massimo | 0,404 | 0,220 | **18,4 punti** |
+
+La forma sta aggiungendo parecchio. Il "rischio che il modello guardi solo la densità
+globale" era la domanda giusta da porsi, ma i tre punti non erano la prova che quel
+rischio si fosse realizzato.
+
+## Il controllo che risolve la questione
+
+Si valuta sul solo terzile di decisioni in cui le due immagini hanno **densità di
+inchiostro quasi identica** (differenza ≤ 0,0068). Lì confrontare quanto inchiostro c'è
+non può aiutare nessuno: chi regge sta usando come l'inchiostro è distribuito.
+
+Sul test set, con il controllo ora integrato in `evaluate()`:
+
+| Comparatore | EER combinata | EER a densità appaiata | Lettura |
+|---|---|---|---|
+| `ink` (massimo) | 0,333 | **0,502** | il caso: crolla, come deve |
+| `ink` (media) | 0,297 | **0,429** | crolla |
+| `iou` (massimo) | 0,219 | **0,231** | **regge**: un punto di differenza |
+
+IoU non si stava appoggiando alla densità. Il controllo è ora una **condizione standard**
+di `src/evaluation.py`: ogni modello dalla Fase 4 in poi la riporta senza che nessuno
+debba ricordarsene.
+
+## Ma IoU resta un cattivo strumento
+
+Il problema vero è un altro: IoU pretende sovrapposizione **pixel-esatta** fra tratti
+spessi pochi pixel, che una mano non riproduce mai identici. Due firme autentiche della
+stessa persona, dopo ritaglio e ridimensionamento, restano disallineate di qualche pixel,
+e IoU le punisce come se fossero diverse.
+
+Comparatori più tolleranti, tutti su validation con aggregazione per massimo:
+
+| Comparatore | EER comb | EER abili | EER casuali | AUC | **EER a densità appaiata** |
+|---|---|---|---|---|---|
+| `ink` — nessuna forma | 0,336 | 0,404 | 0,243 | 0,737 | 0,471 |
+| `iou` | 0,171 | 0,220 | 0,091 | 0,909 | 0,162 |
+| `iou` con centroidi allineati | 0,144 | 0,201 | 0,080 | 0,932 | **0,134** |
+| `chamfer` | **0,130** | **0,186** | 0,049 | 0,933 | 0,187 |
+| HOG, similarità coseno | **0,125** | 0,192 | **0,038** | **0,939** | 0,195 |
+
+- **Allineare i centroidi** costa tre righe e guadagna 2 punti sulle abili. Il
+  disallineamento era un costo reale, non un dettaglio.
+- **Chamfer** dà credito parziale ai quasi-centri invece di azzerarli: 0,186 sulle abili,
+  il migliore.
+- **HOG** domina sulle casuali (0,038) ed è il migliore in aggregato. È anche
+  l'anteprima della Fase 4, dove entra nel vettore di feature.
+
+## Il risultato più interessante, e inatteso
+
+Guardando l'ultima colonna, **la classifica si rovescia**. I due comparatori migliori in
+aggregato sono i due che peggiorano di più quando la densità non può più aiutare:
+
+| Comparatore | EER comb | EER dens. appaiata | Variazione |
+|---|---|---|---|
+| `iou` allineato | 0,144 | 0,134 | **migliora** |
+| `iou` | 0,171 | 0,162 | **migliora** |
+| `chamfer` | 0,130 | 0,187 | peggiora di 5,7 punti |
+| HOG coseno | 0,125 | 0,195 | peggiora di 7,0 punti |
+
+Ha una spiegazione meccanica: la distanza di chamfer è una media sui pixel di inchiostro,
+quindi quanto inchiostro c'è entra nel punteggio; e il coseno fra HOG normalizza la
+lunghezza complessiva ma non la quantità di tratto in ciascuna cella.
+
+**Una cautela sulla lettura.** Il sottoinsieme a densità appaiata non è solo "senza
+densità": è anche intrinsecamente **più difficile**, perché fra le negative trattiene
+quelle che si somigliano di più. Parte del peggioramento è cambio di popolazione, non
+dipendenza dalla densità. Il fatto che IoU *migliori* su un sottoinsieme più difficile,
+mentre chamfer e HOG peggiorano, resta però un segnale: i due si appoggiano a qualcosa
+che lì viene a mancare.
+
+## Cosa cambia per le Fasi 4 e 5
+
+1. **Il controllo a densità appaiata è ora standard** in `evaluate()`. Ogni modello lo
+   riporta, e se un modello va forte in aggregato e male lì, lo sappiamo subito invece
+   di scoprirlo all'esame.
+2. **Allineare prima di confrontare.** Tre righe, due punti. Vale anche per la CNN, dove
+   corrisponde a una augmentation di traslazione contenuta.
+3. **`ink` resta in tabella** come pavimento senza forma. È il termine di paragone che
+   rende leggibile ogni altro numero.
+4. **Nel vettore di feature della Fase 4**, le feature di densità vanno tenute — sono
+   segnale legittimo, non un trucco — ma servirà un'**ablation** che le rimuove, per
+   dichiarare quanta parte del risultato dipende da loro.
+5. **HOG e chamfer entrano come feature**, non come modello: già da soli battono IoU in
+   aggregato, e una SVM che li combina con le feature geometriche dovrebbe fare di più.
+
+## Nota sulla varianza
+
+IoU dà EER 0,220 sulle abili in validation e 0,296 in test. Cinquanta decisioni di
+differenza su insiemi da 11 firmatari producono scarti di questa entità: è la ragione
+per cui l'esperimento E5 ripeterà tutto con tre seed diversi, e per cui due modelli
+distanti due o tre punti non andranno presentati come distinguibili.

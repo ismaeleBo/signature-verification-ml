@@ -1,0 +1,6 @@
+comparatore,EER combinata,AUC combinata,EER solo casuali,AUC solo casuali,EER solo abili,AUC solo abili,EER densita appaiata
+ink (nessuna forma),0.3356,0.737,0.2432,0.8366,0.4036,0.6374,0.4709
+iou,0.1714,0.9086,0.0909,0.9679,0.2199,0.8493,0.1624
+iou allineato,0.1437,0.9322,0.0804,0.9771,0.2009,0.8873,0.1341
+chamfer,0.1299,0.9329,0.0485,0.9919,0.1861,0.8739,0.187
+hog coseno,0.1247,0.9387,0.0381,0.9952,0.1923,0.8822,0.1952

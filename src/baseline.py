@@ -73,6 +73,12 @@ def main() -> None:
     test = eval_decisions(split, "test", seed=42)
     yv, yt, kt = labels_of(val), labels_of(test), kinds_of(test)
 
+    # divario di densita' di inchiostro per decisione, per il controllo standard
+    _bin = np.load(PROC / "images_bin.npy").astype(np.float32) / 255.0
+    _ink = _bin.reshape(len(_bin), -1).mean(axis=1)
+    gap_t = np.array([np.mean([abs(_ink[d.query] - _ink[r]) for r in d.references])
+                      for d in test])
+
     print(f"validation: {len(val)} decisioni   test: {len(test)} decisioni")
 
     rows = []
@@ -87,12 +93,14 @@ def main() -> None:
                 name = f"{dname} su {variant} ({agg})"
                 sv = score_decisions(val, fn, agg)
                 st = score_decisions(test, fn, agg)
-                res = evaluate(name, sv, yv, st, yt, kt, aggregate=agg)
+                res = evaluate(name, sv, yv, st, yt, kt, aggregate=agg,
+                               test_density_gap=gap_t)
                 comb = res["condizioni"]["combinata"]
                 rows.append({"modello": f"{dname}_{variant}", "aggregazione": agg,
                              "soglia": res["soglia"],
                              **{f"{k}_{c}": res["condizioni"][c][k]
-                                for c in ("combinata", "solo_abili", "solo_casuali")
+                                for c in ("combinata", "solo_abili", "solo_casuali",
+                                          "densita_appaiata")
                                 for k in ("accuracy", "f1", "FAR", "FRR", "EER", "AUC")}})
                 if best is None or comb["EER"] < best[0]:
                     best = (comb["EER"], name, res, sv, yv, st, yt)
@@ -105,11 +113,12 @@ def main() -> None:
         w.writeheader(); w.writerows(rows)
 
     print(f"\n{'modello':16s} {'agg':6s} {'EER comb':>9s} {'EER abili':>10s} "
-          f"{'EER casuali':>12s} {'AUC comb':>9s}")
-    print("-" * 68)
+          f"{'EER casuali':>12s} {'AUC comb':>9s} {'EER dens.app.':>14s}")
+    print("-" * 84)
     for r in sorted(rows, key=lambda x: x["EER_combinata"]):
         print(f"{r['modello']:16s} {r['aggregazione']:6s} {r['EER_combinata']:9.3f} "
-              f"{r['EER_solo_abili']:10.3f} {r['EER_solo_casuali']:12.3f} {r['AUC_combinata']:9.3f}")
+              f"{r['EER_solo_abili']:10.3f} {r['EER_solo_casuali']:12.3f} "
+              f"{r['AUC_combinata']:9.3f} {r['EER_densita_appaiata']:14.3f}")
 
     _, name, res, sv, yv, st, yt = best
     print_report(res)
