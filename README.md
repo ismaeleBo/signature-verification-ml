@@ -45,6 +45,7 @@ Dataset: **CEDAR**, 55 firmatari, 24 firme autentiche e 24 falsificazioni abili 
 | [`results/preprocessing-fase1.md`](results/preprocessing-fase1.md) | Preprocessing, misura dell'artefatto di acquisizione, split |
 | [`results/fase3-baseline.md`](results/fase3-baseline.md) | Baseline a soglia: il pavimento da battere |
 | [`results/fase3-diagnosi-forma.md`](results/fase3-diagnosi-forma.md) | Forma, spessore o densità: che cosa distingue davvero due firme |
+| [`results/fase4-svm.md`](results/fase4-svm.md) | Feature esplicite, SVM e Random Forest, con bootstrap sui firmatari |
 
 ## Ambiente
 
@@ -90,6 +91,26 @@ conda run -n signature-verification python -m src.artifact_check
 conda run -n signature-verification python -m src.figures
 ```
 
+```bash
+conda run -n signature-verification python -m src.baseline
+```
+
+```bash
+conda run -n signature-verification python -m src.shape_check
+```
+
+```bash
+conda run -n signature-verification python -m src.features
+```
+
+```bash
+conda run -n signature-verification python -m src.models_classic
+```
+
+Gli ultimi due sono la Fase 4: feature in circa 15 secondi, grid search e valutazione
+in circa 5 minuti. `--hog pieno` riproduce il primo tentativo con HOG non compresso
+(circa 25 minuti).
+
 ## Stato
 
 | Fase | Stato |
@@ -98,7 +119,7 @@ conda run -n signature-verification python -m src.figures
 | 1 — Preprocessing e split | fatta |
 | 2 — Generazione delle coppie | fatta |
 | 3 — Baseline a soglia | fatta |
-| 4 — Feature esplicite + SVM | da fare |
+| 4 — Feature esplicite + SVM | fatta, su validation |
 | 5 — CNN a due rami | da fare |
 | 6 — Esperimenti di metodo | da fare |
 | 7 — Acquisizione delle firme del gruppo | da fare |

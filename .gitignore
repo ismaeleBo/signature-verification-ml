@@ -11,6 +11,7 @@ data/splits/*
 results/*.pt
 results/*.pth
 results/*.ckpt
+results/models/
 !results/.gitkeep
 
 # Python

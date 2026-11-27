@@ -249,3 +249,75 @@ def plot_far_frr(scores, labels, thr, title: str, path: Path) -> None:
     ax.set_title(title); ax.legend(fontsize=8); ax.grid(alpha=.3)
     fig.tight_layout(); fig.savefig(path, dpi=140, bbox_inches="tight")
     plt.close(fig)
+
+
+# --------------------------------------------------------------------------
+# rapporto su validation (Fasi 4 e 5: il test si apre solo in Fase 6)
+# --------------------------------------------------------------------------
+
+VAL_CONDITIONS = ("combinata", "pulita", "abili", "densita_appaiata")
+
+
+def val_report(scores: np.ndarray, labels: np.ndarray, kinds: np.ndarray,
+               density_gap: np.ndarray) -> dict:
+    """EER e AUC per condizione, sul solo validation. Nessuna soglia.
+
+    Serve a confrontare modelli durante lo sviluppo senza toccare il test.
+    Riporta solo metriche indipendenti dalla soglia: una soglia scelta su
+    validation e valutata su validation darebbe accuracy ottimistiche.
+
+      combinata          tutte le decisioni
+      pulita             positive contro negative casuali: entrambe le
+                         immagini sono autentiche, quindi di dicembre 2003,
+                         e l'artefatto di sessione non puo' agire (E7)
+      abili              positive contro falsificazioni: sessioni diverse
+      densita_appaiata   il terzile con il minimo divario di inchiostro
+    """
+    pos = kinds == "positiva"
+    masks = {
+        "combinata": np.ones(len(labels), dtype=bool),
+        "pulita": pos | (kinds == "negativa_casuale"),
+        "abili": pos | (kinds == "negativa_abile"),
+        "densita_appaiata": density_gap <= np.quantile(density_gap, 1 / 3),
+    }
+    out = {}
+    for c, m in masks.items():
+        out[f"EER_{c}"] = round(eer(scores[m], labels[m])[0], 4)
+        out[f"AUC_{c}"] = round(auc_roc(scores[m], labels[m]), 4)
+    return out
+
+
+def bootstrap_eer_diff(scores_a: np.ndarray, scores_b: np.ndarray, labels: np.ndarray,
+                       groups: np.ndarray, mask: np.ndarray | None = None,
+                       n_boot: int = 2000, seed: int = 42) -> dict:
+    """Intervallo bootstrap dell'EER di A e della differenza A - B.
+
+    Si ricampionano i FIRMATARI registrati, non le decisioni: le decisioni
+    di uno stesso firmatario condividono i riferimenti e non sono
+    indipendenti, e ricampionarle una a una darebbe intervalli troppo
+    stretti. Il bootstrap e' APPAIATO: in ogni replica A e B sono valutati
+    sugli stessi firmatari, quindi la differenza non paga la varianza dovuta
+    a quali firmatari capitano, che e' la parte grande.
+
+    Su 11 firmatari l'intervallo e' largo, ed e' esattamente l'informazione
+    che serve: dice quali differenze fra modelli si possono affermare.
+    """
+    if mask is not None:
+        scores_a, scores_b, labels, groups = (x[mask] for x in (scores_a, scores_b, labels, groups))
+    rng = np.random.default_rng(seed)
+    ug = np.unique(groups)
+    idx_of = {g: np.flatnonzero(groups == g) for g in ug}
+    ea, d = [], []
+    for _ in range(n_boot):
+        pick = np.concatenate([idx_of[g] for g in rng.choice(ug, size=len(ug), replace=True)])
+        y = labels[pick]
+        if y.min() == y.max():
+            continue
+        a, b = eer(scores_a[pick], y)[0], eer(scores_b[pick], y)[0]
+        ea.append(a); d.append(a - b)
+    ea, d = np.array(ea), np.array(d)
+    return {"EER": round(eer(scores_a, labels)[0], 4),
+            "EER_ic95": [round(float(np.quantile(ea, .025)), 4), round(float(np.quantile(ea, .975)), 4)],
+            "diff": round(eer(scores_a, labels)[0] - eer(scores_b, labels)[0], 4),
+            "diff_ic95": [round(float(np.quantile(d, .025)), 4), round(float(np.quantile(d, .975)), 4)],
+            "p_peggiore": round(float((d >= 0).mean()), 4)}

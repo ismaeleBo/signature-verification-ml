@@ -136,6 +136,8 @@ Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate 
 
 ## Fase 4 — Feature esplicite + SVM
 
+> **Stato: eseguita il 2026-11-27, solo su validation.** Risultati in [`../results/fase4-svm.md`](../results/fase4-svm.md). Migliore: **Random Forest su entrambi i blocchi, aggregazione per massimo**, EER **0,086** combinata, **0,009** pulita, **0,133** sulle abili, **0,126** a densità appaiata. Il pavimento su validation, a parità di immagini centrate, è la soglia sul coseno di HOG (0,109). Il guadagno di 2,3 punti **non è affermabile** su 11 firmatari: l'unico dimostrato dal bootstrap è nella condizione pulita. Due scostamenti dal piano: HOG è **ridotto a 32 componenti PCA**, perché le 648 colonne annegavano il blocco spessore/pressione nel kernel; e oltre alla SVM va al test anche la Random Forest. Per la Fase 6: E5 diventa necessario, e il pavimento da riportare è il coseno di HOG.
+
 È il modello che esercita più direttamente il programma del corso, ed è il più difendibile all'esame.
 
 **Cosa si fa**
