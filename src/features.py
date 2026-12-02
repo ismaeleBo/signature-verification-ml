@@ -261,9 +261,7 @@ def compact(F: dict, train_images: list[int], n_components: int = HOG_PCA) -> di
 
     La PCA e' stimata SOLO sulle immagini dei firmatari di training: e' una
     statistica globale, come lo scaler, e vale la stessa regola. Non usa
-    etichette. Nella CV interna alla grid search le immagini del gruppo tenuto
-    fuori hanno contribuito alla PCA: e' un ottimismo piccolo e solo sulla
-    stima di CV, perche' i firmatari di validation e test non la toccano mai.
+    etichette. Il chiamante passa gli indici del training del fold o del fit finale.
     """
     from sklearn.decomposition import PCA
     names = [str(n) for n in F["shape_names"]]

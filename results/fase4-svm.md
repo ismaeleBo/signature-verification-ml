@@ -7,10 +7,9 @@ Eseguita il 2026-11-27. Codice: [`src/features.py`](../src/features.py),
 [`fase4-bootstrap.csv`](fase4-bootstrap.csv), [`fase4-ablation.csv`](fase4-ablation.csv),
 [`fase4-importanze.csv`](fase4-importanze.csv), [`fase4-cv-coppie-vs-firmatari.csv`](fase4-cv-coppie-vs-firmatari.csv).
 
-**Tutto è misurato su validation.** Il piano apre il test set una volta, in Fase 6, per
-tutti i modelli insieme. I numeri di questa fase quindi **non si confrontano** con quelli
-di test della Fase 3: si confrontano con i comparatori senza apprendimento rimisurati
-su validation, sulle stesse immagini centrate.
+La baseline ha usato il test in Fase 3 con soglie scelte su validation. La Fase 4 usa training e validation. Per la CNN si fisseranno architettura, checkpoint e aggregazione prima del confronto finale in Fase 6.
+
+Le sezioni sul primo esperimento descrivono i risultati del 27 novembre, disponibili nel [commit originale](https://github.com/ismaeleBo/signature-verification-ml/tree/b5e1e84/results). La revisione del protocollo è riportata nella sezione sul confronto controllato.
 
 ## In sintesi
 
@@ -26,8 +25,7 @@ su validation, sulle stesse immagini centrate.
    interpretabile senza riserve.
 4. Il primo tentativo, con le 648 colonne di HOG così com'erano, **peggiorava** aggiungendo
    la forma. La causa è una scelta di rappresentazione, ed è documentata sotto.
-5. Fare la cross validation sulle coppie invece che sui firmatari gonfia l'AUC stimata di
-   **6 punti** (0,966 contro 0,905) e ne riduce l'incertezza apparente di **venti volte**.
+5. Nel confronto storico l'AUC media differisce di 6,1 punti fra protocolli. Nei fold cambiano anche la numerosità e la composizione delle coppie.
 
 ## Che cosa è stato costruito
 
@@ -62,10 +60,7 @@ vengono scartate per quel fold. `signer_folds` e il notebook verificano che fra 
 parti non ci siano firmatari né immagini in comune.
 
 **Scaler e PCA stimati sul solo training.** Lo scaler sta dentro la `Pipeline`, quindi in
-ogni fold è stimato sulle sole coppie di addestramento. La PCA di HOG è stimata sulle 1584
-immagini dei firmatari di training, senza etichette. Nella CV interna le immagini del
-gruppo tenuto fuori hanno contribuito alla PCA. È un ottimismo piccolo, e solo sulla
-stima di CV: i firmatari di validation e test non la toccano mai.
+ogni fold è stimato sulle sole coppie di addestramento. Nel primo esperimento la PCA di HOG usava le immagini di tutti i 33 firmatari di training. Nella revisione ogni fold stima la propria PCA sulle immagini distinte delle coppie di addestramento. La trasformazione è applicata alle singole firme prima della differenza assoluta di coppia. Per il fit finale si usa la PCA stimata sulle 1.584 immagini di training.
 
 **Griglia.** Kernel lineare con `C` ∈ {0,01; 0,1; 1}. RBF con `C` ∈ {0,1; 1; 10; 100} e
 `gamma` ∈ {scale; 0,1; 0,01}. Random Forest da 300 alberi con `max_features` ∈ {sqrt; 0,2}
@@ -148,9 +143,7 @@ firmatario condividono i riferimenti.
 
 Tre letture.
 
-- **L'unico miglioramento dimostrato è quello della Random Forest nella condizione
-  pulita.** Nelle altre condizioni la RF è avanti nell'81–93% delle repliche, ma
-  l'intervallo contiene lo zero.
+- Nella condizione pulita, il primo esperimento osserva per RF un calo di circa 1,5 punti di EER, IC bootstrap [−3,5; −0,2] punti. Modello e aggregazione sono stati selezionati sulla stessa validation. Il bootstrap raggruppa per identità dichiarata e una query casuale può comparire contro più identità. L’intervallo è esplorativo e non comprende tutte le dipendenze fra decisioni.
 - **La sola forma non aggiunge niente** al coseno di HOG: differenza +0,002.
 - **Il solo spessore/pressione è chiaramente peggiore** del pavimento. È un segnale vero,
   ma da solo non basta. Funziona in aggiunta alla forma, non al suo posto.
@@ -209,11 +202,11 @@ La stessa SVM, con gli stessi iperparametri, valutata con i due protocolli:
 | k-fold sulle coppie (sbagliato) | 0,966 | 0,002 |
 | k-fold sui firmatari (corretto) | 0,905 | 0,042 |
 
-Il k-fold sulle coppie mette la stessa immagine e lo stesso firmatario in addestramento e
-in valutazione. Il risultato è una stima **più alta di 6 punti** e, peggio, un'incertezza
-**venti volte più piccola** di quella vera. Una grid search guidata dal primo numero
-sceglierebbe con una sicurezza che non ha. È lo stesso errore che l'esperimento E1 della
-Fase 6 misura sullo split principale, qui visto un livello più in basso.
+Nel confronto storico il campionamento per coppie mantiene circa il 50% di negative casuali fra le negative. Nei cinque fold per firmatario questa quota varia dal 12,4% al 17,0% perché si scartano le coppie a cavallo. Cambia anche il numero di coppie di training. Il divario di 0,0612 combina questi effetti con la sovrapposizione di immagini e firmatari. Le deviazioni standard descrivono la dispersione fra i cinque fold.
+
+## Confronto controllato
+
+La SVM usa gli stessi iperparametri nei due protocolli. Ogni fold valuta entrambi i modelli sulle stesse coppie. Il training per coppie esclude quelle esatte coppie di valutazione e campiona dal resto del training originale, pareggiando i conteggi di positive, negative abili e casuali del training per firmatari. Le due PCA e i due scaler usano solo il rispettivo training. Il [CSV per fold](fase4-cv-controllata.csv) indica numerosità, immagini condivise e AUC combinata e per tipo di negativa. Il confronto misura il vantaggio osservato quando il training può includere firme e firmatari già rappresentati nel fold di valutazione.
 
 ## Che cosa porta alla Fase 6
 
@@ -230,7 +223,7 @@ Fase 6 misura sullo split principale, qui visto un livello più in basso.
 ## Limiti
 
 - Validation ha scelto l'aggregazione e confrontato i modelli: i numeri qui sopra sono
-  leggermente ottimistici per costruzione. Il numero non distorto sarà quello del test.
+  leggermente ottimistici per costruzione. La Fase 6 valuterà i modelli già fissati.
 - L'ablation riusa gli iperparametri di `svm_forma` invece di rifare la griglia per ogni
   sottoinsieme. Confronta i sottoinsiemi a parità di modello, non ciascuno al suo meglio.
 - La metrica della grid search è l'AUC sulle **coppie**, mentre il sistema decide per

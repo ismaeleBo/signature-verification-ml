@@ -124,7 +124,12 @@ def sample_training_pairs(split: dict, seed: int = 42, n_pairs: int | None = Non
     `skilled_share` divide le negative fra abili e casuali. Il default 0.5
     espone il modello a entrambi i casi senza privilegiarne uno.
     """
-    pools = all_training_pairs(split)
+    return sample_from_pools(all_training_pairs(split), seed, n_pairs, skilled_share)
+
+
+def sample_from_pools(pools: dict[str, list[Pair]], seed: int = 42,
+                      n_pairs: int | None = None, skilled_share: float = 0.5) -> list[Pair]:
+    """Campiona da pool già costruiti per lo split, riutilizzabili fra epoche."""
     rng = np.random.default_rng(seed)
 
     n_half = len(pools[POSITIVE]) if n_pairs is None else n_pairs // 2
@@ -351,7 +356,7 @@ def main() -> None:
 
     split = json.loads(a.split.read_text())
     pools = all_training_pairs(split)
-    train = sample_training_pairs(split, seed=a.seed, n_pairs=a.n_pairs)
+    train = sample_from_pools(pools, seed=a.seed, n_pairs=a.n_pairs)
     val = eval_decisions(split, "val", seed=a.seed)
     test = eval_decisions(split, "test", seed=a.seed)
 

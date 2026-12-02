@@ -48,7 +48,7 @@ In questa sezione il gruppo descrive tutte le metodologie adottate nel progetto.
 
 ## Esperimenti
 - Metriche di valutazione scelte
-- Procedure di training e validazione
+- Procedure di training e validazione. La baseline di Fase 3 è già stata valutata sul test con soglie scelte su validation. Documentare le scelte fissate prima del confronto finale di Fase 6.
 - Tabelle con metriche (accuracy, loss, F1, ecc.)
 - Confronto tra esperimenti diversi
 - Grafici e visualizzazioni dei risultati

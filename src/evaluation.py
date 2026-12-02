@@ -91,10 +91,12 @@ def _candidate_thresholds(scores: np.ndarray) -> np.ndarray:
 def sweep(scores: np.ndarray, labels: np.ndarray) -> dict[str, np.ndarray]:
     """FAR e FRR al variare della soglia. E' la curva da mettere in relazione."""
     thrs = _candidate_thresholds(scores)
-    far = np.empty_like(thrs)
-    frr = np.empty_like(thrs)
-    for i, t in enumerate(thrs):
-        far[i], frr[i] = far_frr(scores, labels, t)
+    pos = np.sort(scores[labels == SAME])
+    neg = np.sort(scores[labels == DIFF])
+    # Accettazione per score >= soglia: searchsorted conta gli score < soglia.
+    frr = np.searchsorted(pos, thrs) / len(pos) if len(pos) else np.zeros(len(thrs))
+    far = ((len(neg) - np.searchsorted(neg, thrs)) / len(neg)
+           if len(neg) else np.zeros(len(thrs)))
     return {"threshold": thrs, "far": far, "frr": frr, "hter": (far + frr) / 2.0}
 
 

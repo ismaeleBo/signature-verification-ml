@@ -113,6 +113,8 @@ in circa 5 minuti. `--hog pieno` riproduce il primo tentativo con HOG non compre
 
 ## Stato
 
+La baseline ha usato il test in Fase 3 con soglie scelte su validation. La Fase 4 usa training e validation. Per la CNN si fisseranno architettura, checkpoint e aggregazione prima del confronto finale in Fase 6.
+
 | Fase | Stato |
 |---|---|
 | 0 — Verifica del dataset | fatta |

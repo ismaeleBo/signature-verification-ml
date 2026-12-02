@@ -128,7 +128,7 @@ Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate 
 
 **Deliverable**: `src/baseline.py` · prime righe della tabella di confronto in `results/`
 
-**Fatta quando**: la soglia è scelta su validation e il test non è ancora stato toccato.
+**Fatta quando**: la soglia è scelta su validation. Il report della baseline documenta la successiva valutazione sul test.
 
 **Stima**: 1 mezza giornata. **Rischi**: nessuno rilevante. È la fase che conviene fare per prima proprio perché è a rischio zero e chiude l'intera catena dati → metrica.
 
@@ -136,7 +136,7 @@ Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate 
 
 ## Fase 4 — Feature esplicite + SVM
 
-> **Stato: eseguita il 2026-11-27, solo su validation.** Risultati in [`../results/fase4-svm.md`](../results/fase4-svm.md). Migliore: **Random Forest su entrambi i blocchi, aggregazione per massimo**, EER **0,086** combinata, **0,009** pulita, **0,133** sulle abili, **0,126** a densità appaiata. Il pavimento su validation, a parità di immagini centrate, è la soglia sul coseno di HOG (0,109). Il guadagno di 2,3 punti **non è affermabile** su 11 firmatari: l'unico dimostrato dal bootstrap è nella condizione pulita. Due scostamenti dal piano: HOG è **ridotto a 32 componenti PCA**, perché le 648 colonne annegavano il blocco spessore/pressione nel kernel; e oltre alla SVM va al test anche la Random Forest. Per la Fase 6: E5 diventa necessario, e il pavimento da riportare è il coseno di HOG.
+> **Stato: eseguita il 2026-11-27, solo su validation.** Risultati in [`../results/fase4-svm.md`](../results/fase4-svm.md). Migliore: **Random Forest su entrambi i blocchi, aggregazione per massimo**, EER **0,086** combinata, **0,009** pulita, **0,133** sulle abili, **0,126** a densità appaiata. Il pavimento su validation, a parità di immagini centrate, è la soglia sul coseno di HOG (0,109). Il guadagno di 2,3 punti **non è affermabile** su 11 firmatari: solo nella condizione pulita il relativo intervallo bootstrap esclude lo zero. È un confronto esplorativo sulla validation usata per la selezione. Due scostamenti dal piano: HOG è **ridotto a 32 componenti PCA**, perché le 648 colonne annegavano il blocco spessore/pressione nel kernel; e oltre alla SVM va al test anche la Random Forest. Per la Fase 6: E5 diventa necessario, e il pavimento da riportare è il coseno di HOG.
 
 È il modello che esercita più direttamente il programma del corso, ed è il più difendibile all'esame.
 
@@ -206,7 +206,7 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 - Piccole trasformazioni affini — rotazione entro ±5°, traslazione e scala entro il 5% — **sì**: corrispondono a variabilità reale di acquisizione.
 - Scambio casuale dell'ordine della coppia: inutile con `|f_a − f_b|`, necessario se si provasse la concatenazione.
 
-**Costo di addestramento.** Due rami significano due passaggi forward per coppia. Con 8.000 coppie campionate per epoca sono circa 16.000 passaggi, contro i 1.760 di un classificatore a immagine singola sulle stesse 2.640 immagini: circa nove volte. È l'unico costo reale della formulazione a coppie, e si controlla con tre leve — numero di coppie per epoca, risoluzione, GPU Colab invece di CPU.
+**Costo di addestramento.** Due rami significano due passaggi forward per coppia. Per ricampionare a ogni epoca, costruire i pool una volta con `all_training_pairs(split)` e usare `sample_from_pools(pools, seed=seed + epoca, n_pairs=8000)`. Con 8.000 coppie campionate per epoca sono circa 16.000 passaggi, contro i 1.760 di un classificatore a immagine singola sulle stesse 2.640 immagini: circa nove volte. È l'unico costo reale della formulazione a coppie, e si controlla con tre leve — numero di coppie per epoca, risoluzione, GPU Colab invece di CPU.
 
 **Deliverable**: `src/dataset.py` · `src/model_cnn.py` · `src/train.py` · `notebooks/04-cnn.ipynb` · curve di loss e metrica per epoca in `media/` · checkpoint in `results/` (non committato)
 
@@ -234,7 +234,7 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 
 **L'unità di decisione è la query, non la coppia.** Una decisione su una firma aggrega i punteggi contro i riferimenti registrati di quel firmatario. Si riportano le metriche per query — 209 autentiche e 264 falsificazioni abili, sul test — ed eventualmente quelle per coppia in appendice.
 
-**Una regola, scritta e rispettata**: il test set si apre in questa fase, una volta. Ogni soglia, ogni iperparametro, ogni confronto fra architetture si decide su validation. Riaprire il test per "provare una cosa" trasforma il test in un secondo validation e invalida i numeri finali.
+La baseline ha usato il test in Fase 3 con soglie scelte su validation. La Fase 4 usa training e validation. Per la CNN si fisseranno architettura, checkpoint e aggregazione prima del confronto finale in Fase 6. Ogni soglia, ogni iperparametro, ogni confronto fra architetture si decide su validation. Riaprire il test per "provare una cosa" trasforma il test in un secondo validation e invalida i numeri finali.
 
 **Deliverable**: `notebooks/05-esperimenti.ipynb` · tabella di confronto completa in `results/` · curve FAR/FRR, ROC, matrici di confusione in `media/` · una selezione commentata di errori: firme autentiche rifiutate e falsificazioni accettate, con l'immagine accanto
 
@@ -365,7 +365,7 @@ In due persone, C si distribuisce fra A e B e la Fase 8 slitta dopo la Fase 6.
 2. Le coppie si costruiscono **dentro** ciascun insieme, mai attraverso i confini.
 3. Lo scaler e ogni statistica di normalizzazione si stimano **solo** sulle coppie di training.
 4. Il k-fold della grid search si fa **sui firmatari**, non sulle coppie.
-5. Il **test set si apre una volta**, nella Fase 6. Le soglie si scelgono su validation.
+5. Dopo la baseline di Fase 3, riservare il test al confronto finale della Fase 6. Scegliere le soglie su validation.
 6. Il preprocessing è **identico** per tutti i modelli.
 7. Seed fissati e split salvati su file. Ogni numero in relazione deve essere riproducibile.
 8. Nessuna performance scritta in relazione prima di averla misurata.

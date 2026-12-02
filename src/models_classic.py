@@ -27,7 +27,7 @@ finale sulle sole coppie di training. Stimarlo su tutto il dataset sarebbe
 leakage senza nessun errore visibile.
 
 IL TEST NON SI TOCCA
-Il piano apre il test set una volta, in Fase 6, per tutti i modelli insieme.
+La baseline ha usato il test in Fase 3. Il confronto finale resta in Fase 6.
 Qui tutto si misura su validation: la grid search sceglie gli iperparametri
 con la CV sui firmatari di training, validation confronta i modelli.
 La regola di confronto e' quella fissata in Fase 3: a parita' di risultato
@@ -53,6 +53,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import GridSearchCV
@@ -103,6 +104,7 @@ def load_data(split: dict, F: dict) -> dict:
     return {
         "a": np.array([p.a for p in tr]), "b": np.array([p.b for p in tr]),
         "y": np.array([p.label for p in tr]),
+        "kind": np.array([p.kind for p in tr]),
         "sa": np.array([p.signer_a for p in tr]), "sb": np.array([p.signer_b for p in tr]),
         "va": np.array([p.a for p in cp]), "vb": np.array([p.b for p in cp]),
         "vy_pair": np.array([p.label for p in cp]),
@@ -157,11 +159,42 @@ def decision_scores(model, Xv: np.ndarray, n_ref: int, agg: str) -> np.ndarray:
     return np.array([AGGREGATIONS[agg](r) for r in s])
 
 
-def grid_search(estimator, grid, X, y, folds, name: str) -> tuple[GridSearchCV, list[dict]]:
+def fold_hog(raw, D, tr):
+    """PCA sulle sole firme presenti nelle coppie di training del fold."""
+    ids = np.unique(np.concatenate([D["a"][tr], D["b"][tr]]))
+    compact = fe.compact(raw, ids)
+    cols = [i for i, n in enumerate(compact["shape_names"]) if n.startswith("hog_pc_")]
+    return compact["shape"][:, cols]
+
+
+def fold_matrix(X, indices, D, hog_cols, embedding):
+    subset = X[indices]
+    if embedding is not None and len(hog_cols):
+        subset[:, hog_cols] = np.abs(embedding[D["a"][indices]] - embedding[D["b"][indices]])
+    return subset
+
+
+def grid_search(estimator, grid, X, names, D, folds, embeddings, name):
+    """Costruisce le feature di ciascun fold una volta e le riusa per tutta la griglia."""
     t = time.time()
-    gs = GridSearchCV(estimator, grid, cv=folds, scoring="roc_auc",
-                      n_jobs=N_JOBS, refit=True, return_train_score=False)
-    gs.fit(X, y)
+    cols = [i for i, n in enumerate(names) if n.startswith("hog_pc_")]
+    X_cv, y_cv, cv_indices = X, D["y"], folds
+    if cols:
+        matrices, labels, cv_indices = [], [], []
+        offset = 0
+        for (tr, te), embedding in zip(folds, embeddings, strict=True):
+            indices = np.concatenate([tr, te])
+            matrices.append(fold_matrix(X, indices, D, cols, embedding))
+            labels.append(D["y"][indices])
+            boundary = offset + len(tr)
+            cv_indices.append((np.arange(offset, boundary),
+                               np.arange(boundary, boundary + len(te))))
+            offset += len(indices)
+        X_cv, y_cv = np.concatenate(matrices), np.concatenate(labels)
+    gs = GridSearchCV(estimator, grid, cv=cv_indices, scoring="roc_auc",
+                      n_jobs=N_JOBS, refit=False, error_score="raise")
+    gs.fit(X_cv, y_cv)
+    model = clone(estimator).set_params(**gs.best_params_).fit(X, D["y"])
     el = time.time() - t
     cv = gs.cv_results_
     rows = [{"modello": name,
@@ -174,7 +207,7 @@ def grid_search(estimator, grid, X, y, folds, name: str) -> tuple[GridSearchCV, 
                                       cv["mean_fit_time"])]
     print(f"  {name}: migliore {gs.best_params_}  AUC cv {gs.best_score_:.4f}  "
           f"({el / 60:.1f} min)")
-    return gs, rows
+    return model, gs.best_params_, rows
 
 
 def report_row(name: str, block: str, model, Xv, D, params: str = "") -> list[dict]:
@@ -203,27 +236,39 @@ def floors(F: dict, D: dict) -> list[dict]:
     return rows
 
 
-def cv_pairs_vs_signers(F: dict, D: dict, folds, block: str = "entrambe",
-                        params: dict | None = None) -> list[dict]:
-    """La stessa SVM valutata con k-fold sulle coppie e sui firmatari.
-
-    Il k-fold sulle coppie e' l'errore che il piano chiede di evitare: la
-    stessa immagine finisce in coppie di addestramento e di valutazione. La
-    differenza fra i due numeri e' quanto quell'errore gonfierebbe la stima
-    che la grid search usa per scegliere i parametri.
-    """
-    from sklearn.model_selection import KFold, cross_val_score
-    X, _ = fe.pair_matrix(F, D["a"], D["b"], block)
-    m = svm_pipeline().set_params(**(params or {}))
-    out = []
-    for name, cv in (("k-fold sulle coppie (sbagliato)",
-                      KFold(N_FOLDS, shuffle=True, random_state=SEED)),
-                     ("k-fold sui firmatari (corretto)", folds)):
-        sc = cross_val_score(m, X, D["y"], cv=cv, scoring="roc_auc", n_jobs=N_JOBS)
-        out.append({"protocollo": name, "AUC_media": round(float(sc.mean()), 4),
-                    "AUC_sd": round(float(sc.std()), 4),
-                    "AUC_fold": json.dumps([round(float(v), 4) for v in sc])})
-    return out
+def cv_pairs_vs_signers(raw, X, names, D, folds, embeddings, params):
+    """Stesse coppie di valutazione e stessi conteggi per tipo nel training."""
+    cols = [i for i, n in enumerate(names) if n.startswith("hog_pc_")]
+    rows = []
+    rng = np.random.default_rng(SEED)
+    for k, ((tr, te), embedding) in enumerate(zip(folds, embeddings, strict=True)):
+        available = np.setdiff1d(np.arange(len(X)), te)
+        kinds, counts = np.unique(D["kind"][tr], return_counts=True)
+        sampled = np.concatenate([
+            rng.choice(available[D["kind"][available] == kind], count, replace=False)
+            for kind, count in zip(kinds, counts)
+        ])
+        rng.shuffle(sampled)
+        for protocol, train in (("firmatari", tr), ("coppie", sampled)):
+            z = embedding
+            if protocol == "coppie" and cols:
+                z = fold_hog(raw, D, train)
+            model = svm_pipeline().set_params(**params)
+            model.fit(fold_matrix(X, train, D, cols, z), D["y"][train])
+            scores = pair_scores(model, fold_matrix(X, te, D, cols, z))
+            train_ids = np.union1d(D["a"][train], D["b"][train])
+            eval_ids = np.union1d(D["a"][te], D["b"][te])
+            row = {"fold": k, "protocollo": protocol, "n_train": len(train),
+                   "immagini_in_comune": len(np.intersect1d(train_ids, eval_ids))}
+            for kind, count in zip(kinds, counts):
+                row[f"train_{kind}"] = int(count)
+                row[f"val_{kind}"] = int(np.sum(D["kind"][te] == kind))
+            for condition in ("combinata", "negativa_abile", "negativa_casuale"):
+                mask = np.ones(len(te), dtype=bool) if condition == "combinata" else (
+                    (D["y"][te] == 1) | (D["kind"][te] == condition))
+                row[f"AUC_{condition}"] = roc_auc_score(D["y"][te][mask], scores[mask])
+            rows.append(row)
+    return rows
 
 
 # --------------------------------------------------------------------------
@@ -351,7 +396,8 @@ def load_features(split: dict, hog: str = "pca") -> dict:
 
 def main(hog: str = "pca") -> None:
     split = json.loads(SPLIT.read_text())
-    F = load_features(split, hog)
+    raw = fe.with_pair_maps(fe.load())
+    F = fe.compact(raw, train_images(split)) if hog == "pca" else raw
     D = load_data(split, F)
     tag = "fase4" if hog == "pca" else "fase4-hog-pieno"
     msuf = "" if hog == "pca" else "_hog_pieno"
@@ -359,6 +405,7 @@ def main(hog: str = "pca") -> None:
         print(f"HOG ridotto a {fe.HOG_PCA} componenti, varianza spiegata "
               f"{F['hog_pca_varianza']:.3f} (stimata su {len(train_images(split))} immagini di training)")
     folds = signer_folds(D["train_signers"], D["sa"], D["sb"])
+    embeddings = [fold_hog(raw, D, tr) if hog == "pca" else None for tr, _ in folds]
     print(f"coppie di training: {len(D['y'])}  decisioni di validation: {len(D['val'])}  "
           f"confronti di validation: {len(D['vy_pair'])}")
     for i, (tr, te) in enumerate(folds):
@@ -374,23 +421,27 @@ def main(hog: str = "pca") -> None:
     for block in BLOCKS:
         X, names = fe.pair_matrix(F, D["a"], D["b"], block)
         Xv, _ = fe.pair_matrix(F, D["va"], D["vb"], block)
-        gs, rows = grid_search(svm_pipeline(), SVM_GRID, X, D["y"], folds, f"svm_{block}")
+        model, best, rows = grid_search(svm_pipeline(), SVM_GRID, X, names, D, folds, embeddings, f"svm_{block}")
         grid_rows += rows
-        params = json.dumps({k.replace("svc__", ""): v for k, v in gs.best_params_.items()})
-        res_rows += report_row(f"svm_{block}", block, gs.best_estimator_, Xv, D, params)
-        fitted[f"svm_{block}"] = (gs.best_estimator_, Xv, names, gs.best_params_)
-        joblib.dump(gs.best_estimator_, MODELS / f"svm_{block}{msuf}.joblib")
+        params = json.dumps({k.replace("svc__", ""): v for k, v in best.items()})
+        res_rows += report_row(f"svm_{block}", block, model, Xv, D, params)
+        fitted[f"svm_{block}"] = (model, Xv, names, best)
+        joblib.dump(model, MODELS / f"svm_{block}{msuf}.joblib")
 
     # ---- Random Forest, stesse feature del modello completo ----
     print("\ngrid search Random Forest (stessi fold)")
     X, names = fe.pair_matrix(F, D["a"], D["b"], "entrambe")
     Xv, _ = fe.pair_matrix(F, D["va"], D["vb"], "entrambe")
-    gs, rows = grid_search(rf_model(), RF_GRID, X, D["y"], folds, "rf_entrambe")
+    model, best, rows = grid_search(rf_model(), RF_GRID, X, names, D, folds, embeddings, "rf_entrambe")
     grid_rows += rows
-    res_rows += report_row("rf_entrambe", "entrambe", gs.best_estimator_, Xv, D,
-                           json.dumps(gs.best_params_))
-    rf = gs.best_estimator_
+    res_rows += report_row("rf_entrambe", "entrambe", model, Xv, D,
+                           json.dumps(best))
+    rf = model
     joblib.dump(rf, MODELS / f"rf_entrambe{msuf}.joblib")
+
+    comparison = cv_pairs_vs_signers(raw, X, names, D, folds, embeddings,
+                                    fitted["svm_entrambe"][3])
+    write_csv(comparison, RESULTS / f"{tag}-cv-controllata.csv")
 
     # ---- ablation dentro il blocco forma ----
     # Iperparametri della svm_forma, non ricercati di nuovo per ogni
