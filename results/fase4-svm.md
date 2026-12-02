@@ -1,6 +1,6 @@
 # Fase 4 — Feature esplicite, SVM e Random Forest
 
-Eseguita il 2026-11-27. Codice: [`src/features.py`](../src/features.py),
+Prima esecuzione il 27 novembre e revisione il 2 dicembre 2026. Codice: [`src/features.py`](../src/features.py),
 [`src/models_classic.py`](../src/models_classic.py); notebook eseguito:
 [`notebooks/03-feature-svm.ipynb`](../notebooks/03-feature-svm.ipynb). Tabelle:
 [`fase4-validation.csv`](fase4-validation.csv), [`fase4-grid-search.csv`](fase4-grid-search.csv),
@@ -11,7 +11,45 @@ La baseline ha usato il test in Fase 3 con soglie scelte su validation. La Fase 
 
 Le sezioni sul primo esperimento descrivono i risultati del 27 novembre, disponibili nel [commit originale](https://github.com/ismaeleBo/signature-verification-ml/tree/b5e1e84/results). La revisione del protocollo è riportata nella sezione sul confronto controllato.
 
-## In sintesi
+## Risultati della revisione del 2 dicembre
+
+Riesecuzione su CEDAR, split seed 42 rigenerato identico al JSON versionato. Ambiente usato: Python 3.12.16, NumPy 2.3.5, scikit-learn 1.8.0, SciPy 1.17.0, scikit-image 0.26.0. Il preprocessing è stato rigenerato dall’archivio con SHA-256 verificato. La selezione degli iperparametri usa la media delle AUC nei cinque fold per firmatario. Le EER sotto sono misurate per query su validation.
+
+| Modello | Parametri selezionati | AUC CV | Aggregazione | EER combinata | EER pulita | EER abili | EER a densità appaiata |
+|---|---|---:|---|---:|---:|---:|---:|
+| svm_forma | C=1.0, kernel=linear | 0,8402 | max | 0,1152 | 0,0295 | 0,1671 | 0,1621 |
+| svm_spessore_pressione | C=10.0, gamma=0.01, kernel=rbf | 0,8930 | max | 0,1523 | 0,0952 | 0,1904 | 0,2186 |
+| svm_entrambe | C=1.0, kernel=linear | 0,8993 | mean | 0,0961 | 0,0148 | 0,1585 | 0,1621 |
+| rf_entrambe | max_features=0.2, min_samples_leaf=5 | 0,9109 | max | 0,0909 | 0,0086 | 0,1333 | 0,1375 |
+| soglia su hog_coseno | — | — | max | 0,1090 | 0,0295 | 0,1585 | 0,1658 |
+
+### AUC nel confronto controllato
+
+Media non pesata delle cinque AUC. Le due righe usano esattamente le stesse coppie di valutazione in ogni fold.
+
+| Training | AUC combinata | AUC abili | AUC casuali | Immagini condivise per fold (min–max) |
+|---|---:|---:|---:|---:|
+| coppie | 0,9072 | 0,8950 | 0,9808 | 144–168 |
+| firmatari | 0,8993 | 0,8870 | 0,9731 | 0–0 |
+
+La differenza appaiata media di AUC combinata è 0,0079. I fold condividono parte del training. Per il confronto finale fra modelli resta valido lo split per firmatario.
+
+### Bootstrap su validation
+
+Differenza di EER fra RF (massimo) e coseno di HOG (massimo), in punti percentuali:
+
+- combinata: -1,81, IC 95% [-4,83, +1,04].
+- pulita: -2,09, IC 95% [-3,77, -0,24].
+- abili: -2,52, IC 95% [-7,62, +2,39].
+- densita_appaiata: -2,82, IC 95% [-11,95, +4,06].
+
+Gli intervalli ricampionano gli 11 firmatari dichiarati. Restano esplorativi per il riuso della validation nella selezione e delle query fra identità dichiarate diverse.
+
+Il coseno di HOG, che non usa PCA, presenta anch’esso piccole differenze rispetto alla prima esecuzione (EER pulita 0,0295 contro 0,0233). Poiché sono state rigenerate le feature, la differenza fra i due run non isola l’effetto della PCA. Il confronto controllato fra protocolli usa invece le stesse feature di partenza.
+
+## Risultati storici del 27 novembre
+
+### In sintesi
 
 1. Il miglior modello è la **Random Forest su entrambi i blocchi**, aggregazione per
    massimo: EER **0,086** combinata, **0,009** pulita, **0,133** sulle abili, **0,126** a
@@ -150,7 +188,7 @@ Tre letture.
 
 ## Che cosa usano i modelli
 
-![Importanza delle feature](../media/fase4-importanze.png)
+![Importanza delle feature nel primo esperimento](https://raw.githubusercontent.com/ismaeleBo/signature-verification-ml/b5e1e84/media/fase4-importanze.png)
 
 A sinistra il calo di AUC su validation permutando **insieme** tutte le colonne di un
 gruppo. Le colonne di HOG sono molto correlate fra loro, e permutarle una alla volta
