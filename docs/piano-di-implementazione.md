@@ -6,6 +6,11 @@ Le stime di impegno sono stime, non impegni, e sono espresse in mezze giornate d
 
 Tutti i percorsi sono relativi alla radice del repository e seguono la struttura richiesta dal corso: `data/`, `docs/`, `media/`, `notebooks/`, `results/`, `src/`.
 
+> **Questo è il documento di ciò che resta da fare.** Per lo stato aggiornato, la
+> formulazione del problema e le decisioni già prese: [`contesto-progetto.md`](contesto-progetto.md).
+> Per i risultati misurati: [`../results/risultati-consolidati.md`](../results/risultati-consolidati.md).
+> Per i termini: [`glossario.md`](glossario.md).
+
 ---
 
 ## Fase 0 — Repository, ambiente, verifica di CEDAR
@@ -228,7 +233,7 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 | E4 | Prestazioni al variare del numero di **riferimenti** registrati (1, 3, 5, 10) e della regola di aggregazione (media, massimo, minimo) | Che il sistema ha un costo di registrazione e qual è | 1 mezza giornata |
 | E5 | Ripetizione con **3 seed di split diversi**, media e dispersione | Che due modelli distanti due punti percentuali non sono distinguibili su 11 firmatari di test | 1 mezza giornata |
 | E7 | Riportare per ogni modello la **condizione pulita** (positive contro negative casuali, dove entrambe le immagini vengono da dicembre 2003) accanto a quella contaminata, e l'**EER a densità appaiata** | La prima è l'unica condizione in cui i numeri sono interpretabili senza riserve sull'artefatto di sessione; la seconda dice se il modello si appoggia alla quantità di inchiostro | già nel codice |
-| E6 ✅ | *Già eseguito in Fase 1.* Classificatore sulle **sole statistiche globali di intensità** (media, deviazione standard, livelli distinti, densità di inchiostro), senza nessuna informazione di forma | Misura la dimensione dell'artefatto di sessione: se separa le classi meglio del caso, quanto del risultato non viene dalla scrittura. **Misurato**: originali 1,000 — la sola media dei pixel ne dà 0,973 — preprocessate grigie 0,729, binarizzate 0,501 (il caso). Da ripetere sui modelli veri | fatto |
+| E6 ✅ | *Già eseguito in Fase 1.* Classificatore sulle **sole statistiche globali di intensità** (media, deviazione standard, livelli distinti, densità di inchiostro), senza nessuna informazione di forma | Misura la dimensione dell'artefatto di sessione: se separa le classi meglio del caso, quanto del risultato non viene dalla scrittura. **Misurato**: originali 1,000 — la sola media dei pixel ne dà 0,973, numero però non rigenerabile da uno script committato — preprocessate grigie 0,729, binarizzate 0,501 (il caso). Da ripetere sui modelli veri | fatto |
 
 **Metriche.** Le standard come principali — accuracy, precision, recall, F1, matrice di confusione — più una sezione dedicata a **FAR, FRR ed EER** con la curva al variare della soglia. Qui la formulazione a coppie paga: c'è **un solo parametro operativo**, quindi l'EER è ben definito senza congelare niente di arbitrario, e i numeri sono confrontabili con la letteratura su CEDAR. Mezza pagina di relazione spiega cosa sono e perché in questo dominio accettare una falsificazione costa più che rifiutare una firma vera.
 

@@ -1,0 +1,342 @@
+# Risultati consolidati — tutti i numeri in un posto
+
+Aggiornato al 2026-12-02, dopo la Fase 4. Questo documento **non aggiunge misure**:
+raccoglie quelle già prodotte dalle fasi, dice per ognuna **su quale insieme** è
+misurata e **quale file** la contiene. Serve a scrivere la relazione senza andare a
+ripescare i numeri in sei documenti diversi, e a non confonderli fra loro.
+
+> ## ⚠️ Leggere prima di citare qualunque numero
+>
+> **I numeri della Fase 3 sono su test. Quelli della Fase 4 sono su validation. Non si
+> confrontano fra loro.**
+>
+> Il test set è stato aperto una volta, in Fase 3, perché la regola del piano in quel
+> momento lo prevedeva. Dalla Fase 4 in poi è chiuso e si riapre in Fase 6 per tutti i
+> modelli insieme. Il confronto corretto fra modelli addestrati e metodi senza
+> apprendimento è **solo** quello della tabella 4, dove i metodi senza apprendimento
+> sono stati rimisurati su validation sulle stesse immagini.
+>
+> Validation e test hanno **11 firmatari ciascuno**: differenze di uno o due punti fra
+> due righe non sono distinguibili. La tabella 5 dice quali differenze reggono.
+
+Promemoria di lettura: **EER più basso è meglio** (è un tasso di errore), **AUC più alta
+è meglio**. Il caso vale 0,5 per entrambe.
+
+---
+
+## 1. Il pavimento senza apprendimento — Fase 3, su **test**
+
+Distanza fra due immagini più una soglia. Nessun apprendimento. Soglia scelta su
+validation. Aggregazione dei 5 confronti indicata in colonna.
+Fonte: [`fase3-baseline.csv`](fase3-baseline.csv) · documento: [`fase3-baseline.md`](fase3-baseline.md)
+
+| Distanza | Aggr. | EER combinata | EER abili | EER casuali | EER dens. app. | AUC comb. |
+|---|---|---|---|---|---|---|
+| **IoU su binarie** | **max** | **0,219** | **0,296** | **0,140** | **0,231** | **0,856** |
+| IoU su binarie | media | 0,272 | 0,315 | 0,186 | 0,231 | 0,831 |
+| IoU su binarie | min | 0,325 | 0,374 | 0,249 | 0,332 | 0,765 |
+| ink su binarie | media | 0,297 | 0,326 | 0,268 | 0,429 | 0,763 |
+| ink su binarie | max | 0,333 | 0,370 | 0,296 | 0,502 | 0,728 |
+| ink su grigie | media | 0,316 | 0,349 | 0,273 | 0,356 | 0,765 |
+| MAD su grigie | max | 0,397 | 0,446 | 0,349 | 0,324 | 0,635 |
+| MAD su binarie | mean | 0,430 | 0,465 | 0,393 | 0,364 | 0,603 |
+
+**Il pavimento ufficiale della Fase 3**, cioè i numeri che le fasi successive dovevano
+battere: EER **0,219** combinata, **0,140** sulle casuali, **0,296** sulle abili,
+**0,231** a densità appaiata.
+
+Alla soglia scelta (0,0804), sulla condizione combinata: accuratezza **0,784**,
+F1 **0,677**, FAR 0,222, FRR 0,201, AUC 0,856.
+
+| | predetto autentica | predetto falsificazione |
+|---|---|---|
+| **autentica** (209) | 167 | 42 |
+| **falsificazione** (528) | 117 | 411 |
+
+Tre cose che questa tabella dice da sola: **MAD è quasi al caso** (confrontare pixel uno
+per uno è troppo rigido); **il massimo batte media e minimo**; **le abili costano più del
+doppio delle casuali** (0,296 contro 0,140), quindi un numero unico nasconderebbe quale
+problema il sistema sta risolvendo.
+
+---
+
+## 2. Comparatori di forma a confronto — Fase 3, su **validation**
+
+Studio nato dal dubbio che i modelli potessero cavarsela contando l'inchiostro invece di
+confrontare la forma. Tutti con aggregazione per **massimo**, tutti su validation.
+Fonte: [`fase3-diagnosi-forma.csv`](fase3-diagnosi-forma.csv) · documento: [`fase3-diagnosi-forma.md`](fase3-diagnosi-forma.md)
+
+| Comparatore | EER comb. | EER abili | EER pulita | EER dens. app. | AUC comb. |
+|---|---|---|---|---|---|
+| ink (nessuna forma) | 0,336 | 0,404 | 0,243 | **0,471** | 0,737 |
+| IoU, immagine piena | 0,171 | 0,220 | 0,091 | 0,162 | 0,909 |
+| IoU, centroidi allineati | 0,144 | 0,201 | 0,080 | 0,134 | 0,932 |
+| chamfer | 0,130 | 0,186 | 0,049 | 0,187 | 0,933 |
+| **coseno di HOG** | **0,125** | 0,192 | **0,038** | 0,195 | **0,939** |
+| coseno di HOG su grigio | 0,115 | 0,178 | 0,028 | 0,171 | 0,951 |
+| chamfer su scheletro | 0,145 | 0,201 | 0,049 | 0,179 | 0,923 |
+| coseno di HOG su scheletro | 0,144 | 0,211 | 0,042 | 0,179 | 0,928 |
+
+**Il controllo decisivo è la colonna a densità appaiata.** `ink`, che guarda solo la
+quantità d'inchiostro, lì crolla a 0,471, cioè al caso: tutto il suo risultato veniva
+dalla quantità. IoU invece tiene (0,162 contro 0,171 in combinata). **La forma è
+segnale vero, e il sospetto era infondato.**
+
+Era infondato anche perché nasceva da un confronto sbagliato: `ink` veniva messo con la
+*sua* aggregazione migliore contro IoU con la *sua*. **A parità di aggregazione** il
+divario è di 7,4 punti su test e **18,4 su validation**.
+
+**Il solo allineamento sui centroidi vale 2,7 punti** (0,171 → 0,144) senza imparare
+niente. Chamfer e coseno di HOG scendono ancora, ma **peggiorano a densità appaiata**: è
+il motivo per cui la regola di scelta non guarda solo la condizione combinata.
+
+> Le differenze fra questa tabella e la tabella 4 per lo stesso comparatore vengono dal
+> **centraggio**: qui l'esperimento A è su immagine piena non centrata, e l'unica riga
+> centrata usa uno spostamento dentro il riquadro 128×256; in Fase 4 il centraggio è su
+> tela 192×384 e non perde inchiostro.
+
+---
+
+## 3. Spessore e pressione da soli — Fase 3, su **validation**
+
+La domanda era se spessore e pressione fossero segnale sullo scrivente o solo un residuo
+dell'artefatto di scanner. La risposta si legge nella **condizione pulita**, dove
+entrambe le immagini sono autentiche e l'artefatto non può agire.
+Fonte: [`fase3-diagnosi-forma.csv`](fase3-diagnosi-forma.csv)
+
+| Misura, da sola | AUC pulita | EER pulita | AUC comb. |
+|---|---|---|---|
+| solo spessore del tratto | **0,862** | 0,230 | 0,781 |
+| solo pressione (intensità dentro il tratto) | **0,832** | 0,258 | 0,770 |
+| solo variabilità della pressione | 0,740 | 0,334 | 0,721 |
+
+Il caso vale 0,5. Una sola misura di spessore distingue due scriventi con AUC 0,862 **in
+una condizione in cui l'artefatto di sessione non può agire**: è segnale vero sullo
+scrivente, e per questo lo scheletro — che azzera lo spessore per costruzione — è rimasto
+un controllo e non la rappresentazione principale.
+
+---
+
+## 4. Modelli addestrati — Fase 4, su **validation**
+
+Questa è **la tabella da cui si confrontano i modelli**, perché i metodi senza
+apprendimento (righe in corsivo) sono rimisurati su validation sulle stesse immagini
+centrate. Fonte: [`fase4-validation.csv`](fase4-validation.csv) · documento: [`fase4-svm.md`](fase4-svm.md)
+
+| Modello | Aggr. | EER comb. | EER pulita | EER abili | EER dens. app. | AUC comb. |
+|---|---|---|---|---|---|---|
+| **Random Forest, entrambi i blocchi** | **max** | **0,086** | **0,009** | **0,133** | **0,126** | **0,971** |
+| Random Forest, entrambi | media | 0,092 | 0,011 | 0,144 | 0,159 | 0,963 |
+| SVM entrambi (lineare, C = 1) | media | 0,096 | 0,011 | 0,159 | 0,159 | 0,958 |
+| SVM entrambi (lineare, C = 1) | max | 0,106 | 0,019 | 0,144 | 0,150 | 0,959 |
+| *soglia su coseno di HOG* | *max* | *0,109* | *0,023* | *0,154* | *0,162* | *0,950* |
+| *soglia su chamfer* | *max* | *0,110* | *0,034* | *0,186* | *0,171* | *0,946* |
+| SVM forma (lineare, C = 1) | max | 0,111 | 0,029 | 0,177 | 0,162 | 0,950 |
+| SVM forma (lineare, C = 1) | media | 0,125 | 0,029 | 0,192 | 0,207 | 0,943 |
+| *soglia su IoU* | *max* | *0,148* | *0,076* | *0,186* | *0,142* | *0,933* |
+| SVM spessore/pressione (RBF, C = 10, γ = 0,01) | max | 0,152 | 0,095 | 0,186 | 0,207 | 0,927 |
+| SVM spessore/pressione (RBF) | media | 0,158 | 0,087 | 0,201 | 0,215 | 0,918 |
+
+**Il pavimento su validation** è la soglia sul **coseno di HOG con aggregazione per
+massimo**: 0,109 combinata. Il miglior modello addestrato lo batte di **2,3 punti**.
+
+Tre letture, tutte importanti per la relazione:
+
+1. **La sola forma, imparata, non batte la soglia sul coseno di HOG** (0,111 contro
+   0,109). Il guadagno arriva solo combinando forma e spessore/pressione.
+2. **Il solo spessore/pressione è chiaramente peggiore del pavimento** (0,152). È
+   segnale vero, ma funziona *in aggiunta* alla forma, non al suo posto.
+3. L'IoU senza centraggio, il migliore della Fase 3, vale su validation 0,171. **Il solo
+   centraggio lo porta a 0,148 e i comparatori migliori a 0,109**: buona parte del salto
+   rispetto alla Fase 3 non viene dall'apprendimento, ma dall'allineamento e da
+   comparatori migliori. Da dire in relazione, perché è esattamente il tipo di merito che
+   si attribuisce per sbaglio al modello.
+
+---
+
+## 5. Quanto di tutto questo si può affermare — bootstrap appaiato sui firmatari
+
+2000 repliche, ricampionando gli **11 firmatari** di validation (non le decisioni: quelle
+di una stessa persona condividono i riferimenti). Confronto col pavimento, cioè la soglia
+sul coseno di HOG. **Differenza negativa = il modello è meglio.** Se l'intervallo al 95%
+contiene lo zero, **la differenza non è affermabile**.
+Fonte: [`fase4-bootstrap.csv`](fase4-bootstrap.csv)
+
+| Modello | Condizione | Differenza di EER | IC 95% | Affermabile? |
+|---|---|---|---|---|
+| Random Forest, max | combinata | −0,023 | [−0,051; +0,008] | no |
+| Random Forest, max | **pulita** | **−0,015** | **[−0,035; −0,002]** | **sì** |
+| Random Forest, max | abili | −0,021 | [−0,074; +0,019] | no |
+| Random Forest, max | densità appaiata | −0,036 | [−0,127; +0,029] | no |
+| SVM entrambi, media | pulita | −0,013 | [−0,030; 0,000] | al limite |
+| SVM forma, max | combinata | +0,002 | [−0,014; +0,028] | no, ed è peggiore |
+| SVM spessore/pressione, max | pulita | +0,072 | [+0,036; +0,104] | sì, **peggiore** |
+
+**L'unico miglioramento dimostrato è quello della Random Forest nella condizione
+pulita.** Nelle altre condizioni la Random Forest è avanti nell'81–93% delle repliche, ma
+l'intervallo contiene lo zero: con 11 firmatari non si può affermare. **Questa riga da
+sola rende l'esperimento E5 della Fase 6 — tre seed di split — non più un'aggiunta ma una
+necessità.**
+
+---
+
+## 6. Che cosa usano i modelli — importanze e ablation
+
+### Importanza per gruppo di colonne
+
+Calo di AUC su validation permutando **insieme** tutte le colonne di un gruppo.
+Fonte: [`fase4-importanze.csv`](fase4-importanze.csv) · figura: [`../media/fase4-importanze.png`](../media/fase4-importanze.png)
+
+| Gruppo | Colonne | Calo AUC, SVM | Calo AUC, Random Forest |
+|---|---|---|---|
+| **spessore e pressione** | 6 | **0,160** | **0,106** |
+| geometria | 58 | 0,052 | 0,036 |
+| misure di coppia | 3 | 0,033 | 0,052 |
+| HOG (dopo PCA) | 32 | 0,017 | 0,004 |
+
+**Sei colonne contano più delle altre 93 messe insieme.** E **HOG dentro il vettore non
+conta quasi nulla**: l'informazione di HOG arriva al modello attraverso il **coseno di
+coppia**, che per la Random Forest è la feature singola più usata.
+
+### Ablation sul blocco forma
+
+Stesso modello, sottoinsiemi diversi di colonne, aggregazione per massimo.
+Fonte: [`fase4-ablation.csv`](fase4-ablation.csv)
+
+| Sottoinsieme | Colonne | EER comb. | AUC comb. |
+|---|---|---|---|
+| **solo geometria** | 58 | **0,096** | 0,949 |
+| solo misure di coppia | 3 | 0,106 | 0,952 |
+| forma completa | 93 | 0,111 | 0,950 |
+| forma senza misure di coppia | 90 | 0,133 | 0,940 |
+| solo HOG | 32 | 0,191 | 0,886 |
+
+**La sola geometria (0,096) batte la forma completa (0,111).** Mettere HOG nel vettore
+peggiora. La lezione vale oltre questo modello: confrontare due firme **dimensione per
+dimensione** (`|f_a − f_b|`) funziona per poche feature con un significato — spessore,
+momenti, profili — ma per descrittori densi come HOG funziona meglio una **misura di
+somiglianza globale**. È un argomento in più per la CNN della Fase 5, che impara da sé
+come confrontare.
+
+---
+
+## 7. Il data leakage, misurato
+
+La stessa SVM, gli stessi iperparametri, due protocolli di cross validation diversi.
+Fonte: [`fase4-cv-coppie-vs-firmatari.csv`](fase4-cv-coppie-vs-firmatari.csv)
+
+| Protocollo | AUC media | Dev. standard fra fold |
+|---|---|---|
+| k-fold sulle **coppie** (sbagliato) | **0,966** | **0,002** |
+| k-fold sui **firmatari** (corretto) | **0,905** | **0,042** |
+
+Il k-fold sulle coppie mette la stessa immagine e lo stesso firmatario in addestramento e
+in valutazione. Il risultato è una stima **più alta di 6 punti** e, peggio,
+un'incertezza **venti volte più piccola** di quella vera: una grid search guidata da quel
+numero sceglierebbe con una sicurezza che non ha.
+
+È lo stesso errore che l'esperimento E1 della Fase 6 misurerà sullo split principale,
+qui visto un livello più in basso. **È il numero più istruttivo del progetto** e va in
+evidenza nella relazione.
+
+---
+
+## 8. L'artefatto di acquisizione, misurato
+
+Random Forest addestrata su feature **deliberatamente cieche alla forma** — statistiche
+globali di intensità, geometria, dimensione del file — validata in GroupKFold sui
+firmatari. Il compito è distinguere autentiche da falsificate. Il caso vale 0,500.
+Fonte: [`artefatto-acquisizione.csv`](artefatto-acquisizione.csv) · documento: [`preprocessing-fase1.md`](preprocessing-fase1.md)
+
+| Stadio | Feature | Accuratezza | AUC | Lettura |
+|---|---|---|---|---|
+| **raw** — immagini originali | 15 | **1,000** | 1,000 | il problema, per intero |
+| **gray** — preprocessate, grigio normalizzato | 9 | 0,729 | 0,792 | gran parte eliminata, resta un canale |
+| **bin** — preprocessate, binarizzate | 3 | **0,501** | 0,494 | **esattamente il caso: artefatto eliminato** |
+
+Le feature più usate allo stadio raw sono i percentili di intensità e la media: nessuna
+descrive la scrittura.
+
+> **La sola luminosità media dell'immagine separa le classi al 97,3%** sulle originali.
+> Questo numero viene da un'esecuzione esplorativa e **non è prodotto da nessuno script
+> committato**: `src/artifact_check.py` genera solo le tre righe della tabella qui sopra.
+> Debito aperto numero 1 in [`../docs/contesto-progetto.md`](../docs/contesto-progetto.md).
+
+È il risultato che giustifica due decisioni: il preprocessing **per-immagine**, e la
+**variante binaria come rappresentazione principale**.
+
+---
+
+## 9. Conteggi del dataset, degli split e delle coppie
+
+| | Valore | Fonte |
+|---|---|---|
+| Immagini totali | 2.640 | [`inventario-cedar.md`](inventario-cedar.md) |
+| Firmatari | 55 | idem |
+| Autentiche / falsificate per firmatario | 24 / 24 | idem |
+| Dimensioni originali distinte | 1.937 | idem |
+| Duplicati per contenuto, file corrotti | 0, 0 | idem |
+| Immagini con righe di scansione rimosse | 10, di cui 8 falsificate | [`preprocessing-fase1.md`](preprocessing-fase1.md) |
+| Dimensione dopo il preprocessing | 128 × 256 | idem |
+| Riferimenti registrati per firmatario | 5 | `data/splits/split_seed42.json` |
+
+| Insieme | Firmatari | Immagini | Decisioni | Confronti a coppie |
+|---|---|---|---|---|
+| train | 33 | 1.584 | — | 18.216 coppie bilanciate 1:1 |
+| validation | 11 | 528 | **737** | 3.685 |
+| test | 11 | 528 | **737** | 3.685 |
+
+Le 737 decisioni di validation e test si scompongono in **209 positive, 264 negative
+abili, 264 negative casuali**. Fonte: [`conteggi-coppie.csv`](conteggi-coppie.csv).
+
+Coppie generabili dentro il training, prima del bilanciamento: 9.108 positive, 19.008
+negative abili, 304.128 negative casuali.
+
+---
+
+## 10. Il numero da citare, per affermazione
+
+Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e la fonte.
+
+| Affermazione | Numero | Insieme | Fonte |
+|---|---|---|---|
+| Su CEDAR grezzo si può barare guardando solo l'intensità | accuratezza 1,000 | tutte le 2.640 immagini | tabella 8 |
+| Il preprocessing elimina l'artefatto | 1,000 → 0,501 | idem | tabella 8 |
+| Il metodo più semplice sbaglia 1 volta su 5 | EER 0,219 | **test** | tabella 1 |
+| Le falsificazioni abili costano il doppio delle casuali | 0,296 contro 0,140 | **test** | tabella 1 |
+| La forma è segnale vero, non densità mascherata | ink crolla a 0,471 a densità appaiata, IoU tiene a 0,162 | validation | tabella 2 |
+| L'allineamento da solo vale 2,7 punti | 0,171 → 0,144 | validation | tabella 2 |
+| Spessore e pressione sono segnale sullo scrivente | AUC 0,862 nella condizione pulita | validation | tabella 3 |
+| Il miglior modello | EER 0,086 comb., 0,009 pulita | validation | tabella 4 |
+| Il margine sul pavimento | 2,3 punti | validation | tabella 4 |
+| …ma non è affermabile tranne nella condizione pulita | IC [−0,051; +0,008] contro [−0,035; −0,002] | validation | tabella 5 |
+| Sei feature contano più delle altre 93 | calo AUC 0,160 contro 0,102 in totale | validation | tabella 6 |
+| Il leakage da k-fold sulle coppie | +6 punti di AUC, incertezza ÷ 20 | training | tabella 7 |
+
+---
+
+## Come si rigenera ogni tabella
+
+```bash
+conda run -n signature-verification python -m src.artifact_check
+```
+
+```bash
+conda run -n signature-verification python -m src.baseline
+```
+
+```bash
+conda run -n signature-verification python -m src.shape_check
+```
+
+```bash
+conda run -n signature-verification python -m src.features
+```
+
+```bash
+conda run -n signature-verification python -m src.models_classic
+```
+
+Nell'ordine: tabella 8, tabella 1, tabelle 2 e 3, le feature, tabelle 4–7. I primi
+quattro comandi richiedono che `src.preprocessing` e `src.splits` siano già stati
+eseguiti. Tutti i seed sono fissati: i file si rigenerano identici.
