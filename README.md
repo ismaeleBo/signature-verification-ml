@@ -137,7 +137,11 @@ conda run -n signature-verification python -m src.features
 conda run -n signature-verification python -m src.models_classic
 ```
 
-Gli ultimi due sono la Fase 4: feature in circa 15 secondi, grid search e valutazione
+```bash
+conda run -n signature-verification python -m src.protocol_check
+```
+
+Dal terzultimo al penultimo è la Fase 4: feature in circa 15 secondi, grid search e valutazione
 in circa 5 minuti. `--hog pieno` riproduce il primo tentativo con HOG non compresso
 (circa 25 minuti).
 

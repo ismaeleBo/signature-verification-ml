@@ -26,8 +26,10 @@ su validation, sulle stesse immagini centrate.
    interpretabile senza riserve.
 4. Il primo tentativo, con le 648 colonne di HOG così com'erano, **peggiorava** aggiungendo
    la forma. La causa è una scelta di rappresentazione, ed è documentata sotto.
-5. Fare la cross validation sulle coppie invece che sui firmatari gonfia l'AUC stimata di
-   **6 punti** (0,966 contro 0,905) e ne riduce l'incertezza apparente di **venti volte**.
+5. Fare la cross validation sulle coppie invece che sui firmatari porta l'AUC stimata da
+   0,905 a 0,966 e ne riduce la dispersione fra fold di venti volte. **Quel divario non è
+   la misura del leakage**: i due protocolli valutano insiemi di composizione diversa.
+   Correzione del 2026-12-03, misure nella sezione in fondo.
 
 ## Che cosa è stato costruito
 
@@ -206,14 +208,40 @@ La stessa SVM, con gli stessi iperparametri, valutata con i due protocolli:
 
 | Protocollo | AUC media | Deviazione standard fra fold |
 |---|---|---|
-| k-fold sulle coppie (sbagliato) | 0,966 | 0,002 |
-| k-fold sui firmatari (corretto) | 0,905 | 0,042 |
+| k-fold sulle coppie | 0,966 | 0,002 |
+| k-fold sui firmatari | 0,905 | 0,042 |
 
 Il k-fold sulle coppie mette la stessa immagine e lo stesso firmatario in addestramento e
-in valutazione. Il risultato è una stima **più alta di 6 punti** e, peggio, un'incertezza
-**venti volte più piccola** di quella vera. Una grid search guidata dal primo numero
-sceglierebbe con una sicurezza che non ha. È lo stesso errore che l'esperimento E1 della
-Fase 6 misura sullo split principale, qui visto un livello più in basso.
+in valutazione, e la sua deviazione standard fra fold descrive una stabilità che non ha:
+una grid search guidata da quel numero sceglierebbe con una sicurezza che non ha. Per
+questo la cross validation di questa fase è sui firmatari.
+
+### Correzione del 2026-12-03: il divario non è la misura del leakage
+
+Questa sezione concludeva che i 6,1 punti *sono* la dimensione del leakage, e la stessa
+lettura stava nell'esperimento E1 del piano. **È sbagliata.** La segnalazione viene dalla
+pull request #1; la verifica è nostra, con
+[`src/protocol_check.py`](../src/protocol_check.py) sui nostri dati. Risultati in
+[`fase4-composizione-protocolli.csv`](fase4-composizione-protocolli.csv):
+
+| | k-fold sui firmatari | k-fold sulle coppie |
+|---|---|---|
+| negative casuali fra le negative, **nella parte valutata** | **14,4%** (12,4–17,0%) | **50,0%** (49,5–50,6%) |
+| negative casuali fra le negative, nell'addestramento | 44,2% (43,2–44,9%) | 50,0% |
+| coppie di addestramento | 13.817 | 14.573 (1,05×) |
+
+La causa è nel protocollo stesso: nei fold per firmatario si scartano le coppie a cavallo
+fra i gruppi, e una negativa casuale — che ha due firmatari diversi — sopravvive alla
+valutazione solo se *entrambi* cadono nel gruppo tenuto fuori. Siccome le negative casuali
+sono il caso facile (EER 0,009 contro 0,133 sulle abili), il k-fold sulle coppie è valutato
+su un insieme in cui il caso facile pesa **3,5 volte tanto**.
+
+I 6,1 punti mescolano quindi tre effetti: sovrapposizione di immagini e firmatari,
+composizione della parte valutata, dimensione dell'addestramento. Il disegno che isola il
+primo tiene **identiche le coppie di valutazione** in ogni fold e pareggia i conteggi per
+tipo nell'addestramento. La pull request #1 lo implementa e riporta 0,8 punti, ma in un
+ambiente diverso dal nostro: **va rieseguito qui prima di andare in relazione**, ed è il
+debito aperto numero 7.
 
 ## Che cosa porta alla Fase 6
 

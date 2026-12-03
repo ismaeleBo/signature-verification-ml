@@ -220,24 +220,59 @@ come confrontare.
 
 ---
 
-## 7. Il data leakage, misurato
+## 7. I due protocolli di cross validation — e perché il divario non è la misura del leakage
+
+> **Corretto il 2026-12-03.** Questa sezione affermava che il divario fra i due
+> protocolli *è* la misura del data leakage, e lo definiva il numero più istruttivo del
+> progetto. **L'affermazione era sbagliata**, perché il confronto non isolava il leakage.
+> La segnalazione viene dalla pull request #1; la verifica qui sotto è nostra, eseguita
+> sul nostro codice.
 
 La stessa SVM, gli stessi iperparametri, due protocolli di cross validation diversi.
 Fonte: [`fase4-cv-coppie-vs-firmatari.csv`](fase4-cv-coppie-vs-firmatari.csv)
 
 | Protocollo | AUC media | Dev. standard fra fold |
 |---|---|---|
-| k-fold sulle **coppie** (sbagliato) | **0,966** | **0,002** |
-| k-fold sui **firmatari** (corretto) | **0,905** | **0,042** |
+| k-fold sulle **coppie** | 0,966 | 0,002 |
+| k-fold sui **firmatari** | 0,905 | 0,042 |
 
-Il k-fold sulle coppie mette la stessa immagine e lo stesso firmatario in addestramento e
-in valutazione. Il risultato è una stima **più alta di 6 punti** e, peggio,
-un'incertezza **venti volte più piccola** di quella vera: una grid search guidata da quel
-numero sceglierebbe con una sicurezza che non ha.
+I due numeri sono misurati correttamente. **Quello che non si può dire è che la loro
+differenza sia il leakage**, perché i due protocolli non differiscono solo per la
+sovrapposizione di immagini: differiscono anche per **che cosa viene valutato**.
 
-È lo stesso errore che l'esperimento E1 della Fase 6 misurerà sullo split principale,
-qui visto un livello più in basso. **È il numero più istruttivo del progetto** e va in
-evidenza nella relazione.
+Nei fold per firmatario si scartano le coppie a cavallo fra i gruppi. Una negativa
+casuale ha due firmatari diversi, quindi sopravvive alla *valutazione* solo se entrambi
+cadono nel gruppo tenuto fuori: è un evento raro. Misurato con
+[`src/protocol_check.py`](../src/protocol_check.py), dati in
+[`fase4-composizione-protocolli.csv`](fase4-composizione-protocolli.csv):
+
+| | k-fold sui firmatari | k-fold sulle coppie |
+|---|---|---|
+| negative casuali fra le negative, **nella parte valutata** | **14,4%** (12,4–17,0%) | **50,0%** (49,5–50,6%) |
+| negative casuali fra le negative, nell'addestramento | 44,2% (43,2–44,9%) | 50,0% |
+| coppie di addestramento | 13.817 | 14.573 (1,05×) |
+
+E le negative casuali sono il **caso facile**: la stessa Random Forest dà EER 0,009 nella
+condizione pulita e 0,133 sulle abili (tabella 4). Il k-fold sulle coppie calcola quindi
+l'AUC su un insieme di valutazione in cui il caso facile pesa **3,5 volte tanto**.
+
+**Conclusione corretta**: i 6,1 punti mescolano almeno tre effetti — sovrapposizione di
+immagini e firmatari, composizione della parte valutata, e in misura minore la dimensione
+dell'addestramento (1,05×). La parte attribuibile al leakage è molto più piccola. La
+pull request #1 riporta **0,8 punti** con un confronto che tiene identiche le coppie di
+valutazione in ogni fold: è il disegno giusto, ma quel numero è stato prodotto in un
+ambiente diverso dal nostro e **non lo abbiamo ancora riprodotto**.
+
+**Quello che resta vero, e non dipende da questa correzione**: il k-fold sulle coppie
+mette la stessa immagine e lo stesso firmatario in addestramento e in valutazione, e la
+sua deviazione standard fra fold (0,002 contro 0,042) descrive una stabilità che non ha —
+una grid search guidata da quel numero sceglierebbe con una sicurezza che non ha. Lo
+split e la cross validation **per firmatario** restano la scelta corretta.
+
+**Per la relazione**: non presentare il divario come la misura del leakage. Presentarlo
+come l'esempio di un confronto apparentemente pulito che in realtà muove tre cose insieme,
+e il confronto controllato come il modo di isolarne una. È un contenuto migliore di
+quello di prima, ma va scritto con il numero controllato in mano.
 
 ---
 
@@ -311,7 +346,8 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 | Il margine sul pavimento | 2,3 punti | validation | tabella 4 |
 | …ma non è affermabile tranne nella condizione pulita | IC [−0,051; +0,008] contro [−0,035; −0,002] | validation | tabella 5 |
 | Sei feature contano più delle altre 93 | calo AUC 0,160 contro 0,102 in totale | validation | tabella 6 |
-| Il leakage da k-fold sulle coppie | +6 punti di AUC, incertezza ÷ 20 | training | tabella 7 |
+| Il k-fold sulle coppie dà una stima irrealisticamente stabile | dev. standard fra fold 0,002 contro 0,042 | training | tabella 7 |
+| Il divario di 6,1 punti **non** è la misura del leakage | nella parte valutata le negative facili pesano 3,5 volte tanto | training | tabella 7 |
 
 ---
 
@@ -337,6 +373,11 @@ conda run -n signature-verification python -m src.features
 conda run -n signature-verification python -m src.models_classic
 ```
 
-Nell'ordine: tabella 8, tabella 1, tabelle 2 e 3, le feature, tabelle 4–7. I primi
+```bash
+conda run -n signature-verification python -m src.protocol_check
+```
+
+Nell'ordine: tabella 8, tabella 1, tabelle 2 e 3, le feature, tabelle 4–7, e la tabella di
+composizione della sezione 7. I primi
 quattro comandi richiedono che `src.preprocessing` e `src.splits` siano già stati
 eseguiti. Tutti i seed sono fissati: i file si rigenerano identici.

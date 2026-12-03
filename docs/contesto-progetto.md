@@ -142,7 +142,7 @@ con i numeri.
 | 8 | Feature in **due blocchi separati**: forma, e spessore/pressione | tenerli separati rende leggibile quanto contribuisce ciascuno; le feature di forma sono normalizzate per l'inchiostro totale | `results/fase3-diagnosi-forma.md` |
 | 9 | **HOG ridotto a 32 componenti** con PCA | 648 colonne di HOG annegavano le 6 di spessore/pressione nel kernel RBF; scelto sulla CV di training, non su validation | `results/fase4-svm.md` |
 | 10 | Rappresentazione della coppia: **\|f_a − f_b\|** più 3 misure calcolate sulla coppia | la differenza per dimensione funziona per feature interpretabili, non per descrittori densi: quelli entrano come somiglianza globale | `results/fase4-svm.md` |
-| 11 | Cross validation **sui firmatari** (5 gruppi), non sulle coppie | sulle coppie l'AUC stimata sale di 6 punti e l'incertezza si riduce di venti volte: una grid search guidata da quel numero sceglierebbe con una sicurezza che non ha | `results/fase4-svm.md` |
+| 11 | Cross validation **sui firmatari** (5 gruppi), non sulle coppie | sulle coppie la stessa immagine e lo stesso firmatario stanno in addestramento e in valutazione, e la dispersione fra fold (0,002 contro 0,042) descrive una stabilità che non c'è. **Il divario di AUC fra i due protocolli non va letto come la misura del leakage**: vedi la correzione in `results/risultati-consolidati.md` §7 | `results/risultati-consolidati.md` §7 |
 | 12 | Al test vanno **due** modelli: Random Forest ed SVM, entrambi su entrambi i blocchi | la RF è migliore in tutte le condizioni; la SVM è il modello richiesto dal programma del corso | `results/fase4-svm.md` |
 | 13 | Lo **scheletro** resta un controllo, non la rappresentazione principale | spessore e pressione sono segnale vero sullo scrivente: ridurre tutto a 1 px butterebbe informazione | `results/fase3-diagnosi-forma.md` |
 | 14 | Le firme del gruppo si acquisiscono **tutte in una sola sessione** | è la condizione che elimina il confondimento di CEDAR e rende quel piccolo dataset capace di rispondere | `docs/piano-di-implementazione.md` Fase 7 |
@@ -213,6 +213,8 @@ Cose note che non sono a posto. Vanno chiuse prima della relazione.
 | 4 | Quattro domande aperte per il docente (metriche fuori programma, GUI e dipendenze, quante firme proprie, Colab ammesso) | piano, *Decisioni ancora aperte* | media: alcune cambiano la Fase 8 |
 | 5 | La metrica della grid search è l'AUC **sulle coppie**, mentre il sistema decide **per query**: correlate ma non identiche | `results/fase4-svm.md`, *Limiti* | bassa: dichiarata |
 | 6 | L'ablation di Fase 4 riusa gli iperparametri di `svm_forma` invece di rifare la griglia per ogni sottoinsieme | `results/fase4-svm.md`, *Limiti* | bassa: dichiarata |
+| 7 | **Il confronto controllato fra protocolli non è ancora stato eseguito nel nostro ambiente.** Sappiamo che il divario di 6,1 punti è confuso (misurato: vedi §7 dei risultati), ma non abbiamo un numero nostro per il leakage a parità di coppie valutate. La pull request #1 riporta 0,8 punti, prodotti su Python 3.12 e scikit-learn 1.8 invece dei nostri 3.10 e 1.7.2 | `results/risultati-consolidati.md` §7 | **alta**: serve prima di scrivere la Fase 6 |
+| 8 | La PCA di HOG, nella CV interna alla grid search, è stimata su tutte le 1.584 immagini di training invece che su quelle del singolo fold. È un ottimismo piccolo e solo sulla stima di CV, ma la pull request #1 propone la correzione per fold e un test di non-regressione | `src/features.py`, `src/models_classic.py` | media |
 
 ---
 

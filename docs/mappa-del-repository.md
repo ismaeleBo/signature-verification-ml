@@ -54,6 +54,7 @@ incorpora**: è la prima cosa da leggere prima di modificarlo.
 | [`src/shape_check.py`](../src/shape_check.py) | 3 (studio) | i tre esperimenti su forma, spessore e densità | `results/fase3-diagnosi-forma.csv` | [`fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md) |
 | [`src/features.py`](../src/features.py) | 4 | le feature per singola firma nei due blocchi, il centraggio sul centroide, la PCA di HOG, le misure di coppia | `data/processed/features.npz` | [`fase4-svm.md`](../results/fase4-svm.md) |
 | [`src/models_classic.py`](../src/models_classic.py) | 4 | grid search in GroupKFold sui firmatari, 3 SVM + Random Forest, ablation, importanze, bootstrap | i sei CSV `fase4-*`, `media/fase4-importanze.png`, modelli in `results/models/` (non versionati) | idem |
+| [`src/protocol_check.py`](../src/protocol_check.py) | 4 (correzione) | conta numerosità e composizione dei fold nei due protocolli di CV. Non addestra niente: serve a mostrare che il divario di AUC fra i protocolli non è la misura del leakage | `results/fase4-composizione-protocolli.csv` | [`risultati-consolidati.md`](../results/risultati-consolidati.md) §7 |
 
 Moduli previsti e non ancora scritti: `src/dataset.py`, `src/model_cnn.py`, `src/train.py`
 (Fase 5), `src/demo.py` (Fase 8).
@@ -111,7 +112,8 @@ Qui c'è solo cosa contiene ogni file.
 | [`fase4-bootstrap.csv`](../results/fase4-bootstrap.csv) | 32 | una riga per modello × aggregazione × condizione. `diff_vs_pavimento` è negativa se il modello è migliore; `diff_ic95` è l'intervallo al 95%; `frazione_repliche_non_migliore` è la frazione delle 2000 repliche in cui il modello **non** è migliore del pavimento |
 | [`fase4-ablation.csv`](../results/fase4-ablation.csv) | 10 | sottoinsiemi del blocco forma, stesse colonne di `fase4-validation.csv` |
 | [`fase4-importanze.csv`](../results/fase4-importanze.csv) | 8 | per modello e gruppo di colonne: `n_colonne`, `calo_AUC`, `calo_AUC_sd`. Si permuta il **gruppo intero**, non una colonna alla volta |
-| [`fase4-cv-coppie-vs-firmatari.csv`](../results/fase4-cv-coppie-vs-firmatari.csv) | 2 | il leakage misurato: AUC media, deviazione fra fold e i 5 valori per fold, con i due protocolli |
+| [`fase4-cv-coppie-vs-firmatari.csv`](../results/fase4-cv-coppie-vs-firmatari.csv) | 2 | AUC media, deviazione fra fold e i 5 valori per fold, con i due protocolli. **Il divario fra le due righe non è la misura del leakage**: vedi il file seguente |
+| [`fase4-composizione-protocolli.csv`](../results/fase4-composizione-protocolli.csv) | 10 | una riga per protocollo × fold. Numerosità di addestramento e valutazione, quota di positive e quota di negative casuali fra le negative in ciascuna delle due parti. Spiega che cosa i due protocolli muovono oltre al leakage |
 | `fase4-hog-pieno-*.csv` | — | gli stessi quattro file per il primo tentativo con HOG non compresso. Si rigenerano con `--hog pieno` |
 
 ---
@@ -200,6 +202,10 @@ conda run -n signature-verification python -m src.features
 
 ```bash
 conda run -n signature-verification python -m src.models_classic
+```
+
+```bash
+conda run -n signature-verification python -m src.protocol_check
 ```
 
 Tempi indicativi: preprocessing circa 2 minuti, feature circa 15 secondi,
