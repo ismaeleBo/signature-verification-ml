@@ -243,7 +243,27 @@ firmatario.
 **Transfer learning** — usare una rete già addestrata su un altro problema (tipicamente
 **ImageNet**, un dataset da milioni di foto) come estrattore di feature, invece di
 addestrarne una da zero. **ResNet-18 / ResNet-50** sono due di queste reti. *Congelata*
-significa che i suoi pesi non si toccano: si usa solo come descrittore.
+significa che i suoi pesi non si toccano: si usa solo come descrittore. Noi l'abbiamo
+provata in [`../results/resnet-congelato.md`](../results/resnet-congelato.md).
+
+**Embedding** (rappresentazione, o *descrittore appreso*) — il vettore di numeri in cui
+una rete riassume un'immagine. Non è scelto da noi come lo sono le 58 colonne di
+geometria: è quello che la rete ha imparato a estrarre addestrandosi su un altro
+problema. Nel nostro caso sono **512 valori** per firma, presi all'uscita del *global
+average pooling*. La differenza fra un embedding e le nostre feature non è la qualità, è
+che di un embedding **non sappiamo cosa significhi ciascuna dimensione**: si può misurare
+se funziona, non spiegare perché, e in relazione va detto.
+
+**Global average pooling** — l'ultimo strato di una rete convoluzionale prima della
+classificazione: di ogni canale prende la media su tutta l'immagine, riducendo una mappa
+larghezza × altezza a un solo numero per canale. Con 512 canali si ottengono 512 valori
+indipendenti dalle dimensioni dell'ingresso, ed è il motivo per cui la stessa rete accetta
+una tela 192 × 384 e una 224 × 224.
+
+**Pre-addestrato** — addestrato in precedenza su un altro dataset, i cui pesi si
+scaricano già pronti. Per ResNet-18 sono quelli di ImageNet, circa 45 MB, scaricati da
+`download.pytorch.org` e tenuti nella cache locale: non sono nel repository e non sono
+nostri.
 
 ---
 

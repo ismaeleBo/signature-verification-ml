@@ -196,6 +196,19 @@ Un ramo convolutivo a **pesi condivisi**, applicato alle due immagini della copp
 
 La differenza rispetto a una rete a immagine singola è di tre righe nel `forward`: si applica lo stesso ramo due volte e si passa alla testa il valore assoluto della differenza.
 
+> **Due vincoli misurati, dal confronto col ResNet congelato del 2026-12-04**
+> ([`../results/resnet-congelato.md`](../results/resnet-congelato.md)).
+> **Primo: la rete va addestrata sulla binaria, non sul grigio.** Dal solo embedding sul
+> grigio di una firma si indovina la sessione di scansione nell'80% dei casi: una rete con
+> più capacità imparerebbe lo scanner meglio di qualunque cosa provata finora.
+> **Secondo: la Fase 5 non si giustifica più con "ci serve una rappresentazione
+> migliore".** Quell'ipotesi è stata provata a parità di tutto il resto e non ha dato un
+> vantaggio affermabile. Resta l'altro argomento, che quell'esperimento rafforza: il
+> ResNet perde come distanza e vince come feature, quindi il limite è nel **modo di
+> confrontare**, ed è quello che la rete a due rami impara da sé.
+> Da aggiungere ai controlli sotto: passare l'embedding della nostra CNN per lo stesso
+> test sull'artefatto. Se predice la sessione, i suoi numeri non valgono.
+
 **La disciplina di sviluppo, in quest'ordine e senza salti**
 
 1. **Pilota su 5 firmatari.** Serve a verificare etichette, caricamento, simmetria e forma dei tensori su un giro veloce. Avvertenza: la difficoltà del problema cresce col numero di firmatari, quindi **i numeri del pilota non anticipano niente** del run completo. Servono solo a far funzionare la macchina.

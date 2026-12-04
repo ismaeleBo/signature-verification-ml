@@ -72,6 +72,7 @@ con il loro perché, lo stato delle fasi e i debiti aperti.
 | [`results/fase3-baseline.md`](results/fase3-baseline.md) | Fase 3 — baseline a soglia: il pavimento da battere |
 | [`results/fase3-diagnosi-forma.md`](results/fase3-diagnosi-forma.md) | Fase 3 — forma, spessore o densità: che cosa distingue davvero due firme |
 | [`results/fase4-svm.md`](results/fase4-svm.md) | Fase 4 — feature esplicite, SVM e Random Forest, con bootstrap sui firmatari |
+| [`results/resnet-congelato.md`](results/resnet-congelato.md) | Fase 4 — HOG scritto a mano contro ResNet-18 congelato: la rappresentazione è il collo di bottiglia? |
 
 Le verifiche eseguite stanno nei notebook: [`02-coppie.ipynb`](notebooks/02-coppie.ipynb)
 (generazione delle coppie) e [`03-feature-svm.ipynb`](notebooks/03-feature-svm.ipynb)
@@ -139,6 +140,14 @@ conda run -n signature-verification python -m src.models_classic
 
 ```bash
 conda run -n signature-verification python -m src.protocol_check
+```
+
+```bash
+conda run -n signature-verification python -m src.resnet_features
+```
+
+```bash
+conda run -n signature-verification python -m src.resnet_check
 ```
 
 ```bash

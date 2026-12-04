@@ -333,6 +333,59 @@ cinque valori si ritrovano identici alla terza cifra.
 È il risultato che giustifica due decisioni: il preprocessing **per-immagine**, e la
 **variante binaria come rappresentazione principale**.
 
+### Quanto artefatto porta ciascun descrittore
+
+Stesso test, applicato ai **descrittori** invece che agli stadi del preprocessing: da una
+sola firma si indovina la sessione di scansione? Il caso vale 0,500.
+Fonte: [`resnet-artefatto.csv`](resnet-artefatto.csv) · documento:
+[`resnet-congelato.md`](resnet-congelato.md)
+
+| Descrittore | Accuratezza | AUC |
+|---|---|---|
+| nostro: hog ridotto a 32 componenti | **0,577** | 0,607 |
+| nostro: spessore e pressione (6) | 0,599 | 0,658 |
+| nostro: geometria (58) | 0,601 | 0,666 |
+| nostro: hog completo (648) | 0,602 | 0,656 |
+| ResNet-18 congelato, maschera binaria (512) | **0,657** | 0,728 |
+| ResNet-18 congelato, grigio (512) | **0,804** | 0,887 |
+
+> **La binarizzazione non elimina l'artefatto: lo rende invisibile alle dieci statistiche
+> di intensità.** La tabella 8 qui sopra resta corretta, l'interpretazione va qualificata.
+> Sulle *stesse* maschere binarie un descrittore più ricco risale a 0,657.
+
+Tre conseguenze. **I nostri descrittori sono più robusti** di quello appreso: tutti sotto
+0,61, contro 0,657 e 0,804. **Spessore e pressione non sono il punto debole** che
+temevamo: 0,599, quanto la geometria, pur essendo il gruppo più importante della Fase 4.
+E **la riduzione di HOG a 32 componenti** è il descrittore meno contaminato di tutti: la
+compressione butta via anche parte del segnale di sessione.
+
+---
+
+## 8bis. HOG scritto a mano contro ResNet-18 congelato
+
+Proposta 1 del contesto, eseguita il 2026-12-04 per decidere se la nostra rappresentazione
+è il collo di bottiglia della Fase 4, **prima** di spendere la Fase 5. Il descrittore è
+sostituito dentro la stessa catena: stesse immagini, stesso split, stessi fold, stesso
+classificatore, stessa griglia. Documento: [`resnet-congelato.md`](resnet-congelato.md) ·
+dati: [`resnet-congelato.csv`](resnet-congelato.csv),
+[`resnet-congelato-bootstrap.csv`](resnet-congelato-bootstrap.csv)
+
+| | EER abili, coseno | EER abili, modello addestrato |
+|---|---|---|
+| hog (Fase 4) | **0,1542** | 0,1333 |
+| ResNet, maschera binaria | 0,1966 | **0,1142** |
+| ResNet, grigio | 0,1204 | 0,0909 |
+
+**A parità stretta nessuna differenza è affermabile**: il bootstrap appaiato dà −0,0148 a
+−0,0443 di EER a favore del ResNet, ma **tutti** gli intervalli contengono lo zero. Il
+guadagno sul grigio invece esclude lo zero — fino a −0,0676 sulle abili, IC
+[−0,1057; −0,0166] — ed è **l'artefatto**: vedi la tabella sopra, 0,804.
+
+Da citare così: provata la via della rappresentazione migliore, **non ha dato un vantaggio
+dimostrabile**, e l'unico vantaggio dimostrabile che è comparso veniva da un difetto del
+dataset. Il ResNet perde però come distanza e vince come feature, che è la stessa lezione
+della Fase 4 — il limite è nel modo di confrontare.
+
 ---
 
 ## 9. Conteggi del dataset, degli split e delle coppie
@@ -385,6 +438,10 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 | A parità di coppie valutate il leakage è piccolo | +0,0072 di AUC, dev. standard 0,0074 | training | sezione 7 |
 | …e sulle abili cinque fold non bastano a misurarlo | t appaiato 1,86 su 4 gradi di libertà | training | sezione 7 |
 | La PCA stimata una volta sola gonfiava la stima di CV | fra 0,0018 e 0,0093 di AUC, 0,0000 sul blocco senza HOG | training | `fase4-grid-search.csv` |
+| Un descrittore appreso non batte il nostro, a parità di tutto | tutti gli IC bootstrap contengono lo zero | validation | sezione 8bis |
+| La binarizzazione non elimina l'artefatto, lo nasconde | 0,501 con le statistiche di intensità, 0,657 con 512 dimensioni | tutte le 2.640 immagini | sezione 8 |
+| Il grigio porta la sessione di scansione | accuratezza 0,804 da una firma sola | idem | sezione 8 |
+| Spessore e pressione non sono il gruppo più contaminato | 0,599 contro 0,601 della geometria | idem | sezione 8 |
 
 ---
 
@@ -415,11 +472,20 @@ conda run -n signature-verification python -m src.protocol_check
 ```
 
 ```bash
+conda run -n signature-verification python -m src.resnet_features
+```
+
+```bash
+conda run -n signature-verification python -m src.resnet_check
+```
+
+```bash
 conda run -n signature-verification python -m unittest discover -s tests
 ```
 
 Nell'ordine: tabella 8, tabella 1, tabelle 2 e 3, le feature, tabelle 4–7, la tabella di
-composizione della sezione 7, e il controllo di protocollo. I primi quattro comandi
+composizione della sezione 7, l'embedding del ResNet, le tabelle delle sezioni 8bis e
+dei descrittori, e il controllo di protocollo. I primi quattro comandi
 richiedono che `src.preprocessing` e `src.splits` siano già stati eseguiti.
 
 Tutti i seed sono fissati e i file si rigenerano identici, con **una eccezione misurata**:

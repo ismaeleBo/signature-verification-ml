@@ -26,6 +26,14 @@ Il caso vale 0,500. **Un singolo numero — la luminosità media dell'immagine �
 autentiche da falsificate al 97,3%.** Su CEDAR grezzo si può "risolvere" il problema
 senza guardare la scrittura.
 
+> **Qualificazione del 2026-12-04.** La riga `bin` della tabella per stadio, qui sotto,
+> dà 0,501 — il caso esatto — e l'avevamo letta come "artefatto eliminato". È vero per
+> queste dieci statistiche globali di intensità, **non in assoluto**: un descrittore
+> appreso da 512 dimensioni, sulle *stesse* maschere binarie, risale a **0,657**. Misura e
+> discussione in [`resnet-congelato.md`](resnet-congelato.md) §livello 4. La decisione di
+> usare la binaria come rappresentazione principale resta corretta e ne esce rafforzata:
+> sul grigio lo stesso descrittore arriva a 0,804.
+
 Fonte: [`artefatto-sottoinsiemi.csv`](artefatto-sottoinsiemi.csv), prodotto da
 [`src/artifact_check.py`](../src/artifact_check.py) insieme alla tabella per stadio più
 sotto. Tutti e cinque i sottoinsiemi usano lo stesso classificatore, gli stessi fold e lo
@@ -91,7 +99,7 @@ Stesso esperimento, sulle immagini preprocessate:
 |---|---|---|---|
 | **raw** — originali | 1,000 | 1,000 | il problema, per intero |
 | **gray** — preprocessate, grigio normalizzato | 0,729 | 0,792 | la maggior parte è andata, ma resta un canale |
-| **bin** — preprocessate, binarizzate | **0,501** | 0,494 | **esattamente il caso: artefatto eliminato** |
+| **bin** — preprocessate, binarizzate | **0,501** | 0,494 | **esattamente il caso: artefatto invisibile a queste feature** |
 
 Dati completi in [`artefatto-acquisizione.csv`](artefatto-acquisizione.csv).
 
