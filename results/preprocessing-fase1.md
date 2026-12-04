@@ -26,6 +26,15 @@ Il caso vale 0,500. **Un singolo numero — la luminosità media dell'immagine �
 autentiche da falsificate al 97,3%.** Su CEDAR grezzo si può "risolvere" il problema
 senza guardare la scrittura.
 
+> **Riproducibilità di questa tabella.** `src/artifact_check.py` produce le tre righe
+> raw/gray/bin della tabella più sotto, non questa scomposizione per sottoinsiemi di
+> feature: quei cinque numeri vengono da un'esecuzione esplorativa e **non sono
+> rigenerabili da uno script committato**. Il risultato complessivo — accuratezza 1,000
+> sulle originali, 0,501 sulle binarie — è invece riproducibile e sta in
+> [`artefatto-acquisizione.csv`](artefatto-acquisizione.csv). È il debito aperto numero 1
+> in [`../docs/contesto-progetto.md`](../docs/contesto-progetto.md): va chiuso prima di
+> citare il 97,3% in relazione.
+
 La causa si vede a occhio in [`media/artefatto-istogrammi.png`](../media/artefatto-istogrammi.png):
 il picco della carta sta intorno a 240 per le autentiche e a 255 per le falsificate.
 Due impostazioni di scanner diverse.
@@ -102,8 +111,8 @@ Seed 42, salvato in `data/splits/split_seed42.json`.
 | | Firmatari | |
 |---|---|---|
 | train | 33 | 1.584 immagini |
-| val | 11 | 55 riferimenti, 209 query autentiche, 264 falsificate |
-| test | 11 | 55 riferimenti, 209 query autentiche, 264 falsificate |
+| val | 11 | 528 immagini: 55 riferimenti, 209 query autentiche, 264 falsificate |
+| test | 11 | 528 immagini: 55 riferimenti, 209 query autentiche, 264 falsificate |
 
 Coppie generabili nel training, da costruire in Fase 2 **dentro** l'insieme:
 
@@ -113,8 +122,14 @@ Coppie generabili nel training, da costruire in Fase 2 **dentro** l'insieme:
 | negative abili (autentica-falsificazione, stesso firmatario) | 19.008 |
 | negative casuali (autentica-autentica, firmatari diversi) | 304.128 |
 
-Val e test danno **473 decisioni** ciascuno, ognuna aggregando 5 confronti con i
-riferimenti registrati: 2.365 confronti a coppie per insieme.
+Val e test danno **737 decisioni** ciascuno — 209 positive, 264 negative abili, 264
+negative casuali — ognuna aggregando 5 confronti con i riferimenti registrati: **3.685
+confronti a coppie** per insieme. I conteggi definitivi sono quelli della Fase 2, in
+[`conteggi-coppie.csv`](conteggi-coppie.csv).
+
+Le **473** decisioni che compaiono nelle tabelle della Fase 3 non sono in contraddizione:
+sono le decisioni di **una singola condizione** (209 positive più 264 negative di un solo
+tipo), non il totale.
 
 Tutte le asserzioni del protocollo passano: nessun firmatario in due insiemi, nessuna
 immagine in due insiemi, tutti i 55 firmatari coperti, nessun riferimento usato anche

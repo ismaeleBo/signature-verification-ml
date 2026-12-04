@@ -27,25 +27,55 @@ Dataset: **CEDAR**, 55 firmatari, 24 firme autentiche e 24 falsificazioni abili 
 
 ```
 .
+├── CLAUDE.md    regole operative del repository
 ├── data/        dataset e split (i dati non sono versionati, gli split sì)
 ├── docs/        documentazione e relazione
 ├── media/       figure, screenshot, immagini per la relazione
 ├── notebooks/   notebook di analisi ed esperimenti
-├── results/     risultati, metriche, log
+├── results/     documenti di fase, metriche, tabelle
 └── src/         codice sorgente
 ```
 
+Mappa completa, con il contenuto di ogni file e le colonne di ogni tabella:
+[`docs/mappa-del-repository.md`](docs/mappa-del-repository.md).
+
 ## Documenti
+
+**Si parte da [`docs/contesto-progetto.md`](docs/contesto-progetto.md).** Se si legge un
+solo file, è quello: contiene la formulazione esatta del problema, le decisioni già prese
+con il loro perché, lo stato delle fasi e i debiti aperti.
+
+### Orientamento
+
+| File | Contenuto |
+|---|---|
+| [`docs/contesto-progetto.md`](docs/contesto-progetto.md) | **Punto d'ingresso**: formulazione, decisioni prese, stato, proposte aperte |
+| [`results/risultati-consolidati.md`](results/risultati-consolidati.md) | **Tutti i numeri in un posto**, con l'insieme su cui sono misurati e il file che li contiene |
+| [`docs/glossario.md`](docs/glossario.md) | Ogni termine, acronimo e libreria spiegati in italiano |
+| [`docs/mappa-del-repository.md`](docs/mappa-del-repository.md) | Quale file produce cosa, le colonne dei CSV, la mappa verso le sezioni della relazione |
+| [`CLAUDE.md`](CLAUDE.md) | Le regole operative: cosa non si viola, come si scrive, come si committa |
+
+### Progettazione
 
 | File | Contenuto |
 |---|---|
 | [`docs/analisi-e-proposta.md`](docs/analisi-e-proposta.md) | Analisi del problema, dei dataset e degli approcci, con la proposta motivata |
-| [`docs/piano-di-implementazione.md`](docs/piano-di-implementazione.md) | Piano di lavoro in dieci fasi |
-| [`results/inventario-cedar.md`](results/inventario-cedar.md) | Verifica del dataset sui file reali |
-| [`results/preprocessing-fase1.md`](results/preprocessing-fase1.md) | Preprocessing, misura dell'artefatto di acquisizione, split |
-| [`results/fase3-baseline.md`](results/fase3-baseline.md) | Baseline a soglia: il pavimento da battere |
-| [`results/fase3-diagnosi-forma.md`](results/fase3-diagnosi-forma.md) | Forma, spessore o densità: che cosa distingue davvero due firme |
-| [`results/fase4-svm.md`](results/fase4-svm.md) | Feature esplicite, SVM e Random Forest, con bootstrap sui firmatari |
+| [`docs/piano-di-implementazione.md`](docs/piano-di-implementazione.md) | Piano di lavoro in dieci fasi: cosa resta da fare |
+| [`docs/report-template.md`](docs/report-template.md) | Il template della relazione fornito dal corso |
+
+### Relazioni di fase
+
+| File | Contenuto |
+|---|---|
+| [`results/inventario-cedar.md`](results/inventario-cedar.md) | Fase 0 — verifica del dataset sui file reali |
+| [`results/preprocessing-fase1.md`](results/preprocessing-fase1.md) | Fase 1 — preprocessing, misura dell'artefatto di acquisizione, split |
+| [`results/fase3-baseline.md`](results/fase3-baseline.md) | Fase 3 — baseline a soglia: il pavimento da battere |
+| [`results/fase3-diagnosi-forma.md`](results/fase3-diagnosi-forma.md) | Fase 3 — forma, spessore o densità: che cosa distingue davvero due firme |
+| [`results/fase4-svm.md`](results/fase4-svm.md) | Fase 4 — feature esplicite, SVM e Random Forest, con bootstrap sui firmatari |
+
+Le verifiche eseguite stanno nei notebook: [`02-coppie.ipynb`](notebooks/02-coppie.ipynb)
+(generazione delle coppie) e [`03-feature-svm.ipynb`](notebooks/03-feature-svm.ipynb)
+(feature, fold, grid search, bootstrap).
 
 ## Ambiente
 
@@ -107,23 +137,34 @@ conda run -n signature-verification python -m src.features
 conda run -n signature-verification python -m src.models_classic
 ```
 
-Gli ultimi due sono la Fase 4: feature in circa 15 secondi, grid search e valutazione
+```bash
+conda run -n signature-verification python -m src.protocol_check
+```
+
+Dal terzultimo al penultimo è la Fase 4: feature in circa 15 secondi, grid search e valutazione
 in circa 5 minuti. `--hog pieno` riproduce il primo tentativo con HOG non compresso
 (circa 25 minuti).
 
 ## Stato
-
-La baseline ha usato il test in Fase 3 con soglie scelte su validation. La Fase 4 usa training e validation. Per la CNN si fisseranno architettura, checkpoint e aggregazione prima del confronto finale in Fase 6.
 
 | Fase | Stato |
 |---|---|
 | 0 — Verifica del dataset | fatta |
 | 1 — Preprocessing e split | fatta |
 | 2 — Generazione delle coppie | fatta |
-| 3 — Baseline a soglia | fatta |
-| 4 — Feature esplicite + SVM | fatta, su validation |
+| 3 — Baseline a soglia | fatta, su **test** |
+| 4 — Feature esplicite + SVM | fatta, su **validation** |
 | 5 — CNN a due rami | da fare |
-| 6 — Esperimenti di metodo | da fare |
+| 6 — Esperimenti di metodo (riapre il test) | da fare |
 | 7 — Acquisizione delle firme del gruppo | da fare |
 | 8 — Demo | da fare |
 | 9 — Relazione | da fare |
+
+Dove siamo: il meglio che abbiamo, **su validation**, è una Random Forest sui due blocchi
+di feature con aggregazione per massimo — EER 0,086 sulla condizione combinata, 0,009
+sulla condizione pulita. Il margine sul miglior metodo senza apprendimento è di 2,3 punti
+e, su 11 firmatari, non è statisticamente affermabile tranne che nella condizione pulita.
+Dettagli e intervalli in [`results/risultati-consolidati.md`](results/risultati-consolidati.md).
+
+> I numeri della Fase 3 sono su test, quelli della Fase 4 su validation: **non si
+> confrontano fra loro.** Il test si riapre una volta sola, in Fase 6.

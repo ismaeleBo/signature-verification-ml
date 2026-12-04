@@ -27,7 +27,7 @@ finale sulle sole coppie di training. Stimarlo su tutto il dataset sarebbe
 leakage senza nessun errore visibile.
 
 IL TEST NON SI TOCCA
-La baseline ha usato il test in Fase 3. Il confronto finale resta in Fase 6.
+Il piano apre il test set una volta, in Fase 6, per tutti i modelli insieme.
 Qui tutto si misura su validation: la grid search sceglie gli iperparametri
 con la CV sui firmatari di training, validation confronta i modelli.
 La regola di confronto e' quella fissata in Fase 3: a parita' di risultato

@@ -1,9 +1,9 @@
 modello,gruppo,n_colonne,calo_AUC,calo_AUC_sd
-svm_entrambe,coppia,3,0.0292,0.0016
-svm_entrambe,geometria,58,0.0543,0.0036
-svm_entrambe,hog,32,0.0178,0.0024
-svm_entrambe,spessore_pressione,6,0.1578,0.0096
-rf_entrambe,coppia,3,0.0517,0.0029
-rf_entrambe,geometria,58,0.0381,0.0021
-rf_entrambe,hog,32,0.0035,0.0012
-rf_entrambe,spessore_pressione,6,0.1053,0.0061
+svm_entrambe,coppia,3,0.0329,0.0018
+svm_entrambe,geometria,58,0.0522,0.0033
+svm_entrambe,hog,32,0.0168,0.0023
+svm_entrambe,spessore_pressione,6,0.1603,0.0097
+rf_entrambe,coppia,3,0.0523,0.0032
+rf_entrambe,geometria,58,0.0367,0.0025
+rf_entrambe,hog,32,0.0041,0.0013
+rf_entrambe,spessore_pressione,6,0.1063,0.0071

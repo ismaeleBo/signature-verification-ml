@@ -6,6 +6,11 @@ Le stime di impegno sono stime, non impegni, e sono espresse in mezze giornate d
 
 Tutti i percorsi sono relativi alla radice del repository e seguono la struttura richiesta dal corso: `data/`, `docs/`, `media/`, `notebooks/`, `results/`, `src/`.
 
+> **Questo è il documento di ciò che resta da fare.** Per lo stato aggiornato, la
+> formulazione del problema e le decisioni già prese: [`contesto-progetto.md`](contesto-progetto.md).
+> Per i risultati misurati: [`../results/risultati-consolidati.md`](../results/risultati-consolidati.md).
+> Per i termini: [`glossario.md`](glossario.md).
+
 ---
 
 ## Fase 0 — Repository, ambiente, verifica di CEDAR
@@ -128,7 +133,7 @@ Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate 
 
 **Deliverable**: `src/baseline.py` · prime righe della tabella di confronto in `results/`
 
-**Fatta quando**: la soglia è scelta su validation. Il report della baseline documenta la successiva valutazione sul test.
+**Fatta quando**: la soglia è scelta su validation e il test non è ancora stato toccato.
 
 **Stima**: 1 mezza giornata. **Rischi**: nessuno rilevante. È la fase che conviene fare per prima proprio perché è a rischio zero e chiude l'intera catena dati → metrica.
 
@@ -136,7 +141,7 @@ Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate 
 
 ## Fase 4 — Feature esplicite + SVM
 
-> **Stato: rieseguita il 2026-12-02, selezione in CV e confronto su validation.** Risultati in [`../results/fase4-svm.md`](../results/fase4-svm.md). Migliore: **Random Forest su entrambi i blocchi, aggregazione per massimo**, EER **0,091** combinata, **0,009** pulita, **0,133** sulle abili, **0,138** a densità appaiata. Il pavimento su validation, a parità di immagini centrate, è la soglia sul coseno di HOG (0,109). Il vantaggio osservato in combinata è 1,81 punti percentuali con IC 95% da −4,83 a +1,04 per la differenza RF meno HOG. Solo nella condizione pulita il relativo intervallo esclude lo zero. È un confronto esplorativo sulla validation usata per la selezione. Due scostamenti dal piano: HOG è **ridotto a 32 componenti PCA**, perché le 648 colonne annegavano il blocco spessore/pressione nel kernel; e oltre alla SVM va al test anche la Random Forest. Per la Fase 6: E5 diventa necessario, e il pavimento da riportare è il coseno di HOG.
+> **Stato: rieseguita il 3 dicembre 2026.** La grid search stima la PCA dentro ciascun fold. Sulla validation la Random Forest con aggregazione per massimo ottiene EER 0,0857 combinata e 0,1395 sulle abili. Nel confronto finale si portano RF, SVM e coseno di HOG. Tabelle e limiti del bootstrap nel [report della Fase 4](../results/fase4-svm.md).
 
 È il modello che esercita più direttamente il programma del corso, ed è il più difendibile all'esame.
 
@@ -222,23 +227,38 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 
 | # | Esperimento | Cosa mostra | Costo |
 |---|---|---|---|
-| E1 | Split per firmatario **contro** split casuale sulle coppie, stesso modello | Il divario *è* la misura del data leakage. È l'esperimento più importante del progetto | 1 mezza giornata |
+| E1 | Split per firmatario **contro** split casuale sulle coppie, stesso modello, **a parità di insieme valutato** | Quanto il leakage gonfia la stima. È l'esperimento più importante del progetto, ma va disegnato controllato: vedi il riquadro sotto | 1 mezza giornata |
 | E2 | Valutazione separata su negative **casuali** e negative **abili** | Che il problema facile e quello difficile sono due problemi, come in letteratura | incluso in Fase 1–2 |
 | E3 | Firmatari **visti** contro **non visti**, stesso modello addestrato | La misura diretta della generalizzazione writer-independent, sui vostri dati | 1 mezza giornata |
 | E4 | Prestazioni al variare del numero di **riferimenti** registrati (1, 3, 5, 10) e della regola di aggregazione (media, massimo, minimo) | Che il sistema ha un costo di registrazione e qual è | 1 mezza giornata |
 | E5 | Ripetizione con **3 seed di split diversi**, media e dispersione | Che due modelli distanti due punti percentuali non sono distinguibili su 11 firmatari di test | 1 mezza giornata |
 | E7 | Riportare per ogni modello la **condizione pulita** (positive contro negative casuali, dove entrambe le immagini vengono da dicembre 2003) accanto a quella contaminata, e l'**EER a densità appaiata** | La prima è l'unica condizione in cui i numeri sono interpretabili senza riserve sull'artefatto di sessione; la seconda dice se il modello si appoggia alla quantità di inchiostro | già nel codice |
-| E6 ✅ | *Già eseguito in Fase 1.* Classificatore sulle **sole statistiche globali di intensità** (media, deviazione standard, livelli distinti, densità di inchiostro), senza nessuna informazione di forma | Misura la dimensione dell'artefatto di sessione: se separa le classi meglio del caso, quanto del risultato non viene dalla scrittura. **Misurato**: originali 1,000 — la sola media dei pixel ne dà 0,973 — preprocessate grigie 0,729, binarizzate 0,501 (il caso). Da ripetere sui modelli veri | fatto |
+| E6 ✅ | *Già eseguito in Fase 1.* Classificatore sulle **sole statistiche globali di intensità** (media, deviazione standard, livelli distinti, densità di inchiostro), senza nessuna informazione di forma | Misura la dimensione dell'artefatto di sessione: se separa le classi meglio del caso, quanto del risultato non viene dalla scrittura. **Misurato**: originali 1,000 — la sola media dei pixel ne dà 0,973, numero però non rigenerabile da uno script committato — preprocessate grigie 0,729, binarizzate 0,501 (il caso). Da ripetere sui modelli veri | fatto |
+
+> **E1 va disegnato controllato, altrimenti non misura il leakage.** La versione
+> ingenua — confrontare il k-fold sulle coppie con quello sui firmatari e leggere il
+> divario come leakage — è stata fatta in Fase 4 ed è **sbagliata**: i due protocolli
+> valutano insiemi di composizione diversa. Nella parte valutata le negative casuali, che
+> sono il caso facile, pesano il 14,4% nei fold per firmatario e il 50,0% nel k-fold sulle
+> coppie, quindi 3,5 volte tanto; e l'addestramento differisce di 1,05×. Misure in
+> [`../results/fase4-composizione-protocolli.csv`](../results/fase4-composizione-protocolli.csv),
+> spiegazione in [`../results/risultati-consolidati.md`](../results/risultati-consolidati.md) §7.
+>
+> Il disegno corretto tiene **identiche le decisioni valutate** nei due protocolli e
+> pareggia la composizione dell'addestramento per tipo di negativa, così l'unica
+> differenza resta la sovrapposizione di immagini e firmatari. Vale sia qui, sullo split
+> principale, sia un livello più in basso nella cross validation.
+> In Fase 4 la differenza media di AUC combinata sul training (cinque fold) è 0,0072 con il confronto controllato. E1 della Fase 6 riguarda le decisioni per query sullo split principale. [Risultati per fold](../results/fase4-cv-controllata.csv).
 
 **Metriche.** Le standard come principali — accuracy, precision, recall, F1, matrice di confusione — più una sezione dedicata a **FAR, FRR ed EER** con la curva al variare della soglia. Qui la formulazione a coppie paga: c'è **un solo parametro operativo**, quindi l'EER è ben definito senza congelare niente di arbitrario, e i numeri sono confrontabili con la letteratura su CEDAR. Mezza pagina di relazione spiega cosa sono e perché in questo dominio accettare una falsificazione costa più che rifiutare una firma vera.
 
 **L'unità di decisione è la query, non la coppia.** Una decisione su una firma aggrega i punteggi contro i riferimenti registrati di quel firmatario. Si riportano le metriche per query — 209 autentiche e 264 falsificazioni abili, sul test — ed eventualmente quelle per coppia in appendice.
 
-La baseline ha usato il test in Fase 3 con soglie scelte su validation. La Fase 4 usa training e validation. Per la CNN si fisseranno architettura, checkpoint e aggregazione prima del confronto finale in Fase 6. Ogni soglia, ogni iperparametro, ogni confronto fra architetture si decide su validation. Riaprire il test per "provare una cosa" trasforma il test in un secondo validation e invalida i numeri finali.
+**Una regola, scritta e rispettata**: il test set si apre in questa fase, una volta. Ogni soglia, ogni iperparametro, ogni confronto fra architetture si decide su validation. Riaprire il test per "provare una cosa" trasforma il test in un secondo validation e invalida i numeri finali.
 
 **Deliverable**: `notebooks/05-esperimenti.ipynb` · tabella di confronto completa in `results/` · curve FAR/FRR, ROC, matrici di confusione in `media/` · una selezione commentata di errori: firme autentiche rifiutate e falsificazioni accettate, con l'immagine accanto
 
-**Fatta quando**: la tabella è completa, ogni numero è riproducibile, e il gruppo sa spiegare a voce perché E1 dà il divario che dà.
+**Fatta quando**: la tabella è completa, ogni numero è riproducibile, e il gruppo sa spiegare a voce perché E1 dà il divario che dà — **e quali effetti quel divario mescola** se l'esperimento non è controllato.
 
 **Stima**: 5 mezze giornate.
 
@@ -365,7 +385,7 @@ In due persone, C si distribuisce fra A e B e la Fase 8 slitta dopo la Fase 6.
 2. Le coppie si costruiscono **dentro** ciascun insieme, mai attraverso i confini.
 3. Lo scaler e ogni statistica di normalizzazione si stimano **solo** sulle coppie di training.
 4. Il k-fold della grid search si fa **sui firmatari**, non sulle coppie.
-5. Dopo la baseline di Fase 3, riservare il test al confronto finale della Fase 6. Scegliere le soglie su validation.
+5. Il **test set si apre una volta**, nella Fase 6. Le soglie si scelgono su validation.
 6. Il preprocessing è **identico** per tutti i modelli.
 7. Seed fissati e split salvati su file. Ogni numero in relazione deve essere riproducibile.
 8. Nessuna performance scritta in relazione prima di averla misurata.

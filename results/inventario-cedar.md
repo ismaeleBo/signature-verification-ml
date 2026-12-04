@@ -18,7 +18,7 @@ Tutti i numeri qui sotto sono **osservati**.
 
 ```
 data/raw/cedar/signatures/
-├── Readme.txt            0 byte (vuoto)
+├── Readme.txt            196 byte, 2 righe di contenuto
 ├── full_org/   1320 immagini + Thumbs.db
 └── full_forg/  1320 immagini + Thumbs.db
 ```
@@ -84,7 +84,10 @@ Il campione è troppo piccolo per concludere qualcosa: serve il controllo sull'i
 
 ## Licenza: da chiarire
 
-`Readme.txt` dentro l'archivio è **vuoto**, 0 byte: l'archivio non dichiara termini d'uso. CEDAR nasce da un progetto finanziato dal NIJ statunitense presso la University at Buffalo, e i mirror che lo ridistribuiscono riportano licenza "unknown" o "other". Il dataset è usato in decine di pubblicazioni, incluso l'articolo di SigNet, il che è un precedente d'uso accademico ma non una licenza.
+`Readme.txt` dentro l'archivio esiste — 196 byte, datato 2 agosto 2007 — ma dice **solo
+che cosa contengono le due cartelle**: 1320 falsificazioni e 1320 autentiche, 24 per
+ciascuno dei 55 firmatari. Conferma i conteggi osservati e **non dichiara nessun termine
+d'uso**. CEDAR nasce da un progetto finanziato dal NIJ statunitense presso la University at Buffalo, e i mirror che lo ridistribuiscono riportano licenza "unknown" o "other". Il dataset è usato in decine di pubblicazioni, incluso l'articolo di SigNet, il che è un precedente d'uso accademico ma non una licenza.
 
 Da fare: cercare i termini sulla pagina del progetto NIJ e, se non si trovano, dichiarare in relazione la provenienza e l'assenza di una licenza esplicita, citando l'uso accademico consolidato.
 

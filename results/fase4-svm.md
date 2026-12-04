@@ -1,53 +1,21 @@
 # Fase 4 — Feature esplicite, SVM e Random Forest
 
-Prima esecuzione il 27 novembre e revisione il 2 dicembre 2026. Codice: [`src/features.py`](../src/features.py),
+Eseguita il 2026-11-27. Codice: [`src/features.py`](../src/features.py),
 [`src/models_classic.py`](../src/models_classic.py); notebook eseguito:
 [`notebooks/03-feature-svm.ipynb`](../notebooks/03-feature-svm.ipynb). Tabelle:
 [`fase4-validation.csv`](fase4-validation.csv), [`fase4-grid-search.csv`](fase4-grid-search.csv),
 [`fase4-bootstrap.csv`](fase4-bootstrap.csv), [`fase4-ablation.csv`](fase4-ablation.csv),
-[`fase4-importanze.csv`](fase4-importanze.csv), [`fase4-cv-coppie-vs-firmatari.csv`](fase4-cv-coppie-vs-firmatari.csv).
+[`fase4-importanze.csv`](fase4-importanze.csv), [`fase4-cv-controllata.csv`](fase4-cv-controllata.csv).
 
-La baseline ha usato il test in Fase 3 con soglie scelte su validation. La Fase 4 usa training e validation. Per la CNN si fisseranno architettura, checkpoint e aggregazione prima del confronto finale in Fase 6.
+**Tutto è misurato su validation.** Il piano apre il test set una volta, in Fase 6, per
+tutti i modelli insieme. I numeri di questa fase quindi **non si confrontano** con quelli
+di test della Fase 3: si confrontano con i comparatori senza apprendimento rimisurati
+su validation, sulle stesse immagini centrate.
 
-Le sezioni sul primo esperimento descrivono i risultati del 27 novembre, disponibili nel [commit originale](https://github.com/ismaeleBo/signature-verification-ml/tree/b5e1e84/results). La revisione del protocollo è riportata nella sezione sul confronto controllato.
+## Prima esecuzione del 27 novembre
 
-## Risultati della revisione del 2 dicembre
-
-Riesecuzione su CEDAR, split seed 42 rigenerato identico al JSON versionato. Ambiente usato: Python 3.12.16, NumPy 2.3.5, scikit-learn 1.8.0, SciPy 1.17.0, scikit-image 0.26.0. Il preprocessing è stato rigenerato dall’archivio con SHA-256 verificato. La selezione degli iperparametri usa la media delle AUC nei cinque fold per firmatario. Le EER sotto sono misurate per query su validation.
-
-| Modello | Parametri selezionati | AUC CV | Aggregazione | EER combinata | EER pulita | EER abili | EER a densità appaiata |
-|---|---|---:|---|---:|---:|---:|---:|
-| svm_forma | C=1.0, kernel=linear | 0,8402 | max | 0,1152 | 0,0295 | 0,1671 | 0,1621 |
-| svm_spessore_pressione | C=10.0, gamma=0.01, kernel=rbf | 0,8930 | max | 0,1523 | 0,0952 | 0,1904 | 0,2186 |
-| svm_entrambe | C=1.0, kernel=linear | 0,8993 | mean | 0,0961 | 0,0148 | 0,1585 | 0,1621 |
-| rf_entrambe | max_features=0.2, min_samples_leaf=5 | 0,9109 | max | 0,0909 | 0,0086 | 0,1333 | 0,1375 |
-| soglia su hog_coseno | — | — | max | 0,1090 | 0,0295 | 0,1585 | 0,1658 |
-
-### AUC nel confronto controllato
-
-Media non pesata delle cinque AUC. Le due righe usano esattamente le stesse coppie di valutazione in ogni fold.
-
-| Training | AUC combinata | AUC abili | AUC casuali | Immagini condivise per fold (min–max) |
-|---|---:|---:|---:|---:|
-| coppie | 0,9072 | 0,8950 | 0,9808 | 144–168 |
-| firmatari | 0,8993 | 0,8870 | 0,9731 | 0–0 |
-
-La differenza appaiata media di AUC combinata è 0,0079. I fold condividono parte del training. Per il confronto finale fra modelli resta valido lo split per firmatario.
-
-### Bootstrap su validation
-
-Differenza di EER fra RF (massimo) e coseno di HOG (massimo), in punti percentuali:
-
-- combinata: -1,81, IC 95% [-4,83, +1,04].
-- pulita: -2,09, IC 95% [-3,77, -0,24].
-- abili: -2,52, IC 95% [-7,62, +2,39].
-- densita_appaiata: -2,82, IC 95% [-11,95, +4,06].
-
-Gli intervalli ricampionano gli 11 firmatari dichiarati. Restano esplorativi per il riuso della validation nella selezione e delle query fra identità dichiarate diverse.
-
-Il coseno di HOG, che non usa PCA, presenta anch’esso piccole differenze rispetto alla prima esecuzione (EER pulita 0,0295 contro 0,0233). Poiché sono state rigenerate le feature, la differenza fra i due run non isola l’effetto della PCA. Il confronto controllato fra protocolli usa invece le stesse feature di partenza.
-
-## Risultati storici del 27 novembre
+Le tabelle storiche qui sotto riportano i risultati della prima esecuzione.
+I risultati della riesecuzione con PCA per fold e le istruzioni per riprodurli seguono nella sezione [Riesecuzione del 3 dicembre](#riesecuzione-del-3-dicembre).
 
 ### In sintesi
 
@@ -63,7 +31,7 @@ Il coseno di HOG, che non usa PCA, presenta anch’esso piccole differenze rispe
    interpretabile senza riserve.
 4. Il primo tentativo, con le 648 colonne di HOG così com'erano, **peggiorava** aggiungendo
    la forma. La causa è una scelta di rappresentazione, ed è documentata sotto.
-5. Nel confronto storico l'AUC media differisce di 6,1 punti fra protocolli. Nei fold cambiano anche la numerosità e la composizione delle coppie.
+5. Il confronto storico fra protocolli cambiava la composizione delle coppie di valutazione. Il confronto controllato misura le due SVM sulle stesse coppie.
 
 ## Che cosa è stato costruito
 
@@ -98,7 +66,7 @@ vengono scartate per quel fold. `signer_folds` e il notebook verificano che fra 
 parti non ci siano firmatari né immagini in comune.
 
 **Scaler e PCA stimati sul solo training.** Lo scaler sta dentro la `Pipeline`, quindi in
-ogni fold è stimato sulle sole coppie di addestramento. Nel primo esperimento la PCA di HOG usava le immagini di tutti i 33 firmatari di training. Nella revisione ogni fold stima la propria PCA sulle immagini distinte delle coppie di addestramento. La trasformazione è applicata alle singole firme prima della differenza assoluta di coppia. Per il fit finale si usa la PCA stimata sulle 1.584 immagini di training.
+ogni fold è stimato sulle sole coppie di addestramento. Nella prima esecuzione la PCA usava tutte le 1.584 firme di training anche per la CV interna. Nella revisione la PCA viene stimata sulle firme distinte delle sole coppie di training del fold e applicata alle singole firme prima della differenza assoluta di coppia. Il fit finale usa tutti i 33 firmatari di training. Il [test di regressione](../tests/test_protocollo_cv.py) verifica l’invarianza delle rappresentazioni di training quando si perturbano le firme escluse dal fold.
 
 **Griglia.** Kernel lineare con `C` ∈ {0,01; 0,1; 1}. RBF con `C` ∈ {0,1; 1; 10; 100} e
 `gamma` ∈ {scale; 0,1; 0,01}. Random Forest da 300 alberi con `max_features` ∈ {sqrt; 0,2}
@@ -181,14 +149,12 @@ firmatario condividono i riferimenti.
 
 Tre letture.
 
-- Nella condizione pulita, il primo esperimento osserva per RF un calo di circa 1,5 punti di EER, IC bootstrap [−3,5; −0,2] punti. Modello e aggregazione sono stati selezionati sulla stessa validation. Il bootstrap raggruppa per identità dichiarata e una query casuale può comparire contro più identità. L’intervallo è esplorativo e non comprende tutte le dipendenze fra decisioni.
+- Nella condizione pulita la RF ha una differenza osservata di circa −1,5 punti di EER. L’intervallo al 95% esclude lo zero. È un confronto esplorativo: modello e aggregazione sono stati selezionati sulla stessa validation. Il bootstrap raggruppa per identità dichiarata, mentre una query casuale può comparire contro più identità.
 - **La sola forma non aggiunge niente** al coseno di HOG: differenza +0,002.
 - **Il solo spessore/pressione è chiaramente peggiore** del pavimento. È un segnale vero,
   ma da solo non basta. Funziona in aggiunta alla forma, non al suo posto.
 
 ## Che cosa usano i modelli
-
-![Importanza delle feature nel primo esperimento](https://raw.githubusercontent.com/ismaeleBo/signature-verification-ml/b5e1e84/media/fase4-importanze.png)
 
 A sinistra il calo di AUC su validation permutando **insieme** tutte le colonne di un
 gruppo. Le colonne di HOG sono molto correlate fra loro, e permutarle una alla volta
@@ -231,20 +197,45 @@ SVM entrambe (max) e +0,053 per il pavimento. Il miglior modello è anche il mig
 densità appaiata. La regola di scelta fissata in Fase 3 e il risultato combinato
 indicano lo stesso modello.
 
-## Un k-fold sulle coppie avrebbe falsato la grid search
+## Riesecuzione del 3 dicembre
 
-La stessa SVM, con gli stessi iperparametri, valutata con i due protocolli:
+La composizione dei fold storici è riproducibile con [`src/protocol_check.py`](../src/protocol_check.py).
+La percentuale è calcolata **fra le sole negative**. Nella parte valutata l’aumento del peso delle casuali, generalmente più facili delle abili, cambia il significato dell’AUC combinata.
 
-| Protocollo | AUC media | Deviazione standard fra fold |
-|---|---|---|
-| k-fold sulle coppie (sbagliato) | 0,966 | 0,002 |
-| k-fold sui firmatari (corretto) | 0,905 | 0,042 |
+| Quantità nel confronto storico | Fold per firmatario | K-fold sulle coppie |
+|---|---:|---:|
+| Negative casuali nella parte **valutata** | 14,4% (12,4–17,0%) | 50,0% (49,5–50,6%) |
+| Negative casuali in **addestramento** | 44,2% (43,2–44,9%) | 50,0% |
+| Coppie di addestramento, media | 13.817 | 14.573 |
 
-Nel confronto storico il campionamento per coppie mantiene circa il 50% di negative casuali fra le negative. Nei cinque fold per firmatario questa quota varia dal 12,4% al 17,0% perché si scartano le coppie a cavallo. Cambia anche il numero di coppie di training. Il divario di 0,0612 combina questi effetti con la sovrapposizione di immagini e firmatari. Le deviazioni standard descrivono la dispersione fra i cinque fold.
+I 6,1 punti osservati comprendevano differenze di composizione, numerosità e sovrapposizione. La tabella per fold è in [`fase4-composizione-protocolli.csv`](fase4-composizione-protocolli.csv).
 
-## Confronto controllato
+Nel confronto controllato entrambe le SVM valutano le **stesse coppie** in ciascun fold. L’addestramento per coppie esclude quelle esatte coppie e pareggia i conteggi di positive, negative abili e negative casuali dell’addestramento per firmatario. Le PCA e gli scaler usano il rispettivo training. Gli iperparametri della SVM sono identici.
 
-La SVM usa gli stessi iperparametri nei due protocolli. Ogni fold valuta entrambi i modelli sulle stesse coppie. Il training per coppie esclude quelle esatte coppie di valutazione e campiona dal resto del training originale, pareggiando i conteggi di positive, negative abili e casuali del training per firmatari. Le due PCA e i due scaler usano solo il rispettivo training. Il [CSV per fold](fase4-cv-controllata.csv) indica numerosità, immagini condivise e AUC combinata e per tipo di negativa. Il confronto misura il vantaggio osservato quando il training può includere firme e firmatari già rappresentati nel fold di valutazione.
+Su Linux x86-64 abbiamo rigenerato le 2.640 immagini e le feature con Python 3.10.22 e le versioni conda-forge documentate in [`preprocessing-fase1.md`](preprocessing-fase1.md). Lo split è quello versionato, seed 42. Prima della grid search abbiamo verificato la riga del coseno di HOG con aggregazione per massimo. Tutte le nove metriche coincidono con il 27 novembre alla precisione del CSV, inclusa l’EER pulita di **0,0233**.
+
+| Training nel confronto controllato | AUC combinata | AUC abili | AUC casuali | Immagini condivise per fold |
+|---|---:|---:|---:|---:|
+| coppie | 0,9071 | 0,8948 | 0,9812 | 144–168 |
+| firmatari | 0,8999 | 0,8876 | 0,9737 | 0 |
+
+La media delle cinque differenze appaiate (coppie meno firmatari) è **0,0072**: **0,72 punti percentuali di AUC** in questo split. I valori per singolo fold sono in [`fase4-cv-controllata.csv`](fase4-cv-controllata.csv).
+
+### Selezione interna e validation esterna
+
+| Modello | Migliore AUC in CV, 27 novembre | Migliore AUC con PCA per fold | EER combinata su validation | EER pulita | EER abili | EER a densità appaiata |
+|---|---:|---:|---:|---:|---:|---:|
+| soglia su hog_coseno (max) | — | — | 0,1090 | 0,0233 | 0,1542 | 0,1624 |
+| svm_forma (max) | 0,8507 | 0,8414 | 0,1109 | 0,0295 | 0,1775 | 0,1624 |
+| svm_spessore_pressione (max) | 0,8932 | 0,8932 | 0,1523 | 0,0952 | 0,1861 | 0,2072 |
+| svm_entrambe (mean) | 0,9047 | 0,8999 | 0,0961 | 0,0105 | 0,1585 | 0,1587 |
+| rf_entrambe (max) | 0,9127 | 0,9107 | 0,0857 | 0,0086 | 0,1395 | 0,1140 |
+
+Un controllo separato sulla stessa macchina ha riutilizzato il codice del 27 novembre e gli stessi array rigenerati. Per la SVM lineare con entrambi i blocchi e C=1, sui cinque fold per firmatario, l’AUC media con PCA globale era 0,90475. Con PCA interna ai fold è 0,89991. Le differenze di validation tra piattaforme richiedono una lettura distinta: la RF ha scelto gli stessi iperparametri e il fit finale usa ancora la PCA su tutti i firmatari di training. Le variazioni della sua EER sulle abili (0,1333 nel run storico, 0,1395 qui) non sono quindi attribuibili alla sola PCA interna.
+
+Nella condizione pulita la differenza di EER fra RF e coseno di HOG è -0,0148 (IC bootstrap appaiato al 95% da -0,0367 a -0,0037). La selezione di modello e aggregazione ha usato gli stessi 11 firmatari di validation. Tutti gli intervalli sono in [`fase4-bootstrap.csv`](fase4-bootstrap.csv).
+
+![Importanza delle feature nella riesecuzione](../media/fase4-importanze.png)
 
 ## Che cosa porta alla Fase 6
 
@@ -269,6 +260,19 @@ La SVM usa gli stessi iperparametri nei due protocolli. Ogni fold valuta entramb
 - Il blocco spessore/pressione si porta dietro il limite di CEDAR descritto sopra.
 
 ## Riproduzione
+
+Per replicare la riesecuzione su Linux x86-64, creare un ambiente dedicato con le versioni numeriche registrate in [`preprocessing-fase1.md`](preprocessing-fase1.md). Il file di ambiente generale del corso lascia libere varie versioni. Per la sola Fase 4 sono sufficienti queste dipendenze:
+
+```bash
+conda create -n fase4-replica -c conda-forge python=3.10.22 numpy=2.2.6 scipy=1.15.2 pandas=2.3.3 scikit-learn=1.7.2 scikit-image=0.25.2 pillow=12.0.0 matplotlib-base=3.10.9 ipykernel nbformat
+conda activate fase4-replica
+python -m src.preprocessing
+python -m src.features
+python -m src.models_classic
+python -m unittest discover -s tests
+```
+
+La sequenza rigenera le immagini dai PNG e sostituisce la cache delle feature prima del fit. Nel normale ambiente del progetto, i comandi equivalenti per le feature e i modelli sono:
 
 ```bash
 conda run -n signature-verification python -m src.features

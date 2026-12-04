@@ -1,0 +1,214 @@
+# Mappa del repository — dove sta ogni cosa
+
+Aggiornato al 2026-12-02. A che serve: trovare il file giusto senza aprirne dieci, e
+sapere **che cosa contiene ogni colonna** dei risultati quando si cita un numero in
+relazione.
+
+---
+
+## 1. L'albero, commentato
+
+```
+.
+├── CLAUDE.md                     regole operative del repository
+├── README.md                     installazione, comandi, stato
+├── environment.yml               ambiente Conda ricreabile
+├── .gitignore                    cosa non va versionato, e perché
+│
+├── data/                         NON versionato, tranne gli split
+│   ├── raw/cedar/                il dataset scaricato ed estratto
+│   ├── processed/                array preprocessati e feature
+│   └── splits/split_seed42.json  VERSIONATO: l'artefatto di riproducibilità
+│
+├── docs/
+│   ├── contesto-progetto.md      punto d'ingresso: formulazione, decisioni, stato
+│   ├── glossario.md              tutti i termini e gli acronimi
+│   ├── mappa-del-repository.md   questo file
+│   ├── piano-di-implementazione.md  le dieci fasi, cosa resta da fare
+│   ├── analisi-e-proposta.md     perché il progetto è impostato così
+│   └── report-template.md        il template fornito dal corso
+│
+├── media/                        figure per la relazione
+├── notebooks/                    verifiche eseguite, con output salvato
+├── results/                      documenti di fase + tabelle CSV
+└── src/                          il codice
+```
+
+---
+
+## 2. Il codice: cosa fa, cosa scrive, dove è commentato
+
+Ogni modulo si esegue con `conda run -n signature-verification python -m src.<nome>`.
+**Ogni modulo ha una docstring iniziale che spiega a cosa serve e quali scelte
+incorpora**: è la prima cosa da leggere prima di modificarlo.
+
+| Modulo | Fase | Cosa fa | Cosa scrive | Documento |
+|---|---|---|---|---|
+| [`src/preprocessing.py`](../src/preprocessing.py) | 1 | la catena di 6 operazioni per-immagine: grigio, Otsu, pulizia, ritaglio, resize 128×256, normalizzazione | `data/processed/images_{gray,bin,skel}.npy`, `manifest.csv` | [`preprocessing-fase1.md`](../results/preprocessing-fase1.md) |
+| [`src/splits.py`](../src/splits.py) | 1 | divide i 55 firmatari in 33/11/11 e sceglie i 5 riferimenti; contiene le asserzioni del protocollo | `data/splits/split_seed42.json` | idem |
+| [`src/artifact_check.py`](../src/artifact_check.py) | 1 (esp. E6) | misura l'artefatto di acquisizione con feature cieche alla forma | `results/artefatto-acquisizione.csv` | idem |
+| [`src/figures.py`](../src/figures.py) | 1 | le tre figure del preprocessing | `media/preprocessing-prima-dopo.png`, `artefatto-istogrammi.png`, `dimensioni-originali.png` | idem |
+| [`src/pairs.py`](../src/pairs.py) | 2 | genera le coppie **dentro** ciascun insieme; `verify()` contiene le asserzioni; `leaky_pairs()` prepara l'esperimento E1 | `results/conteggi-coppie.csv` | [`02-coppie.ipynb`](../notebooks/02-coppie.ipynb) |
+| [`src/evaluation.py`](../src/evaluation.py) | 3+ | punteggi, aggregazione, soglia, FAR/FRR/EER/AUC, bootstrap appaiato. **Scritto una volta e riusato da tutte le fasi**, così i modelli si confrontano con metriche identiche | — | tutti |
+| [`src/baseline.py`](../src/baseline.py) | 3 | le 15 combinazioni distanza × variante × aggregazione, soglia da validation | `results/fase3-baseline.csv`, `media/fase3-far-frr.png` | [`fase3-baseline.md`](../results/fase3-baseline.md) |
+| [`src/shape_check.py`](../src/shape_check.py) | 3 (studio) | i tre esperimenti su forma, spessore e densità | `results/fase3-diagnosi-forma.csv` | [`fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md) |
+| [`src/features.py`](../src/features.py) | 4 | le feature per singola firma nei due blocchi, il centraggio sul centroide, la PCA di HOG, le misure di coppia | `data/processed/features.npz` | [`fase4-svm.md`](../results/fase4-svm.md) |
+| [`src/models_classic.py`](../src/models_classic.py) | 4 | grid search in GroupKFold sui firmatari, 3 SVM + Random Forest, ablation, importanze, bootstrap | i sei CSV `fase4-*`, `media/fase4-importanze.png`, modelli in `results/models/` (non versionati) | idem |
+| [`src/protocol_check.py`](../src/protocol_check.py) | 4 (correzione) | conta numerosità e composizione dei fold nei due protocolli di CV. Non addestra niente: serve a mostrare che il divario di AUC fra i protocolli non è la misura del leakage | `results/fase4-composizione-protocolli.csv` | [`risultati-consolidati.md`](../results/risultati-consolidati.md) §7 |
+
+Moduli previsti e non ancora scritti: `src/dataset.py`, `src/model_cnn.py`, `src/train.py`
+(Fase 5), `src/demo.py` (Fase 8).
+
+### Notebook
+
+| Notebook | Contenuto |
+|---|---|
+| [`notebooks/02-coppie.ipynb`](../notebooks/02-coppie.ipynb) | verifica della generazione delle coppie: conteggi contro le formule, asserzioni, una verifica indipendente calcolata dal manifest invece che dallo split |
+| [`notebooks/03-feature-svm.ipynb`](../notebooks/03-feature-svm.ipynb) | 24 celle eseguite senza errori: simmetria della rappresentazione, assenza di colonne che codificano il firmatario, correttezza dei fold, confronto HOG pieno contro PCA, grid search, risultati, bootstrap, verifica che i modelli salvati riproducano i CSV |
+
+---
+
+## 3. I dati (non versionati)
+
+| File | Forma | Contenuto |
+|---|---|---|
+| `data/raw/cedar/signatures/` | 2.640 PNG | il dataset originale: `full_org/original_<firmatario>_<n>.png`, `full_forg/forgeries_<firmatario>_<n>.png` |
+| `data/processed/images_gray.npy` | (2640, 128, 256) uint8 | grigio normalizzato per-immagine |
+| `data/processed/images_bin.npy` | idem | binarizzate con Otsu per-immagine — **la rappresentazione principale** |
+| `data/processed/images_skel.npy` | idem | scheletro a 1 px, usato come controllo |
+| `data/processed/features.npz` | vedi sotto | le feature di Fase 4, in cache |
+| `data/processed/manifest.csv` | 2.640 righe | una riga per immagine |
+
+**Colonne di `manifest.csv`**: `index`, `path`, `signer`, `label`, `orig_w`, `orig_h`,
+`otsu` (la soglia trovata), `ink_frac` (frazione di pixel di inchiostro), `crop_w`,
+`crop_h` (dimensioni del ritaglio), `n_blobs_kept`, `n_edge_lines` (righe di scansione
+rimosse), `warning`.
+
+**Chiavi di `features.npz`**: `shape` (2640 × 706: 58 colonne di geometria più 648 di
+HOG grossolano **prima** della PCA), `ink` (2640 × 6: il blocco spessore/pressione),
+`hog_fine` (2640 × 9108: HOG fine, usato solo per il coseno di coppia), `shifts` (di
+quanto ogni immagine è stata traslata per centrare il centroide), più i nomi delle
+colonne.
+
+**Struttura di `split_seed42.json`** (versionato): `seed`, `n_signers`,
+`n_references_per_signer`, `signers` (le tre liste di firmatari), `train_images`,
+e per validation e test gli indici di riferimenti e query.
+
+---
+
+## 4. Le tabelle dei risultati, colonna per colonna
+
+Tutti i numeri raccolti e commentati in [`../results/risultati-consolidati.md`](../results/risultati-consolidati.md).
+Qui c'è solo cosa contiene ogni file.
+
+| File | Righe | Contenuto |
+|---|---|---|
+| [`artefatto-acquisizione.csv`](../results/artefatto-acquisizione.csv) | 3 | uno stadio per riga (raw, gray, bin). Colonne: `stadio`, `accuratezza`, `auc`, `n_feature`, `feature_principali` (le 5 più usate con la loro importanza) |
+| [`conteggi-coppie.csv`](../results/conteggi-coppie.csv) | 2 | val e test. Colonne: `decisioni`, `confronti`, `positiva`, `negativa_abile`, `negativa_casuale` |
+| [`fase3-baseline.csv`](../results/fase3-baseline.csv) | 15 | **su test**. Una riga per distanza × variante × aggregazione. Per ciascuna delle 4 condizioni (combinata, solo_abili, solo_casuali, densita_appaiata): `accuracy`, `f1`, `FAR`, `FRR`, `EER`, `AUC`. Più `soglia` |
+| [`fase3-diagnosi-forma.csv`](../results/fase3-diagnosi-forma.csv) | 14 | **su validation**, aggregazione per massimo. Una riga per comparatore, raggruppate in tre esperimenti (A: comparatori di forma; B: le stesse misure sullo scheletro; C: spessore e pressione da soli). Attenzione ai nomi: *contaminata* = condizione abili, *pulita* = positive contro casuali. `scarto densita` è di quanto peggiora passando alla densità appaiata |
+| [`fase4-validation.csv`](../results/fase4-validation.csv) | 14 | **su validation**. Una riga per modello × aggregazione. `AUC_coppie` è la metrica per coppia, le altre per query nelle 4 condizioni. `parametri` contiene gli iperparametri scelti dalla grid search |
+| [`fase4-grid-search.csv`](../results/fase4-grid-search.csv) | 49 | tutte le combinazioni provate. Colonne: `modello`, `parametri`, `AUC_cv_media`, `AUC_cv_sd`, `rango`, `tempo_fit_s`. La CV è **sui firmatari di training** |
+| [`fase4-bootstrap.csv`](../results/fase4-bootstrap.csv) | 32 | una riga per modello × aggregazione × condizione. `diff_vs_pavimento` è negativa se il modello è migliore; `diff_ic95` è l'intervallo al 95%; `frazione_repliche_non_migliore` è la frazione delle 2000 repliche in cui il modello **non** è migliore del pavimento |
+| [`fase4-ablation.csv`](../results/fase4-ablation.csv) | 10 | sottoinsiemi del blocco forma, stesse colonne di `fase4-validation.csv` |
+| [`fase4-importanze.csv`](../results/fase4-importanze.csv) | 8 | per modello e gruppo di colonne: `n_colonne`, `calo_AUC`, `calo_AUC_sd`. Si permuta il **gruppo intero**, non una colonna alla volta |
+| [`fase4-cv-controllata.csv`](../results/fase4-cv-controllata.csv) | 10 | AUC combinata, sulle abili e sulle casuali per protocollo e fold. Le coppie valutate coincidono e i conteggi di training per tipo sono pareggiati. Include il conteggio delle immagini condivise |
+| [`fase4-composizione-protocolli.csv`](../results/fase4-composizione-protocolli.csv) | 10 | una riga per protocollo × fold. Numerosità di addestramento e valutazione, quota di positive e quota di negative casuali fra le negative in ciascuna delle due parti. Spiega che cosa i due protocolli muovono oltre al leakage |
+| `fase4-hog-pieno-*.csv` | — | gli stessi quattro file per il primo tentativo con HOG non compresso. Si rigenerano con `--hog pieno` |
+
+---
+
+## 5. Le figure
+
+| Figura | Cosa mostra | Sezione della relazione |
+|---|---|---|
+| [`media/preprocessing-prima-dopo.png`](../media/preprocessing-prima-dopo.png) | 12 firme originali e la loro uscita normalizzata | Dataset — preprocessing |
+| [`media/artefatto-istogrammi.png`](../media/artefatto-istogrammi.png) | distribuzione delle intensità per classe, prima e dopo: il picco della carta a 240 contro 255 | Dataset — preprocessing |
+| [`media/dimensioni-originali.png`](../media/dimensioni-originali.png) | i 1.937 formati originali distinti | Dataset — statistiche |
+| [`media/coppie-esempio.png`](../media/coppie-esempio.png) | esempi dei tre tipi di coppia | Metodologia |
+| [`media/pipeline-sperimentale.png`](../media/pipeline-sperimentale.png) | lo schema del protocollo | Metodologia |
+| [`media/fase3-far-frr.png`](../media/fase3-far-frr.png) | FAR e FRR al variare della soglia, con la soglia scelta su validation che cade sul punto di EER del test | Esperimenti |
+| [`media/fase4-importanze.png`](../media/fase4-importanze.png) | calo di AUC per gruppo di feature, SVM e Random Forest | Esperimenti |
+| `media/fase4-hog-pieno-importanze.png` | la stessa figura per il tentativo con HOG non compresso | Appendici |
+
+Figure ancora da produrre: curve di loss della CNN (Fase 5), ROC e matrici di confusione
+finali, selezione commentata di errori con l'immagine accanto (Fase 6), screenshot della
+demo (Fase 8).
+
+---
+
+## 6. Dalla relazione al materiale già pronto
+
+Il template è in [`report-template.md`](report-template.md). Per ogni sua sezione, che
+cosa esiste già e dove.
+
+| Sezione del template | Materiale pronto | Ancora da fare |
+|---|---|---|
+| **Abstract** | — | si scrive per ultimo, 150–200 parole |
+| **Introduzione** | `analisi-e-proposta.md` §1–2; `contesto-progetto.md` §1 per la formulazione | testo nuovo, non un taglia-e-cuci |
+| **Dataset** — descrizione e fonte | `inventario-cedar.md` per intero, numeri osservati | dichiarare provenienza e assenza di licenza esplicita |
+| **Dataset** — acquisizione del gruppo | protocollo nel piano, Fase 7 | **tutta la Fase 7** |
+| **Dataset** — preprocessing | `preprocessing-fase1.md`, con le 3 figure | — |
+| **Dataset** — statistiche e split | `risultati-consolidati.md` §9 | — |
+| **Metodologia** | `fase4-svm.md` (feature, dichotomy transform, griglie); `contesto-progetto.md` §3 per le decisioni e il loro perché; `glossario.md` per spiegare HOG, EER e il resto | architettura della CNN (Fase 5) |
+| **Esperimenti** — metriche | `glossario.md`, sezione metriche; mezza pagina su FAR/FRR/EER come chiede il piano | — |
+| **Esperimenti** — risultati | `risultati-consolidati.md` tabelle 1–8 | la tabella finale **su test** (Fase 6) |
+| **Esperimenti** — l'esperimento in evidenza | `risultati-consolidati.md` §7, il leakage misurato | E1 sullo split principale |
+| **Esperimenti** — onestà statistica | `risultati-consolidati.md` §5, il bootstrap | E5 con tre seed |
+| **Demo** | — | **tutta la Fase 8** |
+| **Conclusioni** | i limiti dichiarati in ogni documento di fase; i debiti aperti in `contesto-progetto.md` §6 | — |
+| **Appendici** | griglie complete (`fase4-grid-search.csv`), ablation estese, i file `hog-pieno` | metriche per coppia |
+| **Riferimenti** | bibliografia in `analisi-e-proposta.md` | — |
+
+> **Attenzione al conteggio delle parole.** La relazione ha un limite di 5.000–6.000
+> parole. `analisi-e-proposta.md` da solo ne ha 6.528, il piano 5.301, i documenti di
+> fase circa 6.000 in tutto. **La relazione non è questo materiale accorciato**: è un
+> testo nuovo che ne usa le conclusioni. Questi documenti restano nel repository come
+> traccia del lavoro, non come consegna.
+
+---
+
+## 7. Ordine di esecuzione
+
+Ogni comando presuppone che i precedenti siano stati eseguiti.
+
+```bash
+conda run -n signature-verification python -m src.preprocessing
+```
+
+```bash
+conda run -n signature-verification python -m src.splits --seed 42
+```
+
+```bash
+conda run -n signature-verification python -m src.artifact_check
+```
+
+```bash
+conda run -n signature-verification python -m src.figures
+```
+
+```bash
+conda run -n signature-verification python -m src.baseline
+```
+
+```bash
+conda run -n signature-verification python -m src.shape_check
+```
+
+```bash
+conda run -n signature-verification python -m src.features
+```
+
+```bash
+conda run -n signature-verification python -m src.models_classic
+```
+
+```bash
+conda run -n signature-verification python -m src.protocol_check
+```
+
+Tempi indicativi: preprocessing circa 2 minuti, feature circa 15 secondi,
+`models_classic` circa 5 minuti, gli altri meno di un minuto.
+`models_classic --hog pieno` richiede circa 25 minuti e serve solo a riprodurre il primo
+tentativo. Tutti i seed sono fissati: i file si rigenerano identici.
