@@ -385,15 +385,6 @@ def train_images(split: dict) -> list[int]:
                   for k in ("genuine", "forged") for i in s[k])
 
 
-def load_features(split: dict, hog: str = "pca") -> dict:
-    F = fe.with_pair_maps(fe.load())
-    if hog == "pca":
-        F = fe.compact(F, train_images(split))
-    elif hog != "pieno":
-        raise ValueError(hog)
-    return F
-
-
 def main(hog: str = "pca") -> None:
     split = json.loads(SPLIT.read_text())
     raw = fe.with_pair_maps(fe.load())

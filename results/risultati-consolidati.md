@@ -229,7 +229,10 @@ come confrontare.
 > sul nostro codice.
 
 La stessa SVM, gli stessi iperparametri, due protocolli di cross validation diversi.
-La tabella conserva i valori storici del 27 novembre. La [riesecuzione controllata della Fase 4](fase4-svm.md#riesecuzione-del-3-dicembre) documenta la composizione dei fold e il nuovo confronto.
+La tabella conserva i valori del 27 novembre e **nessuno script la rigenera più**: la
+funzione che la produceva è stata sostituita dal confronto controllato, e il CSV che la
+conteneva è stato rimosso. I numeri restano citabili come misura storica, non come numero
+riproducibile con un comando.
 
 | Protocollo | AUC media | Dev. standard fra fold |
 |---|---|---|
@@ -258,10 +261,27 @@ l'AUC su un insieme di valutazione in cui il caso facile pesa **3,5 volte tanto*
 
 **Conclusione corretta**: i 6,1 punti mescolano almeno tre effetti — sovrapposizione di
 immagini e firmatari, composizione della parte valutata, e in misura minore la dimensione
-dell'addestramento (1,05×). La parte attribuibile al leakage è molto più piccola. La
-pull request #1 riporta **0,8 punti** con un confronto che tiene identiche le coppie di
-valutazione in ogni fold: è il disegno giusto, ma quel numero è stato prodotto in un
-ambiente diverso dal nostro e **non lo abbiamo ancora riprodotto**.
+dell'addestramento (1,05×). La parte attribuibile al leakage è molto più piccola.
+
+### Il numero controllato
+
+Il disegno che isola la sovrapposizione tiene **identiche le coppie di valutazione** in
+ogni fold e pareggia i conteggi di addestramento per tipo di coppia. Viene dalla pull
+request #1, ed è stato **eseguito nel nostro ambiente** il 4 dicembre: codice in
+[`src/models_classic.py`](../src/models_classic.py), funzione `cv_pairs_vs_signers`, dati
+in [`fase4-cv-controllata.csv`](fase4-cv-controllata.csv).
+
+| Condizione | Differenza media di AUC | Dev. standard fra fold | Fold concordi | t appaiato, 4 gdl |
+|---|---:|---:|---:|---:|
+| combinata | **+0,0072** | 0,0074 | 4 su 5 | 2,17 |
+| solo abili | **+0,0072** | 0,0086 | 4 su 5 | 1,86 |
+| solo casuali | **+0,0075** | 0,0034 | 5 su 5 | 5,01 |
+
+Sette millesimi di AUC, non sessanta. Ma la dispersione è dello stesso ordine della media:
+un fold su cinque va nella direzione opposta, e nelle due condizioni che contengono le
+falsificazioni abili il t appaiato **non esclude lo zero**. L'effetto è consistente solo
+sulle negative casuali. Da citare così: a parità di coppie valutate il leakage è piccolo,
+e **sulle falsificazioni abili cinque fold non bastano a misurarlo**.
 
 **Quello che resta vero, e non dipende da questa correzione**: il k-fold sulle coppie
 mette la stessa immagine e lo stesso firmatario in addestramento e in valutazione, e la
@@ -271,8 +291,8 @@ split e la cross validation **per firmatario** restano la scelta corretta.
 
 **Per la relazione**: non presentare il divario come la misura del leakage. Presentarlo
 come l'esempio di un confronto apparentemente pulito che in realtà muove tre cose insieme,
-e il confronto controllato come il modo di isolarne una. È un contenuto migliore di
-quello di prima, ma va scritto con il numero controllato in mano.
+e il confronto controllato come il modo di isolarne una — con la sua dispersione, non con
+la sola media. È un contenuto migliore di quello di prima.
 
 ---
 
@@ -348,6 +368,9 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 | Sei feature contano più delle altre 93 | calo AUC 0,160 contro 0,102 in totale | validation | tabella 6 |
 | Il k-fold sulle coppie dà una stima irrealisticamente stabile | dev. standard fra fold 0,002 contro 0,042 | training | tabella 7 |
 | Il divario di 6,1 punti **non** è la misura del leakage | nella parte valutata le negative facili pesano 3,5 volte tanto | training | tabella 7 |
+| A parità di coppie valutate il leakage è piccolo | +0,0072 di AUC, dev. standard 0,0074 | training | sezione 7 |
+| …e sulle abili cinque fold non bastano a misurarlo | t appaiato 1,86 su 4 gradi di libertà | training | sezione 7 |
+| La PCA stimata una volta sola gonfiava la stima di CV | fra 0,0018 e 0,0093 di AUC, 0,0000 sul blocco senza HOG | training | `fase4-grid-search.csv` |
 
 ---
 
@@ -377,7 +400,16 @@ conda run -n signature-verification python -m src.models_classic
 conda run -n signature-verification python -m src.protocol_check
 ```
 
-Nell'ordine: tabella 8, tabella 1, tabelle 2 e 3, le feature, tabelle 4–7, e la tabella di
-composizione della sezione 7. I primi
-quattro comandi richiedono che `src.preprocessing` e `src.splits` siano già stati
-eseguiti. Tutti i seed sono fissati: i file si rigenerano identici.
+```bash
+conda run -n signature-verification python -m unittest discover -s tests
+```
+
+Nell'ordine: tabella 8, tabella 1, tabelle 2 e 3, le feature, tabelle 4–7, la tabella di
+composizione della sezione 7, e il controllo di protocollo. I primi quattro comandi
+richiedono che `src.preprocessing` e `src.splits` siano già stati eseguiti.
+
+Tutti i seed sono fissati e i file si rigenerano identici, con **una eccezione misurata**:
+la colonna `frazione_repliche_non_migliore` di `fase4-bootstrap.csv` si muove di qualche
+millesimo fra esecuzioni, perché conta repliche in cui la differenza di EER è esattamente
+zero. EER, intervalli dell'EER e differenze osservate restano identici. Quella colonna non
+va citata; gli intervalli sì.

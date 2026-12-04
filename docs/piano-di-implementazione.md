@@ -141,7 +141,7 @@ Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate 
 
 ## Fase 4 — Feature esplicite + SVM
 
-> **Stato: rieseguita il 3 dicembre 2026.** La grid search stima la PCA dentro ciascun fold. Sulla validation la Random Forest con aggregazione per massimo ottiene EER 0,0857 combinata e 0,1395 sulle abili. Nel confronto finale si portano RF, SVM e coseno di HOG. Tabelle e limiti del bootstrap nel [report della Fase 4](../results/fase4-svm.md).
+> **Stato: eseguita il 2026-11-27 su validation, rieseguita il 2026-12-04** con la PCA stimata dentro ciascun fold. Risultati in [`../results/fase4-svm.md`](../results/fase4-svm.md). Migliore: **Random Forest su entrambi i blocchi, aggregazione per massimo**, EER **0,086** combinata, **0,009** pulita, **0,133** sulle abili, **0,126** a densità appaiata. Il pavimento su validation, a parità di immagini centrate, è la soglia sul coseno di HOG (0,109). Il guadagno di 2,3 punti **non è affermabile** su 11 firmatari: l'unico dimostrato dal bootstrap è nella condizione pulita. Due scostamenti dal piano: HOG è **ridotto a 32 componenti PCA**, perché le 648 colonne annegavano il blocco spessore/pressione nel kernel; e oltre alla SVM va al test anche la Random Forest. Per la Fase 6: E5 diventa necessario, e il pavimento da riportare è il coseno di HOG. La PCA per fold non ha spostato nessuno di questi numeri — ha abbassato solo le stime di cross validation, di 2–9 millesimi di AUC.
 
 È il modello che esercita più direttamente il programma del corso, ed è il più difendibile all'esame.
 
@@ -248,7 +248,16 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 > pareggia la composizione dell'addestramento per tipo di negativa, così l'unica
 > differenza resta la sovrapposizione di immagini e firmatari. Vale sia qui, sullo split
 > principale, sia un livello più in basso nella cross validation.
-> In Fase 4 la differenza media di AUC combinata sul training (cinque fold) è 0,0072 con il confronto controllato. E1 della Fase 6 riguarda le decisioni per query sullo split principale. [Risultati per fold](../results/fase4-cv-controllata.csv).
+>
+> **Quanto è venuto in Fase 4**, un livello sotto, sui fold della cross validation:
+> differenza media di AUC **+0,0072** con deviazione standard fra fold di 0,0074, quattro
+> fold su cinque concordi, t appaiato 2,17 su 4 gradi di libertà; sulle sole falsificazioni
+> abili 1,86, che **non esclude lo zero**. Dati in
+> [`../results/fase4-cv-controllata.csv`](../results/fase4-cv-controllata.csv). Due
+> conseguenze per E1: il numero atteso è **piccolo**, e cinque ripetizioni non bastano —
+> va previsto o un numero maggiore di split o la dichiarazione esplicita che l'effetto non
+> è distinguibile da zero con la potenza che abbiamo. E1 della Fase 6 riguarda comunque le
+> decisioni per query sullo split principale, non le coppie dei fold.
 
 **Metriche.** Le standard come principali — accuracy, precision, recall, F1, matrice di confusione — più una sezione dedicata a **FAR, FRR ed EER** con la curva al variare della soglia. Qui la formulazione a coppie paga: c'è **un solo parametro operativo**, quindi l'EER è ben definito senza congelare niente di arbitrario, e i numeri sono confrontabili con la letteratura su CEDAR. Mezza pagina di relazione spiega cosa sono e perché in questo dominio accettare una falsificazione costa più che rifiutare una firma vera.
 

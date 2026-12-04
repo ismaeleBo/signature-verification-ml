@@ -1,6 +1,6 @@
 # Mappa del repository — dove sta ogni cosa
 
-Aggiornato al 2026-12-02. A che serve: trovare il file giusto senza aprirne dieci, e
+Aggiornato al 2026-12-04. A che serve: trovare il file giusto senza aprirne dieci, e
 sapere **che cosa contiene ogni colonna** dei risultati quando si cita un numero in
 relazione.
 
@@ -31,7 +31,8 @@ relazione.
 ├── media/                        figure per la relazione
 ├── notebooks/                    verifiche eseguite, con output salvato
 ├── results/                      documenti di fase + tabelle CSV
-└── src/                          il codice
+├── src/                          il codice
+└── tests/                        controlli di protocollo, non di numeri
 ```
 
 ---
@@ -55,6 +56,17 @@ incorpora**: è la prima cosa da leggere prima di modificarlo.
 | [`src/features.py`](../src/features.py) | 4 | le feature per singola firma nei due blocchi, il centraggio sul centroide, la PCA di HOG, le misure di coppia | `data/processed/features.npz` | [`fase4-svm.md`](../results/fase4-svm.md) |
 | [`src/models_classic.py`](../src/models_classic.py) | 4 | grid search in GroupKFold sui firmatari, 3 SVM + Random Forest, ablation, importanze, bootstrap | i sei CSV `fase4-*`, `media/fase4-importanze.png`, modelli in `results/models/` (non versionati) | idem |
 | [`src/protocol_check.py`](../src/protocol_check.py) | 4 (correzione) | conta numerosità e composizione dei fold nei due protocolli di CV. Non addestra niente: serve a mostrare che il divario di AUC fra i protocolli non è la misura del leakage | `results/fase4-composizione-protocolli.csv` | [`risultati-consolidati.md`](../results/risultati-consolidati.md) §7 |
+
+### I controlli automatici
+
+Si eseguono con `conda run -n signature-verification python -m unittest discover -s tests`.
+
+| File | Che cosa garantisce |
+|---|---|
+| [`tests/test_protocollo_cv.py`](../tests/test_protocollo_cv.py) | che la PCA di HOG sia stimata **dentro** il fold: perturba le firme escluse e verifica che la rappresentazione delle coppie di addestramento non si muova. Usa dati sintetici, quindi gira senza il dataset |
+
+Verificano il **protocollo**, non i numeri: un test che fissasse un EER si romperebbe a
+ogni cambio di libreria senza dire niente di utile.
 
 Moduli previsti e non ancora scritti: `src/dataset.py`, `src/model_cnn.py`, `src/train.py`
 (Fase 5), `src/demo.py` (Fase 8).
@@ -112,7 +124,7 @@ Qui c'è solo cosa contiene ogni file.
 | [`fase4-bootstrap.csv`](../results/fase4-bootstrap.csv) | 32 | una riga per modello × aggregazione × condizione. `diff_vs_pavimento` è negativa se il modello è migliore; `diff_ic95` è l'intervallo al 95%; `frazione_repliche_non_migliore` è la frazione delle 2000 repliche in cui il modello **non** è migliore del pavimento |
 | [`fase4-ablation.csv`](../results/fase4-ablation.csv) | 10 | sottoinsiemi del blocco forma, stesse colonne di `fase4-validation.csv` |
 | [`fase4-importanze.csv`](../results/fase4-importanze.csv) | 8 | per modello e gruppo di colonne: `n_colonne`, `calo_AUC`, `calo_AUC_sd`. Si permuta il **gruppo intero**, non una colonna alla volta |
-| [`fase4-cv-controllata.csv`](../results/fase4-cv-controllata.csv) | 10 | AUC combinata, sulle abili e sulle casuali per protocollo e fold. Le coppie valutate coincidono e i conteggi di training per tipo sono pareggiati. Include il conteggio delle immagini condivise |
+| [`fase4-cv-controllata.csv`](../results/fase4-cv-controllata.csv) | 10 | una riga per protocollo × fold. AUC combinata, sulle abili e sulle casuali; `n_train` e i conteggi `train_*` / `val_*` per tipo di coppia, pareggiati per costruzione; `immagini_in_comune` è la sovrapposizione fra addestramento e valutazione, 0 per i fold per firmatario. La differenza appaiata fra le due righe di ogni fold è la stima del leakage |
 | [`fase4-composizione-protocolli.csv`](../results/fase4-composizione-protocolli.csv) | 10 | una riga per protocollo × fold. Numerosità di addestramento e valutazione, quota di positive e quota di negative casuali fra le negative in ciascuna delle due parti. Spiega che cosa i due protocolli muovono oltre al leakage |
 | `fase4-hog-pieno-*.csv` | — | gli stessi quattro file per il primo tentativo con HOG non compresso. Si rigenerano con `--hog pieno` |
 
@@ -206,6 +218,10 @@ conda run -n signature-verification python -m src.models_classic
 
 ```bash
 conda run -n signature-verification python -m src.protocol_check
+```
+
+```bash
+conda run -n signature-verification python -m unittest discover -s tests
 ```
 
 Tempi indicativi: preprocessing circa 2 minuti, feature circa 15 secondi,

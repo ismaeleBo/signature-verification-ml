@@ -166,7 +166,7 @@ rimisura i comparatori senza apprendimento su validation.
 | 1 — Preprocessing e split | **fatta** | 2026-11-25 | [`preprocessing-fase1.md`](../results/preprocessing-fase1.md) |
 | 2 — Generazione delle coppie | **fatta** | 2026-11-25 | [`02-coppie.ipynb`](../notebooks/02-coppie.ipynb), [`conteggi-coppie.csv`](../results/conteggi-coppie.csv) |
 | 3 — Baseline a soglia | **fatta**, su test | 2026-11-25 | [`fase3-baseline.md`](../results/fase3-baseline.md) + [`fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md) |
-| 4 — Feature esplicite, SVM, Random Forest | **fatta**, su validation | 2026-11-27 | [`fase4-svm.md`](../results/fase4-svm.md) |
+| 4 — Feature esplicite, SVM, Random Forest | **fatta**, su validation | 2026-11-27, rieseguita 2026-12-04 | [`fase4-svm.md`](../results/fase4-svm.md) |
 | 5 — CNN a due rami | da fare | — | piano, Fase 5 |
 | 6 — Esperimenti di metodo (apre il test) | da fare | — | piano, Fase 6 |
 | 7 — Acquisizione delle firme del gruppo | da fare | — | piano, Fase 7 |
@@ -213,8 +213,9 @@ Cose note che non sono a posto. Vanno chiuse prima della relazione.
 | 4 | Quattro domande aperte per il docente (metriche fuori programma, GUI e dipendenze, quante firme proprie, Colab ammesso) | piano, *Decisioni ancora aperte* | media: alcune cambiano la Fase 8 |
 | 5 | La metrica della grid search è l'AUC **sulle coppie**, mentre il sistema decide **per query**: correlate ma non identiche | `results/fase4-svm.md`, *Limiti* | bassa: dichiarata |
 | 6 | L'ablation di Fase 4 riusa gli iperparametri di `svm_forma` invece di rifare la griglia per ogni sottoinsieme | `results/fase4-svm.md`, *Limiti* | bassa: dichiarata |
-| 7 | **Il confronto controllato fra protocolli non è ancora stato eseguito nel nostro ambiente.** Sappiamo che il divario di 6,1 punti è confuso (misurato: vedi §7 dei risultati), ma non abbiamo un numero nostro per il leakage a parità di coppie valutate. La pull request #1 riporta 0,8 punti, prodotti su Python 3.12 e scikit-learn 1.8 invece dei nostri 3.10 e 1.7.2 | `results/risultati-consolidati.md` §7 | **alta**: serve prima di scrivere la Fase 6 |
-| 8 | La PCA di HOG, nella CV interna alla grid search, è stimata su tutte le 1.584 immagini di training invece che su quelle del singolo fold. È un ottimismo piccolo e solo sulla stima di CV, ma la pull request #1 propone la correzione per fold e un test di non-regressione | `src/features.py`, `src/models_classic.py` | media |
+| 7 | **Il confronto controllato fra protocolli non ha potenza sulle falsificazioni abili.** Eseguito nel nostro ambiente il 2026-12-04: +0,0072 di AUC con deviazione standard fra fold 0,0074, e sulle sole abili il t appaiato è 1,86, che non esclude lo zero. Il numero c'è, la sua stabilità no: cinque fold non bastano | `results/risultati-consolidati.md` §7 | media: va dichiarato, non serve rieseguirlo |
+| 8 | ✅ *Chiuso il 2026-12-04 dalla pull request #1.* La PCA di HOG è stimata dentro ciascun fold. L'ottimismo valeva fra 0,0018 e 0,0093 di AUC sulle stime di CV, 0,0000 sul blocco senza HOG; prestazioni su validation e iperparametri scelti invariati | `src/models_classic.py`, `tests/test_protocollo_cv.py` | chiuso |
+| 9 | La colonna `frazione_repliche_non_migliore` di `fase4-bootstrap.csv` non è stabile fra esecuzioni: conta repliche a differenza esattamente nulla. EER e intervalli restano identici | `results/fase4-svm.md`, *Limiti* | bassa: dichiarata, non va citata |
 
 ---
 
