@@ -207,7 +207,7 @@ Cose note che non sono a posto. Vanno chiuse prima della relazione.
 
 | # | Debito | Dove | Gravità |
 |---|---|---|---|
-| 1 | La tabella per sottoinsiemi di feature dell'artefatto (la riga **"solo la media dei pixel: 0,973"**) **non è riprodotta da nessuno script committato**: `src/artifact_check.py` produce solo le tre righe raw/gray/bin. Il numero viene da un'esecuzione esplorativa | `results/preprocessing-fase1.md` | **alta**: è un numero di punta della relazione |
+| 1 | ✅ *Chiuso il 2026-12-04.* La tabella per sottoinsiemi di feature dell'artefatto, compresa la riga **"solo la media dei pixel: 0,973"**, è prodotta da `src.artifact_check` in `results/artefatto-sottoinsiemi.csv`. I cinque valori dell'esecuzione esplorativa si ritrovano identici alla terza cifra | `results/preprocessing-fase1.md` | chiuso |
 | 2 | Dati del gruppo (anno, numero, nomi, matricole) ancora segnaposto | `README.md`, `docs/report-template.md` | media: serve alla consegna |
 | 3 | La licenza d'uso di CEDAR non è dichiarata da nessuna parte nell'archivio: va dichiarata in relazione come provenienza + assenza di termini espliciti | `results/inventario-cedar.md` | media |
 | 4 | Quattro domande aperte per il docente (metriche fuori programma, GUI e dipendenze, quante firme proprie, Colab ammesso) | piano, *Decisioni ancora aperte* | media: alcune cambiano la Fase 8 |

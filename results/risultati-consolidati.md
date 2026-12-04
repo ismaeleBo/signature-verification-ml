@@ -312,10 +312,23 @@ Fonte: [`artefatto-acquisizione.csv`](artefatto-acquisizione.csv) · documento: 
 Le feature più usate allo stadio raw sono i percentili di intensità e la media: nessuna
 descrive la scrittura.
 
-> **La sola luminosità media dell'immagine separa le classi al 97,3%** sulle originali.
-> Questo numero viene da un'esecuzione esplorativa e **non è prodotto da nessuno script
-> committato**: `src/artifact_check.py` genera solo le tre righe della tabella qui sopra.
-> Debito aperto numero 1 in [`../docs/contesto-progetto.md`](../docs/contesto-progetto.md).
+### Quale statistica porta l'artefatto
+
+Lo stesso test, sulle sole immagini **originali**, ristretto a sottoinsiemi di feature.
+Fonte: [`artefatto-sottoinsiemi.csv`](artefatto-sottoinsiemi.csv)
+
+| Sottoinsieme | Feature | Accuratezza | AUC |
+|---|---|---|---|
+| tutte | 15 | **1,000** | 1,000 |
+| solo intensità | 10 | **1,000** | 1,000 |
+| solo geometria e byte del file | 5 | 0,760 | 0,836 |
+| **solo la media dei pixel** | **1** | **0,973** | **0,990** |
+| solo i livelli di grigio distinti | 1 | 0,833 | 0,877 |
+
+**La sola luminosità media dell'immagine separa le classi al 97,3%.** È il numero più
+efficace che abbiamo per spiegare perché CEDAR grezzo non si può usare così com'è, ed era
+il debito aperto numero 1 perché nessuno script lo rigenerava: chiuso il 2026-12-04, i
+cinque valori si ritrovano identici alla terza cifra.
 
 È il risultato che giustifica due decisioni: il preprocessing **per-immagine**, e la
 **variante binaria come rappresentazione principale**.
@@ -357,6 +370,7 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 |---|---|---|---|
 | Su CEDAR grezzo si può barare guardando solo l'intensità | accuratezza 1,000 | tutte le 2.640 immagini | tabella 8 |
 | Il preprocessing elimina l'artefatto | 1,000 → 0,501 | idem | tabella 8 |
+| Basta **una** feature: la luminosità media | accuratezza 0,973, AUC 0,990 | tutte le 2.640 immagini | sezione 8 |
 | Il metodo più semplice sbaglia 1 volta su 5 | EER 0,219 | **test** | tabella 1 |
 | Le falsificazioni abili costano il doppio delle casuali | 0,296 contro 0,140 | **test** | tabella 1 |
 | La forma è segnale vero, non densità mascherata | ink crolla a 0,471 a densità appaiata, IoU tiene a 0,162 | validation | tabella 2 |

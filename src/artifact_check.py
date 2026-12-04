@@ -19,6 +19,12 @@ Lo stesso test viene eseguito su tre stadi:
 La differenza fra "raw" e gli altri due e' quanto artefatto il preprocessing
 ha rimosso.
 
+Sulle immagini originali lo stesso test viene ripetuto su SOTTOINSIEMI di
+feature, per sapere QUALE statistica porta l'artefatto. La riga "solo la
+media dei pixel" e' quella che si cita in relazione — un singolo numero
+separa le classi — quindi deve essere rigenerabile da qui e non da
+un'esecuzione esplorativa: era il debito aperto numero 1.
+
 Validazione con GroupKFold sui firmatari: il classificatore non puo'
 memorizzare un firmatario visto in addestramento.
 
@@ -45,6 +51,16 @@ OUT = Path("results")
 INTENSITY_NAMES = ["media", "dev_std", "p5", "p25", "p50", "p75", "p95",
                    "livelli_distinti", "frazione_inchiostro", "soglia_otsu"]
 GEOM_NAMES = ["larghezza", "altezza", "proporzioni", "n_pixel", "byte_file"]
+
+# Sottoinsiemi provati sulle sole immagini originali. L'ordine e' quello della
+# tabella in results/preprocessing-fase1.md.
+SUBSETS = {
+    "tutte": INTENSITY_NAMES + GEOM_NAMES,
+    "solo intensita'": INTENSITY_NAMES,
+    "solo geometria e byte del file": GEOM_NAMES,
+    "solo la media dei pixel": ["media"],
+    "solo i livelli di grigio distinti": ["livelli_distinti"],
+}
 
 
 def intensity_feats(a: np.ndarray) -> list[float]:
@@ -108,6 +124,21 @@ def evaluate(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
             "n_feature": Xk.shape[1], "top": top, "nota": ""}
 
 
+def subset_table(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
+                 names: list[str]) -> list[dict]:
+    """Lo stesso test, ristretto a sottoinsiemi di feature delle originali.
+
+    Serve a rispondere a "quale statistica porta l'artefatto", non solo
+    "quanto grande e'". Stesso classificatore, stessi fold, stesso seed:
+    le righe sono confrontabili fra loro e con la riga "raw".
+    """
+    out = []
+    for label, wanted in SUBSETS.items():
+        cols = [names.index(n) for n in wanted]
+        out.append(evaluate(X[:, cols], y, groups, list(wanted), label))
+    return out
+
+
 def main() -> None:
     rows = load_manifest()
     y = np.array([1 if r["label"] == "forged" else 0 for r in rows])
@@ -146,6 +177,23 @@ def main() -> None:
             w.writerow([r["stage"], f"{r['accuracy']:.4f}", f"{r['auc']:.4f}",
                         r["n_feature"], "; ".join(f"{n}={v}" for n, v in r["top"])])
     print(f"scritto {OUT / 'artefatto-acquisizione.csv'}")
+
+    # ---- scomposizione per sottoinsiemi, sulle sole originali ----
+    print("\nquale statistica porta l'artefatto (immagini originali)")
+    subs = subset_table(Xr, y, groups, nr)
+    print(f"{'sottoinsieme':34s} {'n':>3s} {'accuratezza':>12s} {'AUC':>8s}")
+    print("-" * 60)
+    for r in subs:
+        print(f"{r['stage']:34s} {r['n_feature']:3d} {r['accuracy']:12.3f} {r['auc']:8.3f}")
+
+    with open(OUT / "artefatto-sottoinsiemi.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["sottoinsieme", "n_feature", "accuratezza", "auc",
+                    "feature_principali"])
+        for r in subs:
+            w.writerow([r["stage"], r["n_feature"], f"{r['accuracy']:.4f}",
+                        f"{r['auc']:.4f}", "; ".join(f"{n}={v}" for n, v in r["top"])])
+    print(f"scritto {OUT / 'artefatto-sottoinsiemi.csv'}")
 
 
 if __name__ == "__main__":

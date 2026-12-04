@@ -47,7 +47,7 @@ incorpora**: è la prima cosa da leggere prima di modificarlo.
 |---|---|---|---|---|
 | [`src/preprocessing.py`](../src/preprocessing.py) | 1 | la catena di 6 operazioni per-immagine: grigio, Otsu, pulizia, ritaglio, resize 128×256, normalizzazione | `data/processed/images_{gray,bin,skel}.npy`, `manifest.csv` | [`preprocessing-fase1.md`](../results/preprocessing-fase1.md) |
 | [`src/splits.py`](../src/splits.py) | 1 | divide i 55 firmatari in 33/11/11 e sceglie i 5 riferimenti; contiene le asserzioni del protocollo | `data/splits/split_seed42.json` | idem |
-| [`src/artifact_check.py`](../src/artifact_check.py) | 1 (esp. E6) | misura l'artefatto di acquisizione con feature cieche alla forma | `results/artefatto-acquisizione.csv` | idem |
+| [`src/artifact_check.py`](../src/artifact_check.py) | 1 (esp. E6) | misura l'artefatto di acquisizione con feature cieche alla forma, e lo scompone per sottoinsieme di feature sulle immagini originali | `results/artefatto-acquisizione.csv`, `results/artefatto-sottoinsiemi.csv` | idem |
 | [`src/figures.py`](../src/figures.py) | 1 | le tre figure del preprocessing | `media/preprocessing-prima-dopo.png`, `artefatto-istogrammi.png`, `dimensioni-originali.png` | idem |
 | [`src/pairs.py`](../src/pairs.py) | 2 | genera le coppie **dentro** ciascun insieme; `verify()` contiene le asserzioni; `leaky_pairs()` prepara l'esperimento E1 | `results/conteggi-coppie.csv` | [`02-coppie.ipynb`](../notebooks/02-coppie.ipynb) |
 | [`src/evaluation.py`](../src/evaluation.py) | 3+ | punteggi, aggregazione, soglia, FAR/FRR/EER/AUC, bootstrap appaiato. **Scritto una volta e riusato da tutte le fasi**, così i modelli si confrontano con metriche identiche | — | tutti |
@@ -116,6 +116,7 @@ Qui c'è solo cosa contiene ogni file.
 | File | Righe | Contenuto |
 |---|---|---|
 | [`artefatto-acquisizione.csv`](../results/artefatto-acquisizione.csv) | 3 | uno stadio per riga (raw, gray, bin). Colonne: `stadio`, `accuratezza`, `auc`, `n_feature`, `feature_principali` (le 5 più usate con la loro importanza) |
+| [`artefatto-sottoinsiemi.csv`](../results/artefatto-sottoinsiemi.csv) | 5 | un sottoinsieme di feature per riga, **solo sulle immagini originali**: dice quale statistica porta l'artefatto, non solo quanto è grande. Stesse colonne del file sopra, con `sottoinsieme` al posto di `stadio`. La riga da citare è *solo la media dei pixel* |
 | [`conteggi-coppie.csv`](../results/conteggi-coppie.csv) | 2 | val e test. Colonne: `decisioni`, `confronti`, `positiva`, `negativa_abile`, `negativa_casuale` |
 | [`fase3-baseline.csv`](../results/fase3-baseline.csv) | 15 | **su test**. Una riga per distanza × variante × aggregazione. Per ciascuna delle 4 condizioni (combinata, solo_abili, solo_casuali, densita_appaiata): `accuracy`, `f1`, `FAR`, `FRR`, `EER`, `AUC`. Più `soglia` |
 | [`fase3-diagnosi-forma.csv`](../results/fase3-diagnosi-forma.csv) | 14 | **su validation**, aggregazione per massimo. Una riga per comparatore, raggruppate in tre esperimenti (A: comparatori di forma; B: le stesse misure sullo scheletro; C: spessore e pressione da soli). Attenzione ai nomi: *contaminata* = condizione abili, *pulita* = positive contro casuali. `scarto densita` è di quanto peggiora passando alla densità appaiata |

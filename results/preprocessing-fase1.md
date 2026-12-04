@@ -26,14 +26,23 @@ Il caso vale 0,500. **Un singolo numero — la luminosità media dell'immagine �
 autentiche da falsificate al 97,3%.** Su CEDAR grezzo si può "risolvere" il problema
 senza guardare la scrittura.
 
-> **Riproducibilità di questa tabella.** `src/artifact_check.py` produce le tre righe
-> raw/gray/bin della tabella più sotto, non questa scomposizione per sottoinsiemi di
-> feature: quei cinque numeri vengono da un'esecuzione esplorativa e **non sono
-> rigenerabili da uno script committato**. Il risultato complessivo — accuratezza 1,000
-> sulle originali, 0,501 sulle binarie — è invece riproducibile e sta in
-> [`artefatto-acquisizione.csv`](artefatto-acquisizione.csv). È il debito aperto numero 1
-> in [`../docs/contesto-progetto.md`](../docs/contesto-progetto.md): va chiuso prima di
-> citare il 97,3% in relazione.
+Fonte: [`artefatto-sottoinsiemi.csv`](artefatto-sottoinsiemi.csv), prodotto da
+[`src/artifact_check.py`](../src/artifact_check.py) insieme alla tabella per stadio più
+sotto. Tutti e cinque i sottoinsiemi usano lo stesso classificatore, gli stessi fold e lo
+stesso seed, quindi le righe si confrontano fra loro.
+
+> **Questa tabella era il debito aperto numero 1**, chiuso il 2026-12-04. Fino a quella
+> data i cinque numeri venivano da un'esecuzione esplorativa e nessuno script committato
+> li rigenerava: il 97,3% era il numero più efficace del documento e l'unico non
+> riproducibile. Rieseguendoli dallo script si ritrovano **identici alla terza cifra**,
+> compreso 0,9731 per la sola media e 0,8355 di AUC per la sola geometria. Ora si possono
+> citare in relazione senza riserve.
+
+Una lettura in più, dalla colonna delle feature più usate: quando il classificatore ha
+tutte e dieci le statistiche di intensità non si appoggia alla media (importanza 0,073) ma
+ai **percentili** — `p75` 0,256, `p95` 0,232, `p50` 0,210. La media da sola basta al
+97,3%, ma avendo scelta il modello preferisce descrittori più fini della stessa cosa: la
+distribuzione di luminosità lasciata dallo scanner.
 
 La causa si vede a occhio in [`media/artefatto-istogrammi.png`](../media/artefatto-istogrammi.png):
 il picco della carta sta intorno a 240 per le autentiche e a 255 per le falsificate.
