@@ -301,6 +301,18 @@ i **firmatari** e non le decisioni, perché le decisioni della stessa persona co
 riferimenti e non sono indipendenti. Se l'intervallo al 95% contiene lo zero, **la
 differenza non è affermabile**.
 
+**Test t appaiato** — serve quando si confrontano due metodi su un numero piccolo di
+prove accoppiate: in Fase 4, i due protocolli di cross validation sui **5 fold**. Si
+guarda la differenza dentro ogni fold, poi si chiede se la sua media è grande rispetto a
+quanto le cinque differenze oscillano fra loro. Il rapporto fra le due cose si chiama
+**t**. Come regola spiccia, con 5 prove serve un t intorno a 2,8 per poter dire che
+l'effetto non è un caso; sotto, la media esiste ma non è distinguibile da zero. I **gradi
+di libertà** sono il numero di prove meno uno: con 5 fold, 4. Pochi gradi di libertà
+significano poca capacità di distinguere, ed è il motivo per cui in Fase 4 il leakage di
+0,0072 non è affermabile sulle falsificazioni abili (t 1,86) pur essendo misurato.
+Diversamente dal **bootstrap appaiato**, che ricampiona i firmatari, qui le prove sono i
+fold e non si ricampiona niente.
+
 **Seed** — il numero che inizializza il generatore casuale. Fissarlo rende tutto
 riproducibile. Il nostro è **42**, e lo split è salvato in `data/splits/split_seed42.json`.
 

@@ -1,6 +1,6 @@
 # Contesto del progetto — stato, formulazione, decisioni
 
-Aggiornato al 2026-12-02, dopo la Fase 4.
+Aggiornato al 2026-12-04, dopo la Fase 4.
 
 Questo è il **punto d'ingresso** del repository. Se si legge un solo file, è questo.
 Risponde a tre domande: *che problema stiamo risolvendo e in che forma esatta*, *quali

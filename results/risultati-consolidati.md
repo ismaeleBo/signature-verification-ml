@@ -1,6 +1,6 @@
 # Risultati consolidati — tutti i numeri in un posto
 
-Aggiornato al 2026-12-02, dopo la Fase 4. Questo documento **non aggiunge misure**:
+Aggiornato al 2026-12-04, dopo la Fase 4. Questo documento **non aggiunge misure**:
 raccoglie quelle già prodotte dalle fasi, dice per ognuna **su quale insieme** è
 misurata e **quale file** la contiene. Serve a scrivere la relazione senza andare a
 ripescare i numeri in sei documenti diversi, e a non confonderli fra loro.
