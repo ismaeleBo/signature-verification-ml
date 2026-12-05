@@ -352,14 +352,14 @@ dimensioni.
 
 | Descrittore | Tutte | A 32 | A 6 |
 |---|---|---|---|
-| nostro: geometria | 0,5990 | 0,5616 | 0,5237 |
-| nostro: hog | 0,6146 | 0,6245 | 0,5720 |
-| nostro: spessore e pressione | 0,5942 | — | 0,5942 |
-| ResNet, maschera binaria | 0,6738 | 0,6676 | 0,6245 |
-| ResNet, grigio | 0,8073 | 0,7675 | 0,6861 |
+| nostro: geometria | 0,6056 | 0,5677 | 0,5331 |
+| nostro: hog | 0,6075 | 0,6122 | 0,5710 |
+| nostro: spessore e pressione | 0,5914 | — | 0,5914 |
+| ResNet, maschera binaria | 0,6695 | 0,6615 | 0,6193 |
+| ResNet, grigio | 0,8049 | 0,7732 | 0,6927 |
 
 **L'unica lettura pulita è il contributo dell'intensità**: stesso descrittore, stesse
-dimensioni, stessa forma, e passare dalla binaria al grigio aggiunge **da 6 a 13 punti**.
+dimensioni, stessa forma, e passare dalla binaria al grigio aggiunge **da 7 a 14 punti**.
 È coerente con la tabella 8 (0,729 sul grigio con feature cieche alla forma), ed è il motivo
 per tenere la pipeline binaria.
 

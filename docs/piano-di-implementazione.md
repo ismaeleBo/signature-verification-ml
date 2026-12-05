@@ -199,7 +199,7 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 > **Tre indicazioni dal confronto col ResNet congelato**, eseguito il 2026-12-04 e rivisto
 > il 2026-12-05 ([`../results/resnet-congelato.md`](../results/resnet-congelato.md)).
 > **Primo: la rete va addestrata sulla binaria, non sul grigio.** A parità di descrittore e
-> dimensioni il grigio aggiunge da 6 a 13 punti di capacità di predire l'etichetta da una
+> dimensioni il grigio aggiunge da 7 a 14 punti di capacità di predire l'etichetta da una
 > firma sola. Nel confronto a coppie i quattro IC nominali che escludono zero riguardano
 > la SVM sul grigio nelle condizioni con falsificazioni. La variante è stata scelta su validation.
 > **Secondo: la Fase 5 non si giustifica con "ci serve una rappresentazione migliore".**

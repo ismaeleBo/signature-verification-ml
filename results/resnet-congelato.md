@@ -52,7 +52,7 @@ Il controllo separato sulla funzione di coppia usa lo [stesso HOG per entrambi i
    e indicano un effetto di acquisizione. Nel grigio preprocessato l'intensità del tratto
    può riflettere sia l'acquisizione sia il modo di scrivere.
 4. **Una misura pulita il livello 4 la dà comunque**: a parità di descrittore e di
-   dimensioni, passare dalla maschera binaria al grigio aggiunge **da 6 a 13 punti** di
+   dimensioni, passare dalla maschera binaria al grigio aggiunge **da 7 a 14 punti** di
    accuratezza nel predire l'etichetta. È il contributo dell'intensità, ed è coerente con la
    Fase 1.
 5. **Il HOG di questo confronto usa 4 orientazioni su 9**, perché sulle maschere binarie il
@@ -307,13 +307,10 @@ solo, a dire che è artefatto.
 
 ## Livello 4 — una firma sola predice l'etichetta?
 
-Riesecuzione su Linux x86-64/CPU, Python 3.10.22, NumPy 2.2.6, SciPy 1.15.2,
-scikit-image 0.25.2, scikit-learn 1.7.2, torch 2.13.0 e torchvision 0.28.0.
-Il filtro delle colonne costanti viene stimato in ciascun training fold prima della
-riduzione. Il precedente run usava MPS e il filtro globale: le differenze fra i due
-run possono dipendere anche dalla piattaforma. Le tabelle dei livelli 1–3 riportano
-il run originale. Per replicare solo questa tabella, dopo l'estrazione degli embedding,
-eseguire `python -m src.resnet_check --solo-livello-4`.
+Riesecuzione su Mac arm64 con gli embedding estratti via MPS, usando le versioni
+delle librerie del progetto. Il filtro delle colonne costanti viene stimato in
+ciascun training fold prima della riduzione. Per replicare questa tabella, dopo
+l'estrazione degli embedding, eseguire `python -m src.resnet_check --solo-livello-4`.
 
 Il test di [`src/artifact_check.py`](../src/artifact_check.py) — Random Forest da 300
 alberi in GroupKFold a 5 sui firmatari, il caso vale **0,500** — applicato ai descrittori
@@ -325,17 +322,17 @@ PCA dentro la pipeline, così da confrontarli a parità di dimensioni. Fonte:
 
 | Descrittore | Tutte le dimensioni | A 32 componenti | A 6 componenti |
 |---|---|---|---|
-| nostro: geometria | 0,5990 (53–55) | 0,5616 | 0,5237 |
-| nostro: hog | 0,6146 (246–249) | 0,6245 | 0,5720 |
-| nostro: spessore e pressione | 0,5942 (6) | — | 0,5942 |
-| resnet `bin_224` | 0,6548 (512) | 0,6392 | 0,5777 |
-| resnet `bin_nativo` | 0,6738 (512) | 0,6676 | 0,6245 |
-| resnet `gray_224` | 0,7415 (512) | 0,7164 | 0,5866 |
-| resnet `gray_nativo` | 0,8073 (512) | 0,7675 | 0,6861 |
+| nostro: geometria | 0,6056 (53–55) | 0,5677 | 0,5331 |
+| nostro: hog | 0,6075 (247–249) | 0,6122 | 0,5710 |
+| nostro: spessore e pressione | 0,5914 (6) | — | 0,5914 |
+| resnet `bin_224` | 0,6567 (512) | 0,6373 | 0,5767 |
+| resnet `bin_nativo` | 0,6695 (512) | 0,6615 | 0,6193 |
+| resnet `gray_224` | 0,7614 (512) | 0,7188 | 0,5900 |
+| resnet `gray_nativo` | 0,8049 (512) | 0,7732 | 0,6927 |
 
 *Accuratezza. Fra parentesi le dimensioni effettivamente usate nei cinque training fold. Le AUC sono nel CSV.*
 
-**Tutti i descrittori predicono l'etichetta sopra il caso**, da 0,524 a 0,807.
+**Tutti i descrittori predicono l'etichetta sopra il caso**, da 0,533 a 0,805.
 
 ### Che cosa si può leggere
 
@@ -345,11 +342,11 @@ forma è identica perché la geometria del centraggio è la stessa.
 
 | Dimensioni | `bin_nativo` | `gray_nativo` | Differenza |
 |---|---|---|---|
-| 512 | 0,6738 | 0,8073 | **+0,1335** |
-| 32 | 0,6676 | 0,7675 | **+0,0999** |
-| 6 | 0,6245 | 0,6861 | **+0,0616** |
+| 512 | 0,6695 | 0,8049 | **+0,1354** |
+| 32 | 0,6615 | 0,7732 | **+0,1117** |
+| 6 | 0,6193 | 0,6927 | **+0,0734** |
 
-L'intensità dentro il tratto aggiunge da 6 a 13 punti. È coerente con la Fase 1, dove
+L'intensità dentro il tratto aggiunge da 7 a 14 punti. È coerente con la Fase 1, dove
 statistiche di intensità cieche alla forma predicevano l'etichetta allo 0,729 sulle immagini
 in grigio preprocessate. Che cosa porti quell'intensità — traccia dello scanner, pressione
 diversa dei falsari, o entrambe — **non si separa**; si sa che è il canale che la pipeline
@@ -368,7 +365,7 @@ massima varianza, non quelle più legate all'etichetta: "geometria a 6 component
 direzioni più variabili della geometria, non le 6 più informative. Un'altra riduzione
 potrebbe dare un altro ordinamento.
 
-A sei dimensioni sul Mac, spessore e pressione raggiungono 0,5914 e HOG 0,5701.
+A sei dimensioni sul Mac, spessore e pressione raggiungono 0,5914 e HOG 0,5710.
 Lo scarto di circa due punti è dello stesso ordine della variabilità osservata
 tra piattaforme nel livello 4. Riportiamo quindi l'ordinamento come descrittivo
 di questo run e di questa riduzione.
