@@ -21,11 +21,11 @@ non ricevono mai un voto, in nessuna cella e in nessuna immagine.
 
 Fonte: [`hog-orientazioni.csv`](hog-orientazioni.csv).
 
-| Orientazione | Gradi | Quota dei voti | Costante nel HOG grossolano | Costante nel HOG fine |
+| Orientazione | Gradi | Quota dei pixel con gradiente | Costante nel HOG grossolano | Costante nel HOG fine |
 |---|---|---|---|---|
-| 0 | 0–20 | 0,356 | 12,5% delle celle | 14,6% |
+| 0 | 0–20 | 0,355 | 12,5% delle celle | 14,6% |
 | **1** | 20–40 | **0** | **100%** | **100%** |
-| 2 | 40–60 | 0,303 | 13,9% | 17,0% |
+| 2 | 40–60 | 0,302 | 13,9% | 17,0% |
 | **3** | 60–80 | **0** | **100%** | **100%** |
 | 4 | 80–100 | 0,244 | 12,5% | 15,2% |
 | **5** | 100–120 | **0** | **100%** | **100%** |
@@ -54,8 +54,8 @@ spreca più di metà delle sue dimensioni. HOG è stato progettato per immagini 
 dove il gradiente prende angoli continui; sulle maschere binarie la sua risoluzione
 angolare collassa sulla griglia dei pixel.
 
-Una nota a margine, **da verificare**: i voti non sono equidistribuiti fra le quattro
-orientazioni vive. La diagonale a 45° ne prende 0,303, quella a 135° solo 0,098, tre
+Una nota a margine, **da verificare**: i pixel con gradiente si distribuiscono fra le quattro
+orientazioni vive. La diagonale a 45° ne prende 0,302, quella a 135° solo 0,098, tre
 volte di meno. Un'asimmetria fra le due diagonali è quello che ci si aspetta dall'
 inclinazione della scrittura, ma non l'abbiamo misurata direttamente.
 
@@ -65,40 +65,53 @@ Una sfocatura gaussiana leggera **prima** di HOG rende la maschera continua ai b
 gradiente torna a prendere angoli continui. Su 300 maschere centrate scelte a caso, con
 seed 42. Fonte: [`hog-sfocatura.csv`](hog-sfocatura.csv).
 
-| Sfocatura σ | Orientazioni vive | Angoli distinti | Voti nelle 4 classi di Fase 4 | Colonne del HOG grossolano vive |
-|---|---|---|---|---|
-| **0** (Fase 4) | **4** | **4** | **1,000** | 233 su 648 |
-| 0,5 | 9 | 1.857 | 0,767 | 530 su 648 |
-| 1,0 | 9 | 7.452 | 0,584 | 551 su 648 |
-| 2,0 | 9 | 13.508 | 0,505 | 554 su 648 |
+| σ | Orientazioni vive | Angoli al millesimo di grado | Pixel nelle 4 classi | Magnitudine nelle 4 classi | Colonne vive su 648 |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 4 | 4 | 100% | 100% | 233 |
+| 0,5 | 9 | 42.183 | 76,72% | 73,14% | 530 |
+| 1,0 | 9 | 178.526 | 58,41% | 47,23% | 551 |
+| 2,0 | 9 | 179.998 | 50,53% | 45,50% | 554 |
+
+Il conteggio include tutte le 300 immagini, arrotonda al millesimo modulo 180° e ha
+quindi un massimo di 180.000 valori. La quota per pixel pesa ogni gradiente una volta;
+quella per magnitudine somma le norme prima della normalizzazione dei blocchi HOG.
 
 Già con σ = 0,5 — mezzo pixel — tutte e nove le orientazioni si popolano e le colonne vive
 passano da 233 a 530. *Il 233 è sul campione di 300 immagini; sull'intero dataset le
 colonne vive sono 249.*
 
-**Questa tabella dice che il rimedio agisce sulla causa. Non dice che migliori le
-prestazioni.** Sono due cose diverse, e la seconda non è stata misurata.
+## Confronti appaiati su validation
 
-## Che cosa significa, e che cosa no
+Due controlli con configurazioni fissate prima del run, split 42, stessi 11 firmatari
+e stesse decisioni. Gli IC nominali al 95% usano 2.000 repliche appaiate per firmatario.
+Il segno della differenza è alternativa meno riferimento. Fonte: [CSV](hog-confronti-validation.csv).
 
-- **Nessun risultato di Fase 4 è invalidato.** I numeri sono stati misurati con questo HOG
-  e restano veri per questo HOG. Cambia la loro lettura: il "pavimento" della soglia sul
-  coseno di HOG è un pavimento ottenuto con un descrittore a quattro orientazioni.
-- **Il confronto col ResNet congelato era contro un HOG azzoppato.** Lì nessuna
-  differenza è risultata affermabile in nessuna direzione. Un HOG a nove orientazioni
-  potrebbe allargare o restringere il divario — la sfocatura può anche togliere dettaglio
-  — e non è misurato.
-- **Il nostro descrittore scritto a mano ha un margine di miglioramento mai provato.** È
-  un'informazione importante per la Fase 5, perché cambia il confronto di partenza: prima
-  di chiedere a una CNN di imparare una rappresentazione migliore, c'è un difetto noto e
-  correggibile in quella che abbiamo.
+| Confronto | Condizione | EER riferimento | EER alternativa | Differenza [IC 95%] |
+|---|---|---:|---:|---:|
+| Sfocatura σ=0,5 contro σ=0 | combinata | 0,1090 | 0,1057 | −0,0033 [−0,0150; +0,0140] |
+| | abili | 0,1542 | 0,1671 | +0,0129 [−0,0186; +0,0233] |
+| | casuali e autentiche | 0,0233 | 0,0233 | 0,0000 [−0,0149; +0,0065] |
+| Differenze assolute contro coseno | combinata | 0,1523 | 0,1904 | +0,0381 [−0,0070; +0,0638] |
+| | abili | 0,2432 | 0,2832 | +0,0400 [−0,0048; +0,0914] |
+| | casuali e autentiche | 0,0381 | 0,0676 | +0,0295 [+0,0043; +0,0504] |
 
-## L'esperimento che ne segue, non ancora fatto
+Nel primo controllo cambia solo la sfocatura prima del HOG fine. Il coseno e
+l'aggregazione per massimo sono quelli della baseline. A σ=0,5 si popolano nove
+orientazioni, ma tutti e tre gli intervalli includono zero. Si mantiene σ=0.
+
+Nel secondo controllo entrambe le SVM lineari (C=1, aggregazione media) ricevono
+funzioni dello stesso HOG grossolano: identica PCA a 32 componenti stimata sul training.
+Una riceve il coseno, l'altra le 32 differenze assolute; sono escluse le altre feature.
+Le stime favoriscono il coseno, con IC che esclude zero solo nella condizione con
+negative casuali. Questi risultati riguardano il confronto lineare e lasciano aperta
+la domanda su che cosa possa apprendere la rete a due rami.
+
+## Estensione ai modelli completi della Fase 4
 
 Ricalcolare HOG grossolano e fine su maschere sfocate, rieseguire la Fase 4 e confrontare,
 con tre accortezze già note:
 
-1. **σ è un iperparametro** e va scelto su validation, non guardando la tabella sopra.
+1. **σ è un iperparametro** da prefissare o scegliere nella CV interna sui firmatari di training.
 2. **La sfocatura può anche togliere informazione**: arrotonda i dettagli del tratto che
    distinguono una falsificazione abile. Non è detto che migliori.
 3. **Va letto anche nella condizione pulita.** La sfocatura non reintroduce l'intensità —
@@ -119,5 +132,5 @@ correzione.
 conda run -n signature-verification python -m src.hog_check
 ```
 
-Pochi secondi. Richiede la cache delle feature di Fase 4, `data/processed/features.npz`,
+Per riprodurre i due confronti: `python -m src.hog_confronti`. Richiede la cache delle feature di Fase 4, `data/processed/features.npz`,
 e le maschere di Fase 1.

@@ -7,10 +7,8 @@ centrata — e' il collo di bottiglia della Fase 4, oppure no?
 L'analisi delle importanze di Fase 4 ha misurato che HOG dentro il vettore
 conta quasi niente (calo di AUC 0,017 per la SVM, 0,004 per la Random
 Forest) mentre il COSENO di coppia di HOG e' la feature piu' usata dalla RF.
-Lo stesso descrittore, passato in due modi diversi, una volta e' inutile e
-una volta e' la cosa piu' importante: il limite e' nel modo di confrontare,
-non nelle feature. Prima di spendere la Fase 5 su una rete addestrata da
-zero, conviene sapere se il problema e' il descrittore.
+Il coseno usa il HOG fine; il vettore usa il HOG grossolano compresso con PCA.
+L'importanza delle feature da sola non isola l'effetto del confronto.
 
 NIENTE ADDESTRAMENTO
 La rete e' pre-addestrata su ImageNet e i pesi non si toccano: si prende
@@ -26,8 +24,8 @@ La scelta dell'ingresso non e' ovvia e non volevamo deciderla a intuito:
   gray_nativo  grigio normalizzato, centrato con lo STESSO spostamento
   gray_224     lo stesso, riscalato
 
-Le varianti `bin_*` sono quelle a parita' con HOG: vedono esattamente la
-stessa immagine, quindi una loro differenza e' attribuibile al descrittore.
+Solo bin_nativo conserva i pixel e la geometria di HOG. Il resize bilineare a
+224x224 modifica le proporzioni e introduce grigi intermedi.
 Le `gray_*` danno alla rete piu' informazione di quanta ne abbia HOG, percio'
 un loro vantaggio NON si puo' attribuire al descrittore: vanno lette come
 "quanto si perde binarizzando", non come un confronto fra descrittori.

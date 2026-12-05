@@ -80,10 +80,12 @@ def gradienti_come_skimage(I: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return gr, gc
 
 
-def istogramma_angoli(masks: np.ndarray, sigma: float) -> tuple[np.ndarray, int]:
-    """Quota dei pixel di bordo in ciascuna classe, e numero di angoli distinti."""
+def istogramma_angoli(masks: np.ndarray, sigma: float) -> tuple[np.ndarray, np.ndarray, int]:
+    """Quote per numero e magnitudine dei gradienti e angoli al millesimo di grado."""
     conta = np.zeros(N_OR)
-    distinti = set()
+    magnitudine = np.zeros(N_OR)
+    # Direzioni senza verso: 180 gradi arrotondati coincidono con zero.
+    angoli_presenti = np.zeros(180_000, dtype=bool)
     for m in masks:
         I = m.astype(np.float64)
         if sigma > 0:
@@ -91,11 +93,12 @@ def istogramma_angoli(masks: np.ndarray, sigma: float) -> tuple[np.ndarray, int]
         gr, gc = gradienti_come_skimage(I)
         bordo = (gr != 0) | (gc != 0)
         ang = np.rad2deg(np.arctan2(gr[bordo], gc[bordo])) % 180
-        conta += np.bincount(np.minimum((ang // LARG).astype(int), N_OR - 1),
-                             minlength=N_OR)
-        if len(distinti) < 1000:
-            distinti.update(np.round(ang, 3).tolist())
-    return conta / conta.sum(), len(distinti)
+        bins = np.minimum((ang // LARG).astype(int), N_OR - 1)
+        conta += np.bincount(bins, minlength=N_OR)
+        pesi = np.hypot(gr[bordo], gc[bordo])
+        magnitudine += np.bincount(bins, weights=pesi, minlength=N_OR)
+        angoli_presenti[np.rint(ang * 1000).astype(int) % 180_000] = True
+    return conta / conta.sum(), magnitudine / magnitudine.sum(), int(angoli_presenti.sum())
 
 
 def main() -> None:
@@ -113,17 +116,18 @@ def main() -> None:
     # ---- 2. la causa: gli angoli del gradiente sulle maschere ----
     binr = np.load(PROC / "images_bin.npy")
     masks = binr > 127
-    quota, n_ang = istogramma_angoli(masks, 0.0)
+    quota, massa, n_ang = istogramma_angoli(masks, 0.0)
     print(f"angoli distinti del gradiente su {len(masks)} maschere: {n_ang}\n")
 
-    print(f"{'orientazione':>13s} {'gradi':>8s} {'voti':>8s} "
+    print(f"{'orientazione':>13s} {'gradi':>8s} {'pixel':>8s} "
           f"{'costante (gross.)':>18s} {'costante (fine)':>16s}")
     righe = []
     for o in range(N_OR):
         print(f"{o:>13d} {intervallo(o):>8s} {quota[o]:>8.4f} "
               f"{qc[o]:>18.3f} {qf[o]:>16.3f}")
         righe.append({"orientazione": o, "gradi": intervallo(o),
-                      "quota_dei_voti": round(float(quota[o]), 6),
+                      "quota_pixel_con_gradiente": round(float(quota[o]), 6),
+                      "quota_magnitudine": round(float(massa[o]), 6),
                       "quota_costante_hog_grossolano": round(float(qc[o]), 4),
                       "quota_costante_hog_fine": round(float(qf[o]), 4),
                       "mai_popolata": "sì" if quota[o] == 0 else "no"})
@@ -143,10 +147,10 @@ def main() -> None:
     idx = np.sort(rng.choice(len(masks), N_DEMO, replace=False))
     centrate = np.stack([fe.center_on_centroid(masks[i])[0] for i in idx])
     print(f"{'sigma':>6s} {'orientazioni vive':>18s} {'angoli distinti':>16s} "
-          f"{'voti nelle 4 classi di Fase 4':>30s} {'colonne HOG vive':>17s}")
+          f"{'pixel nelle 4 classi di Fase 4':>30s} {'colonne HOG vive':>17s}")
     sf = []
     for s in SIGMA:
-        q, n = istogramma_angoli(centrate, s)
+        q, massa, n = istogramma_angoli(centrate, s)
         H = np.stack([hog(ndimage.gaussian_filter(m.astype(np.float32), s) if s > 0
                           else m.astype(np.float32), **fe.HOG_COARSE) for m in centrate])
         nelle4 = float(q[[0, 2, 4, 6]].sum())
@@ -154,8 +158,9 @@ def main() -> None:
         print(f"{s:>6.1f} {int((q > 0).sum()):>18d} {n:>16d} {nelle4:>30.4f} "
               f"{colvive:>13d}/{H.shape[1]}")
         sf.append({"sigma": s, "orientazioni_vive": int((q > 0).sum()),
-                   "angoli_distinti_osservati": n,
-                   "quota_voti_nelle_4_classi": round(nelle4, 4),
+                   "angoli_distinti_al_millesimo": n,
+                   "quota_pixel_nelle_4_classi": round(nelle4, 4),
+                   "quota_magnitudine_nelle_4_classi": round(float(massa[[0, 2, 4, 6]].sum()), 4),
                    "colonne_hog_grossolano_vive": colvive,
                    "colonne_hog_grossolano_totali": H.shape[1],
                    "immagini": N_DEMO})

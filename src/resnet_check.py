@@ -30,16 +30,9 @@ QUATTRO LIVELLI
    addestrati: dice quali differenze sono affermabili su 11 firmatari. Va
    fatto su ENTRAMBI i livelli, altrimenti si verifica con rigore solo la
    differenza che conviene a una delle due parti.
-4. Controllo sull'artefatto: il descrittore di UNA firma predice la sessione
-   di scansione? Serve a separare "vede la scrittura" da "vede lo scanner",
-   che il confronto fra descrittori da solo non distingue. Si misura su
-   entrambi i lati, e A PARITA' DI DIMENSIONI: un classificatore con 512
-   colonne ha piu' occasioni di trovare la sessione di uno con 6,
-   indipendentemente da quanto il descrittore sia contaminato.
-
-Il livello 1 e' il confronto fra descrittori piu' pulito, il 3 dice cosa si
-puo' affermare, il 4 dice se un vantaggio e' reale o artefatto. Nessuna delle
-quattro tabelle da sola risponde alla domanda: vanno lette insieme.
+4. Etichetta da una firma sola: confronto anche a 32 e a 6 dimensioni.
+   In CEDAR autenticita' e sessione coincidono. La predizione puo' usare
+   intensita', forma o entrambe e non identifica la causa del vantaggio.
 
 INSIEMI. I livelli 1, 2 e 3 sono su VALIDATION. Il livello 4 caratterizza i
 descrittori e non valuta un sistema di verifica, quindi usa le immagini di
@@ -111,6 +104,22 @@ def addestrati(F_raw: dict, D: dict, folds, etichetta: str,
                 {k.replace("svc__", ""): v for k, v in best.items()})):
             rows.append({"descrittore": etichetta, **r})
     return rows, fitted
+
+
+def verifica_riferimento_hog(rows: list[dict], path: Path) -> None:
+    """Confronta le sei righe HOG con le metriche pubblicate, alla precisione del CSV."""
+    modelli = {"soglia sul coseno": "soglia su hog_coseno", "svm": "svm_entrambe",
+               "rf": "rf_entrambe"}
+    with path.open(newline="") as fh:
+        ref = {(r["modello"], r["aggregazione"]): r for r in csv.DictReader(fh)}
+    attese = {(nome, agg) for nome in modelli for agg in ("mean", "max")}
+    if {(r["modello"], r["aggregazione"]) for r in rows} != attese or len(rows) != len(attese):
+        raise ValueError("Il controllo richiede sei configurazioni HOG distinte")
+    for row in rows:
+        key = (modelli[row["modello"]], row["aggregazione"])
+        for campo, valore in ref[key].items():
+            if campo.startswith(("AUC_", "EER_")) and float(row[campo]) != float(valore):
+                raise ValueError(f"Riferimento HOG {key}, {campo}: {row[campo]} contro {valore}")
 
 
 def confronto_bootstrap(D: dict, rif: dict, altri: dict[str, dict]) -> list[dict]:
@@ -190,7 +199,7 @@ def esito(ic: list[float]) -> str:
 
 
 def sessione(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
-             k: int | None) -> tuple[float, float, int]:
+             k: int | None) -> tuple[float, float]:
     """Quanto bene UNA firma predice la sessione, con k dimensioni.
 
     Stesso classificatore di src/artifact_check.py: Random Forest da 300
@@ -201,23 +210,24 @@ def sessione(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
     """
     from sklearn.decomposition import PCA
     from sklearn.ensemble import RandomForestClassifier
+    from sklearn.feature_selection import VarianceThreshold
     from sklearn.metrics import accuracy_score, roc_auc_score
     from sklearn.model_selection import GroupKFold, cross_val_predict
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
 
-    X = X[:, X.std(axis=0) > 0]                  # via le colonne costanti
-    rf = RandomForestClassifier(n_estimators=300, random_state=0, n_jobs=-1)
-    model = rf if k is None else Pipeline([
-        ("scaler", StandardScaler()), ("pca", PCA(k, random_state=0)), ("rf", rf)])
+    steps = [("variabili", VarianceThreshold())]
+    if k is not None:
+        steps.extend([("scaler", StandardScaler()), ("pca", PCA(k, random_state=0))])
+    steps.append(("rf", RandomForestClassifier(n_estimators=300, random_state=0, n_jobs=-1)))
+    model = Pipeline(steps)
     prob = cross_val_predict(model, X, y, groups=groups, cv=GroupKFold(n_splits=5),
                              method="predict_proba", n_jobs=1)[:, 1]
-    return (accuracy_score(y, (prob >= 0.5).astype(int)), roc_auc_score(y, prob),
-            X.shape[1] if k is None else k)
+    return accuracy_score(y, (prob >= 0.5).astype(int)), roc_auc_score(y, prob)
 
 
 def artefatto_per_descrittore(z, F_raw: dict, split: dict) -> list[dict]:
-    """Quanto artefatto di sessione porta CIASCUN descrittore?
+    """Quanto predice l'etichetta ciascun descrittore?
 
     Il descrittore di una singola firma predice la SESSIONE di scansione?
 
@@ -227,11 +237,8 @@ def artefatto_per_descrittore(z, F_raw: dict, split: dict) -> list[dict]:
     se da UNA firma si indovina autentica/falsificata, cosa che in CEDAR
     equivale a indovinare dicembre 2003 contro gennaio 2004.
 
-    Serve a decidere la cosa che il confronto fra descrittori da solo non
-    separa: se la variante sul grigio vince perche' vede la scrittura o
-    perche' vede lo scanner. L'artifact check di Fase 1 aveva misurato 0,729
-    sul grigio contro 0,501 sulla binaria con statistiche di intensita'; qui
-    si ripete la domanda su una rappresentazione molto piu' ricca.
+    Il confronto misura quanto ciascun ingresso predice l'etichetta.
+    L'origine del segnale resta indeterminata.
     """
     man = ac.load_manifest()
     test = {int(t) for t in split["signers"]["test"]}
@@ -255,11 +262,11 @@ def artefatto_per_descrittore(z, F_raw: dict, split: dict) -> list[dict]:
         for k in (None, 32, 6):
             if k is not None and k >= utili:
                 continue                       # non si riduce a piu' di quanto c'e'
-            acc, auc, d = sessione(X, y, groups, k)
+            acc, auc = sessione(X, y, groups, k)
             out.append({"descrittore": etichetta,
                         "dimensioni_originali": X.shape[1],
                         "dimensioni_non_costanti": utili,
-                        "dimensioni_usate": d,
+                        "dimensioni_usate": utili if k is None else k,
                         "riduzione": "nessuna" if k is None else f"PCA a {k}",
                         "accuratezza": round(acc, 4), "auc": round(auc, 4),
                         "firmatari": len(set(groups)), "immagini": int(keep.sum())})
@@ -285,8 +292,19 @@ def tabella(rows: list[dict], chiavi: tuple[str, ...]) -> None:
         print(" ".join(celle))
 
 
-def main() -> None:
+def livello_quattro(z, F_raw, split):
+    print("Predizione dell'etichetta da una firma sui firmatari di training e validation")
+    art = artefatto_per_descrittore(z, F_raw, split)
+    tabella(art, ("descrittore", "riduzione", "dimensioni_usate", "accuratezza", "auc"))
+    mc.write_csv(art, RESULTS / "resnet-artefatto.csv")
+
+
+def main(solo_livello_quattro=False) -> None:
     split = json.loads(mc.SPLIT.read_text())
+    if solo_livello_quattro:
+        with np.load(EMB) as z:
+            livello_quattro(z, fe.load(), split)
+        return
     train_imgs = mc.train_images(split)
     F_raw = fe.with_pair_maps(fe.load())
     D = mc.load_data(split, fe.compact(F_raw, train_imgs))
@@ -317,6 +335,8 @@ def main() -> None:
     # ---- livello 2: modelli addestrati ----
     print("\ngrid search sul blocco entrambe")
     addestr, rif = addestrati(F_raw, D, folds, "hog (Fase 4)", train_imgs)
+    verifica_riferimento_hog([r for r in righe if r["descrittore"] == "hog (Fase 4)"]
+                             + addestr, RESULTS / "fase4-validation.csv")
     altri = {}
     for etichetta in scelte:
         v = etichetta.split()[1]
@@ -336,14 +356,7 @@ def main() -> None:
     mc.write_csv(boot, RESULTS / "resnet-congelato-bootstrap.csv")
     print(f"scritto {RESULTS / 'resnet-congelato-bootstrap.csv'}  ({len(boot)} righe)")
 
-    # ---- livello 4: il vantaggio del grigio e' scrittura o scanner? ----
-    print("\nl'embedding di UNA firma predice la sessione di scansione?"
-          "  (il caso vale 0,500)")
-    art = artefatto_per_descrittore(z, F_raw, split)
-    tabella(art, ("descrittore", "riduzione", "dimensioni_usate",
-                  "accuratezza", "auc"))
-    mc.write_csv(art, RESULTS / "resnet-artefatto.csv")
-    print(f"scritto {RESULTS / 'resnet-artefatto.csv'}  ({len(art)} righe)")
+    livello_quattro(z, F_raw, split)
 
     RESULTS.mkdir(exist_ok=True)
     tutte = [{"livello": "pavimento", **r} for r in righe] + \
@@ -361,4 +374,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--solo-livello-4", action="store_true")
+    main(parser.parse_args().solo_livello_4)

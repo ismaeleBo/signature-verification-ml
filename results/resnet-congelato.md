@@ -22,9 +22,9 @@ prima versione il livello 4 usava anche il test: è uno dei problemi corretti.
 
 L'analisi delle importanze di Fase 4 aveva misurato una cosa strana: HOG **dentro** il
 vettore di coppia conta quasi niente (calo di AUC 0,017 per la SVM, 0,004 per la Random
-Forest), mentre il **coseno** di HOG è la feature singola più usata dalla RF. Lo stesso
-descrittore, passato al modello in due modi diversi, una volta è inutile e una volta è la
-cosa più importante.
+Forest), mentre il **coseno** di HOG è la feature singola più usata dalla RF. Il coseno usa il HOG fine (9.108 colonne); le differenze assolute usano il HOG
+grossolano (648 colonne) ridotto a 32 componenti. Il confronto della Fase 4 cambia
+insieme risoluzione, compressione e funzione di coppia.
 
 Da lì due ipotesi, che portano a lavori diversi:
 
@@ -40,27 +40,20 @@ congelati, e si guarda se qualcosa migliora **a parità di tutto il resto**.
 
 ## In sintesi
 
-1. **A parità stretta nessuna differenza è affermabile, in nessuna delle due direzioni.**
-   Con la maschera binaria, cioè la stessa immagine che vede HOG, il bootstrap dà "non
-   affermabile" in **tutti e 32** i confronti: come distanza senza apprendimento (due
-   varianti binarie) e dentro il modello addestrato (SVM e Random Forest), in tutte e
-   quattro le condizioni.
-   L'ipotesi B non è dimostrata.
-2. **Sul grigio la SVM è affermabilmente migliore, ma non per una descrizione migliore
-   della scrittura.** Quattro confronti su 64 escludono lo zero, tutti con la SVM sul
-   grigio, fino a −0,068 di EER sulle abili. Tre fatti insieme impediscono di leggerli come
-   un descrittore migliore: la variante è stata **scelta** come la migliore sugli stessi
-   firmatari su cui poi è stata misurata; il vantaggio compare **solo** nelle condizioni
-   che contengono falsificazioni, non in quella pulita; e il grigio aggiunge l'intensità,
-   il canale che in Fase 1 da solo, con feature cieche alla forma, prediceva l'etichetta
-   allo 0,729. **Il grigio non va usato.**
+1. Sulla maschera nativa tutti i **24 intervalli** della differenza di EER includono
+   lo zero. Lo stesso accade negli 8 confronti aggiuntivi con il coseno su `bin_224`.
+   Sulle abili, per la SVM/media nativa, la stima è −4,43 punti di EER con IC 95%
+   da −8,85 a +0,24. Con 11 firmatari resta compatibile anche un vantaggio rilevante.
+2. Quattro intervalli nominali al 95% su 64 escludono lo zero, tutti per la SVM
+   su grigio. La variante è stata selezionata sugli stessi firmatari. Il risultato è
+   esplorativo e il dataset lascia indeterminata l'origine del segnale aggiuntivo.
 3. **Il test "una firma predice la sessione?" non misura l'artefatto per i descrittori di
    forma.** In CEDAR l'etichetta coincide con la sessione di scansione, quindi una feature
    di forma che predice autentica/falsificata può vedere lo scanner **oppure** i tratti
    della falsificazione — esitazioni, proporzioni sbagliate — e i due non si separano. Il
-   test di Fase 1 era valido perché le sue feature erano **cieche alla forma per
-   costruzione**; la prima versione di questo documento ha dimenticato quel requisito e ne
-   ha tratto due conclusioni sbagliate, ora ritirate.
+   test di Fase 1 mostra che le statistiche di intensità predicono l'etichetta anche
+   eliminando la disposizione spaziale dei pixel. La quantità di inchiostro può
+   dipendere sia dall'acquisizione sia dal tratto.
 4. **Una misura pulita il livello 4 la dà comunque**: a parità di descrittore e di
    dimensioni, passare dalla maschera binaria al grigio aggiunge **da 7 a 14 punti** di
    accuratezza nel predire l'etichetta. È il contributo dell'intensità, ed è coerente con la
@@ -122,8 +115,7 @@ test, per i descrittori di forma, non misura quello che credevamo**.
 In Fase 1 il test era progettato con un requisito esplicito, scritto nella docstring di
 [`src/artifact_check.py`](../src/artifact_check.py): feature "deliberatamente cieche alla
 forma", statistiche "invarianti a ogni permutazione dei pixel: per costruzione non possono
-descrivere la scrittura". Solo così un'accuratezza sopra il caso è attribuibile allo
-scanner.
+descrivere la scrittura". Questo vincolo esclude la geometria spaziale. L'attribuzione allo scanner richiederebbe sessioni e autenticità variate indipendentemente.
 
 Il livello 4 ha applicato lo stesso test a HOG, alla geometria e a un ResNet, che la forma
 la descrivono eccome. E in CEDAR, dove l'etichetta coincide con la sessione, una feature di
@@ -140,7 +132,7 @@ le due cause con un test su una firma sola.**
 | a parità stretta il ResNet non batte HOG in modo affermabile | **confermata**, e rafforzata: ora vale anche come distanza |
 | il coseno del ResNet è peggiore di quello di HOG, "e non di poco" | **ritirata**: non affermabile |
 | il ResNet perde come distanza e vince come feature, e questo rafforza l'ipotesi A | **ritirata**: entrambe le metà non sono affermabili |
-| il vantaggio del grigio non è una descrizione migliore della scrittura, quindi il grigio non va usato | **confermata**, con motivazione corretta: selezione, condizioni, canale dell'intensità |
+| il vantaggio del grigio non è una descrizione migliore della scrittura, quindi il grigio non va usato | **attribuzione ritirata**; resta la scelta della binaria perché l’origine del segnale è ambigua |
 | la binarizzazione non elimina l'artefatto come credevamo in Fase 1 | **ritirata**: il test non separa scanner e tratti della falsificazione |
 | i nostri descrittori sono più robusti di quello appreso | **ritirata**: non è una misura di robustezza |
 | spessore e pressione non sono il gruppo più contaminato | **rovesciata e poi ritirata**: a parità di dimensioni sono il nostro blocco più predittivo dell'etichetta, ma per lo stesso motivo non si può dire che sia contaminazione |
@@ -166,8 +158,8 @@ quattro condizioni di valutazione.
 > **Il controllo di parità.** La riga `hog (Fase 4)` non è copiata da
 > `fase4-validation.csv`: è **ricalcolata nello stesso run**, e coincide su tutte le
 > metriche — EER 0,0857 / 0,0086 / 0,1333 / 0,1259 per la RF con aggregazione massimo, AUC
-> in cross validation 0,8999 per la SVM e 0,9109 per la RF. Verificato a ogni esecuzione,
-> l'ultima il 2026-12-05.
+> in cross validation 0,8999 per la SVM e 0,9109 per la RF. Lo script controlla ora le nove metriche di validation per ciascuna delle sei righe HOG
+> (coseno, SVM, RF con media e massimo) prima di pubblicare i CSV del confronto.
 
 ## Le quattro varianti di ingresso
 
@@ -176,7 +168,7 @@ La scelta dell'ingresso non è ovvia e non volevamo deciderla a intuito:
 | Variante | Ingresso | A parità con HOG? |
 |---|---|---|
 | `bin_nativo` | maschera binaria centrata, tela 192 × 384 | **sì**: la stessa immagine |
-| `bin_224` | la stessa, riscalata a 224 × 224, la scala di ImageNet | sì, a meno della scala |
+| `bin_224` | la stessa, riscalata a 224 × 224, la scala di ImageNet | ingresso diverso: cambia il rapporto di aspetto e l’interpolazione introduce livelli intermedi |
 | `gray_nativo` | grigio normalizzato, centrato con lo **stesso** spostamento | no: più informazione |
 | `gray_224` | lo stesso, riscalato | no |
 
@@ -235,8 +227,8 @@ PCA stimata dentro ciascun fold. Fonte: righe `addestrato` di
 | resnet `gray_nativo` | rf | mean | 0,0823 | 0,0000 | 0,1185 | 0,1177 | 0,9794 |
 | resnet `gray_nativo` | rf | max | 0,0857 | 0,0000 | 0,1333 | 0,1058 | 0,9786 |
 
-Qui i punti stimati vanno tutti nella direzione del ResNet: 0,1142 contro 0,1333 sulle
-abili, 0,0719 contro 0,0857 in combinata. **Non sono affermabili** (livello 3). Le AUC
+Per SVM/media, ResNet binario nativo e HOG danno rispettivamente 0,1142 e 0,1585 sulle
+abili, 0,0719 e 0,0961 in combinata. **Non sono affermabili** (livello 3). Le AUC
 stimate in cross validation salgono nello stesso ordine — 0,8999 → 0,9048 → 0,9189 per la
 SVM, 0,9109 → 0,9135 → 0,9223 per la RF — e con il ResNet la grid search sceglie una
 regolarizzazione più forte, `C = 0,01` sulla binaria e `C = 0,1` sul grigio contro `C = 1,0`
@@ -267,7 +259,7 @@ A parità stretta, `bin_nativo`, le righe sulle abili:
 | addestrato | rf | mean | −0,0190 | [−0,0676; +0,0171] | non affermabile |
 | addestrato | rf | max | −0,0148 | [−0,0509; +0,0110] | non affermabile |
 
-Le quattro righe affermabili sono tutte SVM sul grigio:
+Le quattro righe con IC nominale che esclude lo zero sono tutte SVM sul grigio:
 
 | Agg. | Condizione | Diff. di EER | IC 95% |
 |---|---|---|---|
@@ -358,8 +350,7 @@ riferimento.
   affermabile, e non ne è battuto. La CNN non si può giustificare con "ci serve una
   rappresentazione migliore".
 - **L'ipotesi A non è toccata.** Questo esperimento non la sostiene e non la smentisce.
-  Resta l'argomento della Fase 4: il coseno di HOG funziona, `|f_a − f_b|` sulle sue
-  componenti no.
+  Il confronto a rappresentazione fissa è riportato in [HOG e funzioni di coppia](hog-orientazioni.md#confronti-appaiati-su-validation).
 - **La rete va addestrata sulla binaria.** Il grigio aggiunge 7–14 punti di capacità di
   predire l'etichetta da una firma sola, e nel confronto a coppie l'unico vantaggio
   affermabile è comparso lì, solo con le falsificazioni.
