@@ -192,7 +192,9 @@ Classificatori sulla stessa rappresentazione, per avere un confronto a parità d
 > primo tentativo, la rete esatta del piano, aveva perso 59 canali su 128 dell'ultimo
 > strato ("ReLU morte") ed era peggiore della stessa rete non addestrata. I tre controlli
 > preliminari passano per entrambi i tentativi, e l'addestramento si riproduce bit per bit
-> dal seed.
+> dal seed. **Da qui la CNN gira su due piattaforme in parallelo**, il Mac e una RTX 3070,
+> con lo stesso codice; `src/confronto_piattaforme.py` misura quanto si spostano i numeri
+> cambiando solo la macchina (decisione 18 del contesto).
 
 **Cosa si fa**
 

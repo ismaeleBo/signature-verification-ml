@@ -9,7 +9,10 @@ Codice: [`src/dataset.py`](../src/dataset.py), [`src/model_cnn.py`](../src/model
 [`tests/test_cnn.py`](../tests/test_cnn.py). Dati completi:
 [`fase5-validation.csv`](fase5-validation.csv), [`fase5-bootstrap.csv`](fase5-bootstrap.csv),
 [`fase5-curve.csv`](fase5-curve.csv), [`fase5-canali-morti.csv`](fase5-canali-morti.csv),
-e gli stessi quattro file con il prefisso `fase5-tentativo1-` per il primo tentativo.
+[`fase5-punteggi.csv`](fase5-punteggi.csv), [`fase5-controlli.csv`](fase5-controlli.csv),
+[`fase5-ambiente.csv`](fase5-ambiente.csv), e gli stessi file con il prefisso
+`fase5-tentativo1-` per il primo tentativo. Sono tutti del Mac; quelli della RTX 3070
+avranno il prefisso `fase5-cuda-`.
 
 ## In sintesi
 
@@ -223,6 +226,122 @@ proprio la selezione su validation che la procedura evita. Lo registriamo come l
   non un file del repository, quindi lo citiamo solo come conferma. A GPU libera
   un'epoca da 8.000 coppie dura circa 60 secondi senza BatchNorm e circa 70 con.
 
+## Due piattaforme in parallelo: Mac e RTX 3070
+
+Decisione del 2026-12-05, dopo i risultati sopra: gli addestramenti della CNN si spostano
+su una **RTX 3070** (CUDA), più veloce, ma **la strada del Mac non si abbandona**. Le due
+vanno avanti in parallelo e si confrontano, perché la differenza fra macchine è essa
+stessa una misura.
+
+### Perché lo stesso codice, e non funzioni diverse per piattaforma
+
+Se le due macchine eseguissero logiche diverse, una differenza fra i loro numeri potrebbe
+venire dal codice o dalla macchina, e non si saprebbe quale. Con lo stesso codice cambia
+solo la piattaforma. Da quella dipendono soltanto tre cose:
+
+- **il dispositivo**: MPS sul Mac, CUDA sulla 3070;
+- **le impostazioni di ripetibilità**, attive solo su CUDA, vedi sotto;
+- **il batch di valutazione** (`--batch-valutazione`), che serve solo alla memoria: in
+  valutazione la rete non cambia stato, e il numero di coppie per passaggio non cambia i
+  risultati. Sulla 3070, con 8 GB, il valore di 128 non entra; 64 sì.
+
+I file del Mac tengono il prefisso `fase5-`, già pubblicato; quelli della 3070 hanno
+`fase5-cuda-`. Ogni esecuzione scrive anche `ambiente.csv` (macchina, GPU, versioni,
+commit del codice), `controlli.csv` e `punteggi.csv`, con i punteggi delle 737 decisioni.
+
+### La prima prova sulla 3070, e che cosa ha mostrato
+
+Il collega ha eseguito `--controlli` sulla 3070 **con il codice del primo tentativo**, il
+commit `init cnn`, senza BatchNorm, prima che il resto fosse pubblicato. *I numeri che
+seguono vengono dall'uscita del comando che ci ha mandato, non da un file del
+repository*: la prova va ripetuta con il codice nuovo, e il suo `fase5-cuda-controlli.csv`
+la sostituirà.
+
+| | Mac | 3070 |
+|---|---|---|
+| Secondi per epoca del pilota, 1.000 coppie | 6,6–6,8 | 2,1 |
+| Due esecuzioni con lo stesso seed: differenza di loss | 0 | 1,7·10⁻⁴ |
+| Overfitting di un batch: loss finale, accuratezza | 0,0049; 1,0 | 0,0113; 1,0 |
+| Simmetria | 0,0 | 0,0 |
+
+La 3070 è **circa tre volte più veloce**, ma due esecuzioni con lo stesso seed **non
+coincidevano**. Su CUDA alcune operazioni sommano in un ordine che cambia da
+un'esecuzione all'altra. Con quel codice la Fase 5 sulla 3070 non sarebbe stata
+riproducibile, e la regola 7 non lo permette.
+
+### La correzione, e perché non tocca i numeri del Mac
+
+- **La media globale al posto di `AdaptiveAvgPool2d(1)`.** Fanno lo stesso calcolo, ma su
+  CUDA il gradiente del secondo non è ripetibile. Verificato prima di cambiarlo: sul Mac
+  (MPS) e sulla CPU i due danno **gli stessi bit**, in avanti e all'indietro, e c'è un
+  test che lo controlla (`tests/test_cnn.py`). Nessuno dei due ha parametri, quindi i
+  checkpoint già salvati si caricano.
+- **Su CUDA**: cuDNN deterministico, `torch.use_deterministic_algorithms(True)` e la
+  variabile `CUBLAS_WORKSPACE_CONFIG`. La seconda fa una cosa utile: se un'operazione non
+  ha una versione ripetibile **solleva un errore** con il suo nome, invece di passare
+  inosservata.
+
+**Verificato sul Mac il 2026-12-05**: con il codice corretto, commit `773c2b1`, i due
+tentativi sono stati rieseguiti per intero. Validation, bootstrap e canali spenti sono
+**identici** ai file già pubblicati, e le curve anche, salvo la colonna dei secondi. I
+controlli danno differenza zero fra le due esecuzioni del pilota
+([`fase5-controlli.csv`](fase5-controlli.csv),
+[`fase5-tentativo1-controlli.csv`](fase5-tentativo1-controlli.csv)). A GPU libera il pilota
+dura 8,0 secondi per 1.000 coppie con BatchNorm e 6,8 senza.
+
+*Una nota sul campo `commit` di [`fase5-ambiente.csv`](fase5-ambiente.csv)*: dice
+`773c2b1+modifiche` perché durante il run c'erano documenti non committati; il codice in
+`src/` era quello del commit. Da allora il controllo guarda solo `src/`.
+
+### Che cosa si confronterà
+
+`python -m src.confronto_piattaforme` legge i file delle due strade e, per ciascun
+tentativo, mette a confronto:
+
+- i controlli, cioè ripetibilità dentro ciascuna macchina e velocità;
+- l'epoca scelta e le loss epoca per epoca;
+- i canali spenti;
+- l'EER nelle quattro condizioni, con il **bootstrap appaiato sulle stesse 737 decisioni**:
+  la differenza fra le macchine si può affermare, o sta dentro il rumore di 11 firmatari?
+
+Che cosa ci aspettiamo, **da verificare**: con lo stesso seed il dropout pesca da
+generatori casuali diversi su GPU Apple e NVIDIA, quindi l'addestramento prende un'altra
+traiettoria. Cambiare macchina dovrebbe somigliare a cambiare seed di addestramento.
+Quanto spostino davvero i numeri lo dirà il confronto; la Fase 6, con E5, dirà quanto li
+sposta cambiare lo split.
+
+### Istruzioni per la 3070
+
+1. Scaricare il ramo `fase5-cnn` aggiornato.
+2. Copiare dal Mac, nelle stesse cartelle: `data/processed/images_bin.npy`,
+   `data/processed/features.npz` e `results/models/rf_entrambe.joblib`. Gli ingressi devono
+   essere identici, altrimenti si confronterebbero due cose diverse; e senza il modello del
+   Mac il controllo di parità con la Fase 4 può fallire.
+3. Eseguire, nell'ordine:
+
+```bash
+python -m src.train --controlli --batch-valutazione 64
+```
+
+```bash
+python -m src.train --controlli --tentativo 1 --batch-valutazione 64
+```
+
+   La riga "differenza massima di loss" deve essere **0**. Se invece compare un errore che
+   nomina un'operazione "does not have a deterministic implementation", va riportato così
+   com'è: è l'operazione da sostituire.
+
+```bash
+python -m src.train --batch-valutazione 64
+```
+
+```bash
+python -m src.train --tentativo 1 --batch-valutazione 64
+```
+
+4. Committare sul ramo i file `results/fase5-cuda-*.csv` e `media/fase5-cuda-*.png`. I
+   checkpoint restano fuori da git.
+
 ## Che cosa cambia per la Fase 6
 
 - **Va al test la CNN del secondo tentativo**, con questa architettura e questa procedura,
@@ -231,10 +350,9 @@ proprio la selezione su validation che la procedura evita. Lo registriamo come l
   CNN è affermabilmente dietro la Random Forest.
 - **La domanda "che cosa aggiunge l'addestramento?" ha già un controllo pronto**: la
   stessa rete non addestrata come distanza. Al test va riportata accanto alla CNN.
-- **Se gli addestramenti della Fase 6 si spostano su un'altra GPU**, per esempio per
-  E5 con tre seed di split, la Fase 5 va rifatta là: i numeri di una rete addestrata su
-  un'altra piattaforma non coincidono con questi, e tutti quelli della CNN devono venire
-  da una macchina sola.
+- **Ogni numero della CNN dichiara la macchina su cui è stato misurato.** Le due strade
+  vanno avanti in parallelo, e nessuna tabella mette insieme numeri di Mac e 3070 senza
+  dirlo.
 
 ## Limiti
 
@@ -246,8 +364,8 @@ proprio la selezione su validation che la procedura evita. Lo registriamo come l
 - **La scelta dell'epoca su 7 firmatari è rumorosa**, vedi sopra.
 - **Il confronto fra rete addestrata e non addestrata non ha un bootstrap**: i punti
   stimati sono vicini, ma non affermiamo né che l'addestramento aiuti né che non aiuti.
-- **Piattaforma**: Mac arm64 con MPS. Su CUDA alcune operazioni all'indietro non sono
-  deterministiche, e `--controlli` va rieseguito per misurarlo.
+- **Piattaforma**: i numeri di questo documento sono del Mac, arm64 con MPS. Quelli della
+  3070 non coincideranno, ed è il confronto fra le due strade a dire di quanto.
 
 ## Riproduzione
 

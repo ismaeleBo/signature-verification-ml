@@ -61,7 +61,8 @@ incorpora**: è la prima cosa da leggere prima di modificarlo.
 | [`src/hog_confronti.py`](../src/hog_confronti.py) | 4 (verifica) | due confronti appaiati su validation: HOG fine con e senza sfocatura sul coseno, e coseno contro differenze assolute sullo stesso HOG ridotto a 32 componenti | `results/hog-confronti-validation.csv` | [`hog-orientazioni.md`](../results/hog-orientazioni.md) |
 | [`src/dataset.py`](../src/dataset.py) | 5 | le maschere binarie centrate su tela 192×384, le stesse della Fase 4, in cache; restringe lo split a un gruppo di firmatari di training per la scelta dell'epoca | `data/processed/maschere_centrate.npy` (non versionato) | [`fase5-cnn.md`](../results/fase5-cnn.md) |
 | [`src/model_cnn.py`](../src/model_cnn.py) | 5 | la rete a due rami del piano: tre blocchi convolutivi a pesi condivisi, `\|f_a − f_b\|`, testa con dropout | — | idem |
-| [`src/train.py`](../src/train.py) | 5 | `--controlli`: pilota, overfitting di un batch, simmetria. Senza opzioni: sceglie l'epoca su 7 firmatari di training, riaddestra su tutti i 33, valuta su validation con bootstrap contro la Fase 4 | `results/fase5-curve.csv`, `fase5-canali-morti.csv`, `fase5-validation.csv`, `fase5-bootstrap.csv`, `media/fase5-curve.png`, `results/models/cnn_due_rami.pt` (non versionato); con `--tentativo 1` gli stessi file con il prefisso `fase5-tentativo1-` | idem |
+| [`src/train.py`](../src/train.py) | 5 | `--controlli`: pilota, overfitting di un batch, simmetria. Senza opzioni: sceglie l'epoca su 7 firmatari di training, riaddestra su tutti i 33, valuta su validation con bootstrap contro la Fase 4. Stesso codice sul Mac e sulla 3070; su CUDA attiva le impostazioni di ripetibilità. `--batch-valutazione` riduce la memoria senza cambiare i risultati | sul Mac `results/fase5-curve.csv`, `fase5-canali-morti.csv`, `fase5-validation.csv`, `fase5-bootstrap.csv`, `fase5-punteggi.csv`, `fase5-controlli.csv`, `fase5-ambiente.csv`, `media/fase5-curve.png`, `results/models/cnn_due_rami.pt` (non versionato); con `--tentativo 1` il prefisso `fase5-tentativo1-`; sulla 3070 `fase5-cuda-` e `fase5-cuda-tentativo1-` | idem |
+| [`src/confronto_piattaforme.py`](../src/confronto_piattaforme.py) | 5 | confronta le due strade, Mac e 3070: controlli, epoca scelta, canali spenti, EER e bootstrap appaiato sulle stesse 737 decisioni. Non addestra: legge i file delle due piattaforme | `results/piattaforme-confronto.csv` | idem |
 | [`src/protocol_check.py`](../src/protocol_check.py) | 4 (correzione) | conta numerosità e composizione dei fold nei due protocolli di CV. Non addestra niente: serve a mostrare che il divario di AUC fra i protocolli non è la misura del leakage | `results/fase4-composizione-protocolli.csv` | [`risultati-consolidati.md`](../results/risultati-consolidati.md) §7 |
 
 ### I controlli automatici
@@ -72,7 +73,7 @@ Si eseguono con `conda run -n signature-verification python -m unittest discover
 |---|---|
 | [`tests/test_protocollo_cv.py`](../tests/test_protocollo_cv.py) | che la PCA di HOG sia stimata **dentro** il fold: perturba le firme escluse e verifica che la rappresentazione delle coppie di addestramento non si muova. Usa dati sintetici, quindi gira senza il dataset |
 | [`tests/test_revisione_hog.py`](../tests/test_revisione_hog.py) | che il conteggio degli angoli di HOG usi tutto il campione, che il filtro delle colonne costanti del livello 4 sia stimato dentro il fold, e che le righe HOG del confronto col ResNet coincidano con la Fase 4 |
-| [`tests/test_cnn.py`](../tests/test_cnn.py) | che la rete a due rami sia simmetrica e abbia un solo ramo, che la data augmentation lasci la maschera binaria e dipenda solo dal seed, e che i firmatari usati per scegliere l'epoca siano di training e non producano coppie fuori dal loro gruppo. Gira sulla CPU, senza il dataset |
+| [`tests/test_cnn.py`](../tests/test_cnn.py) | che la rete a due rami sia simmetrica e abbia un solo ramo, che la data augmentation lasci la maschera binaria e dipenda solo dal seed, che i firmatari usati per scegliere l'epoca siano di training e non producano coppie fuori dal loro gruppo, che la media globale dia gli stessi bit del pooling che sostituisce, i prefissi dei file per piattaforma, e che il confronto fra piattaforme rifiuti decisioni non allineate. Gira sulla CPU, senza il dataset |
 
 Verificano il **protocollo**, non i numeri: un test che fissasse un EER si romperebbe a
 ogni cambio di libreria senza dire niente di utile.
@@ -149,7 +150,12 @@ Qui c'è solo cosa contiene ogni file.
 | [`fase5-validation.csv`](../results/fase5-validation.csv) | 4 | **su validation**, stesse colonne di `fase4-validation.csv`. La CNN con aggregazione media e massimo, e il controllo: la stessa rete prima dell'addestramento, usata come coseno fra gli embedding del ramo |
 | [`fase5-bootstrap.csv`](../results/fase5-bootstrap.csv) | 16 | bootstrap appaiato sugli 11 firmatari di validation: CNN (media o massimo) contro la Random Forest della Fase 4 e contro la soglia sul coseno di HOG, nelle 4 condizioni. `diff` è CNN meno riferimento, negativa se la CNN è migliore; `esito` vale `cnn migliore`, `cnn peggiore` o `non affermabile` |
 | [`fase5-canali-morti.csv`](../results/fase5-canali-morti.csv) | 6 | per rete (`iniziale`, `addestrata`) e strato: `canali`, `mai_attivi` (canali che dopo la ReLU escono zero su ogni posizione di ogni immagine), `immagini` (le 1.584 di training). È la misura che ha motivato la BatchNorm |
-| `fase5-tentativo1-*.csv` | — | gli stessi cinque file per il primo tentativo, la rete del piano senza normalizzazione. Si rigenerano con `python -m src.train --tentativo 1` |
+| [`fase5-punteggi.csv`](../results/fase5-punteggi.csv) | 737 | una riga per decisione di validation: `query`, `firmatario_dichiarato`, `tipo`, `etichetta`, `divario_inchiostro`, e i punteggi `cnn_media`, `cnn_max`, `iniziale_media`, `iniziale_max` a precisione piena. Servono al bootstrap appaiato fra piattaforme |
+| [`fase5-controlli.csv`](../results/fase5-controlli.csv) | 11 | i tre controlli del piano: loss del pilota nelle due esecuzioni e la loro differenza, secondi per epoca, overfitting di un batch, simmetria. Scritto da `--controlli` |
+| [`fase5-ambiente.csv`](../results/fase5-ambiente.csv) | 12 | su che cosa ha girato: piattaforma, GPU, sistema, versioni di Python, torch, CUDA, cuDNN, NumPy e scikit-learn, batch di valutazione, commit del codice (`+modifiche` se il codice non era committato) |
+| `fase5-tentativo1-*.csv` | — | gli stessi file per il primo tentativo, la rete del piano senza normalizzazione. Si rigenerano con `python -m src.train --tentativo 1` |
+| `fase5-cuda-*.csv`, `fase5-cuda-tentativo1-*.csv` | — | gli stessi file prodotti sulla RTX 3070, con lo stesso codice |
+| `piattaforme-confronto.csv` | 32 | una riga per tentativo × punteggio × condizione: EER sul Mac e sulla 3070, differenza 3070 meno Mac con IC appaiato sui firmatari, `esito`, `punteggi_identici`, epoca scelta sulle due macchine. Scritto da `src.confronto_piattaforme` quando ci sono i file di entrambe |
 
 ---
 
@@ -251,6 +257,14 @@ conda run -n signature-verification python -m src.train --controlli
 
 ```bash
 conda run -n signature-verification python -m src.train
+```
+
+```bash
+conda run -n signature-verification python -m src.train --tentativo 1
+```
+
+```bash
+conda run -n signature-verification python -m src.confronto_piattaforme
 ```
 
 ```bash

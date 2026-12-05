@@ -423,7 +423,8 @@ def ambiente(dev: torch.device) -> list[dict]:
             return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
         except OSError:
             return ""
-    sporco = bool(git("status", "--porcelain", "--untracked-files=no"))
+    # conta solo il codice: un documento non committato non cambia i numeri
+    sporco = bool(git("status", "--porcelain", "--untracked-files=no", "--", "src"))
     gpu = (torch.cuda.get_device_name(0) if dev.type == "cuda"
            else "GPU Apple (MPS)" if dev.type == "mps" else "nessuna")
     voci = {"piattaforma": dev.type, "gpu": gpu, "sistema": platform.platform(),

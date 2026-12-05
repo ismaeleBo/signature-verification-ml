@@ -164,6 +164,14 @@ conda run -n signature-verification python -m src.train
 ```
 
 ```bash
+conda run -n signature-verification python -m src.train --tentativo 1
+```
+
+```bash
+conda run -n signature-verification python -m src.confronto_piattaforme
+```
+
+```bash
 conda run -n signature-verification python -m unittest discover -s tests
 ```
 

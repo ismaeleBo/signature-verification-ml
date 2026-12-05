@@ -364,6 +364,13 @@ fold e non si ricampiona niente.
 **Seed** — il numero che inizializza il generatore casuale. Fissarlo rende tutto
 riproducibile. Il nostro è **42**, e lo split è salvato in `data/splits/split_seed42.json`.
 
+**Riproducibile sulla stessa macchina, non fra macchine** — con lo stesso seed, due
+esecuzioni sulla stessa macchina danno gli stessi numeri: sul Mac lo abbiamo verificato
+fino ai pesi della CNN. Fra macchine diverse no. Le GPU Apple e NVIDIA hanno generatori
+casuali diversi, quindi il dropout spegne neuroni diversi, e arrotondano in modo diverso.
+Per questo ogni numero della CNN dichiara la macchina su cui è stato misurato, e il
+confronto fra Mac e RTX 3070 è una misura a sé.
+
 ---
 
 ## Strumenti e librerie
@@ -382,7 +389,8 @@ riproducibile. Il nostro è **42**, e lo split è salvato in `data/splits/split_
 | **Pipeline** (scikit-learn) | incatena preprocessing e modello in un unico oggetto | garantisce che lo `StandardScaler` sia stimato **dentro** ogni fold, non prima |
 | **StandardScaler** | porta ogni colonna a media 0 e deviazione standard 1 | necessario per la SVM, che è sensibile alla scala; inutile per gli alberi |
 | **Conda / Miniforge** | gestore di ambienti. Miniforge è la variante con licenza BSD-3 e canale conda-forge, scelta per non vincolarsi ai termini di Anaconda | `environment.yml` |
-| **MPS** | *Metal Performance Shaders*, l'acceleratore grafico dei Mac Apple Silicon, l'equivalente di CUDA per le GPU NVIDIA | disponibile, servirà per la CNN di Fase 5 |
+| **MPS** | *Metal Performance Shaders*, l'acceleratore grafico dei Mac Apple Silicon, l'equivalente di CUDA per le GPU NVIDIA | la CNN della Fase 5 sul Mac |
+| **CUDA / cuDNN** | la piattaforma di calcolo delle GPU NVIDIA e la sua libreria per le reti neurali. Per default cuDNN sceglie l'algoritmo più veloce, che può cambiare fra un'esecuzione e l'altra: per avere risultati ripetibili va chiesto esplicitamente | la CNN della Fase 5 sulla RTX 3070 |
 | **Jupyter / JupyterLab** | notebook: celle di codice e testo eseguibili, con l'output salvato dentro il file | `notebooks/`, dove stanno le verifiche |
 | **Gradio / Streamlit / ipywidgets** | librerie per costruire una piccola interfaccia grafica | candidate per la demo di Fase 8, non ancora scelte |
 
