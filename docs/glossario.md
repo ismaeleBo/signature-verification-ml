@@ -243,6 +243,31 @@ con `|f_a − f_b|` e una testa decide. "Pesi condivisi" significa che è letter
 stessa rete usata due volte: è ciò che rende il confronto simmetrico e indipendente dal
 firmatario.
 
+**Loss** (funzione di perdita) e **BCE** — il numero che l'addestramento cerca di far
+scendere: quanto le previsioni della rete sono lontane dalle etichette. La nostra è la
+*binary cross entropy*, l'entropia incrociata binaria, adatta a una risposta sì/no
+("stessa mano?"). È più bassa quanto più la rete è sicura e ha ragione; un valore di
+0,69 corrisponde a tirare a indovinare.
+
+**Epoca** — un giro completo di addestramento sui dati. Da noi non è un giro su tutte le
+coppie possibili, che sono troppe: a ogni epoca si estraggono **8.000 coppie nuove** dai
+33 firmatari di training, metà positive, un quarto abili e un quarto casuali.
+
+**Data augmentation** (aumento dei dati) — durante l'addestramento si mostra alla rete
+ogni immagine leggermente trasformata, ogni volta in modo diverso, così impara a non
+dipendere da dettagli irrilevanti. Le trasformazioni vanno scelte per il dominio: da noi
+piccole rotazioni, traslazioni e cambi di scala, che corrispondono a come una persona
+firma davvero; **non** il ribaltamento, perché una firma specchiata non è una firma.
+
+**Dropout** — durante l'addestramento si spegne a caso una parte dei neuroni, da noi metà
+di quelli della testa, a ogni passo. Costringe la rete a non affidarsi a pochi neuroni ed
+è una difesa contro l'overfitting. In predizione è disattivato.
+
+**Arresto anticipato** (*early stopping*) — si interrompe l'addestramento quando la loss
+su dati **non** usati per addestrare smette di scendere, e si tiene l'epoca migliore. Da
+noi quei dati sono 7 firmatari di training tenuti da parte, non validation: vedi
+[`../results/fase5-cnn.md`](../results/fase5-cnn.md).
+
 **Transfer learning** — usare una rete già addestrata su un altro problema (tipicamente
 **ImageNet**, un dataset da milioni di foto) come estrattore di feature, invece di
 addestrarne una da zero. **ResNet-18 / ResNet-50** sono due di queste reti. *Congelata*

@@ -146,6 +146,8 @@ con i numeri.
 | 12 | Al test vanno **due** modelli: Random Forest ed SVM, entrambi su entrambi i blocchi | la RF è migliore in tutte le condizioni; la SVM è il modello richiesto dal programma del corso | `results/fase4-svm.md` |
 | 13 | Lo **scheletro** resta un controllo, non la rappresentazione principale | spessore e pressione sono segnale vero sullo scrivente: ridurre tutto a 1 px butterebbe informazione | `results/fase3-diagnosi-forma.md` |
 | 14 | Le firme del gruppo si acquisiscono **tutte in una sola sessione** | è la condizione che elimina il confondimento di CEDAR e rende quel piccolo dataset capace di rispondere | `docs/piano-di-implementazione.md` Fase 7 |
+| 15 | La CNN vede la **maschera binaria centrata, 192×384**, la stessa immagine di HOG e della Fase 4, non l'uscita 128×256 della Fase 1 indicata nel piano | il confronto con la Random Forest deve cambiare il modello, non l'ingresso; il grigio porta ancora la sessione, lo scheletro butta lo spessore | `results/fase5-cnn.md` |
+| 16 | L'epoca della CNN si sceglie su **7 firmatari di training** tenuti fuori, poi si riaddestra su tutti i 33; **non** su validation come diceva il piano | se l'epoca si sceglie sugli 11 firmatari di validation, l'EER della CNN su quegli stessi firmatari è ottimistico e il confronto con la Fase 4, i cui iperparametri vengono dalla CV sul training, non è alla pari | `results/fase5-cnn.md` |
 
 ### Una sola eccezione alla regola del test set
 
