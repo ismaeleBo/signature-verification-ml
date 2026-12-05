@@ -28,15 +28,12 @@ insieme risoluzione, compressione e funzione di coppia.
 
 Da lì due ipotesi, che portano a lavori diversi:
 
-- **A** — il limite è il *modo di confrontare*: `|f_a − f_b|` componente per componente
-  è adatto a poche feature interpretabili e distrugge un descrittore denso. Si affronta
-  facendo imparare al modello anche il confronto, cioè con la CNN della Fase 5.
-- **B** — il limite è il *descrittore*: HOG, scritto a mano, non descrive bene queste
-  firme. Si affronta con una rappresentazione migliore.
+- **A** — un confronto appreso potrebbe sfruttare meglio le relazioni fra le due firme.
+- **B** — una rappresentazione diversa potrebbe migliorare la verifica anche mantenendo
+  la stessa famiglia di classificatori.
 
-Questo esperimento prova **B**, perché costa mezza giornata invece di una fase intera: si
-sostituisce HOG con l'embedding di un ResNet-18 pre-addestrato su ImageNet, a pesi
-congelati, e si guarda se qualcosa migliora **a parità di tutto il resto**.
+L'esperimento affronta B sostituendo HOG con una ResNet-18 congelata su ImageNet.
+Il controllo separato sulla funzione di coppia usa lo [stesso HOG per entrambi i modelli](hog-orientazioni.md#confronti-appaiati-su-validation).
 
 ## In sintesi
 
@@ -55,17 +52,16 @@ congelati, e si guarda se qualcosa migliora **a parità di tutto il resto**.
    eliminando la disposizione spaziale dei pixel. La quantità di inchiostro può
    dipendere sia dall'acquisizione sia dal tratto.
 4. **Una misura pulita il livello 4 la dà comunque**: a parità di descrittore e di
-   dimensioni, passare dalla maschera binaria al grigio aggiunge **da 7 a 14 punti** di
+   dimensioni, passare dalla maschera binaria al grigio aggiunge **da 6 a 13 punti** di
    accuratezza nel predire l'etichetta. È il contributo dell'intensità, ed è coerente con la
    Fase 1.
 5. **Il HOG di questo confronto usa 4 orientazioni su 9**, perché sulle maschere binarie il
    gradiente prende solo quattro direzioni. Lo abbiamo scoperto rileggendo questo
    esperimento: [`hog-orientazioni.md`](hog-orientazioni.md).
 
-**Per la Fase 5**: la CNN non si può giustificare con "ci serve una rappresentazione
-migliore", perché l'abbiamo provato e non è dimostrato. L'ipotesi A non è stata toccata da
-questo esperimento, né a favore né contro. E resta un vincolo: addestrarla sulla
-**binaria**.
+**Per la Fase 5** manteniamo la binaria come ingresso. La CNN permetterà di verificare
+se una rappresentazione e una funzione di confronto apprese insieme migliorino la
+verifica, usando le stesse decisioni delle baseline.
 
 ## Il percorso
 
@@ -281,6 +277,14 @@ solo, a dire che è artefatto.
 
 ## Livello 4 — una firma sola predice l'etichetta?
 
+Riesecuzione su Linux x86-64/CPU, Python 3.10.22, NumPy 2.2.6, SciPy 1.15.2,
+scikit-image 0.25.2, scikit-learn 1.7.2, torch 2.13.0 e torchvision 0.28.0.
+Il filtro delle colonne costanti viene stimato in ciascun training fold prima della
+riduzione. Il precedente run usava MPS e il filtro globale: le differenze fra i due
+run possono dipendere anche dalla piattaforma. Le tabelle dei livelli 1–3 riportano
+il run originale. Per replicare solo questa tabella, dopo l'estrazione degli embedding,
+eseguire `python -m src.resnet_check --solo-livello-4`.
+
 Il test di [`src/artifact_check.py`](../src/artifact_check.py) — Random Forest da 300
 alberi in GroupKFold a 5 sui firmatari, il caso vale **0,500** — applicato ai descrittori
 invece che alle statistiche di intensità. Nessuna coppia: da **una** firma si deve indovinare
@@ -291,17 +295,17 @@ PCA dentro la pipeline, così da confrontarli a parità di dimensioni. Fonte:
 
 | Descrittore | Tutte le dimensioni | A 32 componenti | A 6 componenti |
 |---|---|---|---|
-| nostro: geometria | 0,6032 (55) | 0,5677 | **0,5331** |
-| nostro: hog | 0,6094 (249) | 0,6122 | 0,5701 |
-| nostro: spessore e pressione | 0,5914 (6) | — | 0,5914 |
-| resnet `bin_224` | 0,6567 (512) | 0,6373 | 0,5767 |
-| resnet `bin_nativo` | 0,6695 (512) | 0,6615 | 0,6193 |
-| resnet `gray_224` | 0,7614 (512) | 0,7188 | 0,5900 |
-| resnet `gray_nativo` | **0,8049** (512) | 0,7732 | 0,6927 |
+| nostro: geometria | 0,5990 (53–55) | 0,5616 | 0,5237 |
+| nostro: hog | 0,6146 (246–249) | 0,6245 | 0,5720 |
+| nostro: spessore e pressione | 0,5942 (6) | — | 0,5942 |
+| resnet `bin_224` | 0,6548 (512) | 0,6392 | 0,5777 |
+| resnet `bin_nativo` | 0,6738 (512) | 0,6676 | 0,6245 |
+| resnet `gray_224` | 0,7415 (512) | 0,7164 | 0,5866 |
+| resnet `gray_nativo` | 0,8073 (512) | 0,7675 | 0,6861 |
 
-*Accuratezza. Fra parentesi le dimensioni non costanti. Le AUC sono nel CSV.*
+*Accuratezza. Fra parentesi le dimensioni effettivamente usate nei cinque training fold. Le AUC sono nel CSV.*
 
-**Tutti i descrittori predicono l'etichetta sopra il caso**, da 0,533 a 0,805.
+**Tutti i descrittori predicono l'etichetta sopra il caso**, da 0,524 a 0,807.
 
 ### Che cosa si può leggere
 
@@ -311,11 +315,11 @@ forma è identica perché la geometria del centraggio è la stessa.
 
 | Dimensioni | `bin_nativo` | `gray_nativo` | Differenza |
 |---|---|---|---|
-| 512 | 0,6695 | 0,8049 | **+0,135** |
-| 32 | 0,6615 | 0,7732 | **+0,112** |
-| 6 | 0,6193 | 0,6927 | **+0,073** |
+| 512 | 0,6738 | 0,8073 | **+0,1335** |
+| 32 | 0,6676 | 0,7675 | **+0,0999** |
+| 6 | 0,6245 | 0,6861 | **+0,0616** |
 
-L'intensità dentro il tratto aggiunge da 7 a 14 punti. È coerente con la Fase 1, dove
+L'intensità dentro il tratto aggiunge da 6 a 13 punti. È coerente con la Fase 1, dove
 statistiche di intensità cieche alla forma predicevano l'etichetta allo 0,729 sulle immagini
 in grigio preprocessate. Che cosa porti quell'intensità — traccia dello scanner, pressione
 diversa dei falsari, o entrambe — **non si separa**; si sa che è il canale che la pipeline
@@ -336,7 +340,7 @@ potrebbe dare un altro ordinamento.
 
 Fatte queste riserve, c'è un'osservazione che va registrata perché cambia la lettura della
 Fase 4: **a parità di dimensioni, spessore e pressione è il nostro blocco più predittivo
-dell'etichetta da una firma sola** — 0,591 contro 0,570 di HOG e 0,533 della geometria a 6
+dell'etichetta da una firma sola** — 0,594 contro 0,572 di HOG e 0,524 della geometria a 6
 componenti. La prima versione diceva il contrario. Pressione e spessore sono plausibilmente
 diversi fra chi scrive la propria firma e chi ne imita una lentamente, quindi non è detto
 che sia un difetto; ma è il gruppo più importante del nostro miglior modello, e da una firma
@@ -345,22 +349,19 @@ riferimento.
 
 ## Che cosa cambia per la Fase 5
 
-- **L'ipotesi B è provata e non dimostrata.** Un descrittore appreso, a parità di
-  immagine, classificatore, fold e aggregazione, non batte il nostro HOG in modo
-  affermabile, e non ne è battuto. La CNN non si può giustificare con "ci serve una
-  rappresentazione migliore".
-- **L'ipotesi A non è toccata.** Questo esperimento non la sostiene e non la smentisce.
-  Il confronto a rappresentazione fissa è riportato in [HOG e funzioni di coppia](hog-orientazioni.md#confronti-appaiati-su-validation).
-- **La rete va addestrata sulla binaria.** Il grigio aggiunge 7–14 punti di capacità di
-  predire l'etichetta da una firma sola, e nel confronto a coppie l'unico vantaggio
-  affermabile è comparso lì, solo con le falsificazioni.
+- **Descrittore.** I 24 IC sulla binaria nativa includono zero. Il risultato riguarda
+  la ResNet-18 congelata su ImageNet e lo split 42.
+- **Funzione di coppia.** Il confronto a rappresentazione fissa è riportato in
+  [HOG e funzioni di coppia](hog-orientazioni.md#confronti-appaiati-su-validation).
+- **Ingresso della CNN.** Manteniamo la binaria. Il grigio è predittivo dell'etichetta
+  da una singola firma e l'origine del segnale rimane ambigua.
 - **Il controllo valido non è "l'embedding predice la sessione?".** La prima versione lo
   raccomandava per la CNN: per una rete che vede la forma non distingue scanner e
   falsificazione. Il controllo che regge è riportare come numero principale la **condizione
   pulita**, dove entrambe le immagini sono autentiche e la sessione non può agire, accanto
   alle altre.
-- **Prima della CNN c'è un difetto noto nel nostro HOG**: quattro orientazioni su nove. È
-  la proposta 5 del contesto.
+- **Sfocatura prima di HOG.** Il controllo sul coseno a σ=0,5 lascia aperto il vantaggio in EER.
+  La baseline della Fase 4 conserva σ=0.
 
 ## Limiti, e cosa non si può concludere
 

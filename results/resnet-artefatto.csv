@@ -1,20 +1,20 @@
-descrittore,dimensioni_originali,dimensioni_non_costanti,dimensioni_usate,riduzione,accuratezza,auc,firmatari,immagini
-nostro: hog,648,249,249,nessuna,0.6094,0.6473,44,2112
-nostro: hog,648,249,32,PCA a 32,0.6122,0.6695,44,2112
-nostro: hog,648,249,6,PCA a 6,0.5701,0.6142,44,2112
-nostro: geometria,58,55,55,nessuna,0.6032,0.6744,44,2112
-nostro: geometria,58,55,32,PCA a 32,0.5677,0.605,44,2112
-nostro: geometria,58,55,6,PCA a 6,0.5331,0.5678,44,2112
-nostro: spessore_pressione,6,6,6,nessuna,0.5914,0.6382,44,2112
-resnet bin_nativo,512,512,512,nessuna,0.6695,0.7311,44,2112
-resnet bin_nativo,512,512,32,PCA a 32,0.6615,0.7082,44,2112
-resnet bin_nativo,512,512,6,PCA a 6,0.6193,0.6511,44,2112
-resnet bin_224,512,512,512,nessuna,0.6567,0.7108,44,2112
-resnet bin_224,512,512,32,PCA a 32,0.6373,0.679,44,2112
-resnet bin_224,512,512,6,PCA a 6,0.5767,0.6066,44,2112
-resnet gray_nativo,512,512,512,nessuna,0.8049,0.8973,44,2112
-resnet gray_nativo,512,512,32,PCA a 32,0.7732,0.8561,44,2112
-resnet gray_nativo,512,512,6,PCA a 6,0.6927,0.7572,44,2112
-resnet gray_224,512,512,512,nessuna,0.7614,0.8531,44,2112
-resnet gray_224,512,512,32,PCA a 32,0.7188,0.79,44,2112
-resnet gray_224,512,512,6,PCA a 6,0.59,0.622,44,2112
+descrittore,dimensioni_originali,dimensioni_non_costanti,dimensioni_usate_min,dimensioni_usate_max,riduzione,accuratezza,auc,firmatari,immagini
+nostro: hog,648,249,246,249,nessuna,0.6146,0.6444,44,2112
+nostro: hog,648,249,32,32,PCA a 32,0.6245,0.668,44,2112
+nostro: hog,648,249,6,6,PCA a 6,0.572,0.6136,44,2112
+nostro: geometria,58,55,53,55,nessuna,0.599,0.6579,44,2112
+nostro: geometria,58,55,32,32,PCA a 32,0.5616,0.6072,44,2112
+nostro: geometria,58,55,6,6,PCA a 6,0.5237,0.5549,44,2112
+nostro: spessore_pressione,6,6,6,6,nessuna,0.5942,0.6458,44,2112
+resnet bin_nativo,512,512,512,512,nessuna,0.6738,0.7181,44,2112
+resnet bin_nativo,512,512,32,32,PCA a 32,0.6676,0.7219,44,2112
+resnet bin_nativo,512,512,6,6,PCA a 6,0.6245,0.6492,44,2112
+resnet bin_224,512,512,512,512,nessuna,0.6548,0.7086,44,2112
+resnet bin_224,512,512,32,32,PCA a 32,0.6392,0.6802,44,2112
+resnet bin_224,512,512,6,6,PCA a 6,0.5777,0.6113,44,2112
+resnet gray_nativo,512,512,512,512,nessuna,0.8073,0.8992,44,2112
+resnet gray_nativo,512,512,32,32,PCA a 32,0.7675,0.8642,44,2112
+resnet gray_nativo,512,512,6,6,PCA a 6,0.6861,0.758,44,2112
+resnet gray_224,512,512,512,512,nessuna,0.7415,0.8322,44,2112
+resnet gray_224,512,512,32,32,PCA a 32,0.7164,0.781,44,2112
+resnet gray_224,512,512,6,6,PCA a 6,0.5866,0.6107,44,2112

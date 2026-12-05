@@ -352,20 +352,20 @@ dimensioni.
 
 | Descrittore | Tutte | A 32 | A 6 |
 |---|---|---|---|
-| nostro: geometria | 0,6032 | 0,5677 | 0,5331 |
-| nostro: hog | 0,6094 | 0,6122 | 0,5701 |
-| nostro: spessore e pressione | 0,5914 | — | 0,5914 |
-| ResNet, maschera binaria | 0,6695 | 0,6615 | 0,6193 |
-| ResNet, grigio | **0,8049** | 0,7732 | 0,6927 |
+| nostro: geometria | 0,5990 | 0,5616 | 0,5237 |
+| nostro: hog | 0,6146 | 0,6245 | 0,5720 |
+| nostro: spessore e pressione | 0,5942 | — | 0,5942 |
+| ResNet, maschera binaria | 0,6738 | 0,6676 | 0,6245 |
+| ResNet, grigio | 0,8073 | 0,7675 | 0,6861 |
 
 **L'unica lettura pulita è il contributo dell'intensità**: stesso descrittore, stesse
-dimensioni, stessa forma, e passare dalla binaria al grigio aggiunge **da 7 a 14 punti**.
+dimensioni, stessa forma, e passare dalla binaria al grigio aggiunge **da 6 a 13 punti**.
 È coerente con la tabella 8 (0,729 sul grigio con feature cieche alla forma), ed è il motivo
 per tenere la pipeline binaria.
 
 Da registrare, con la riserva detta sopra: a parità di dimensioni **spessore e pressione
-sono il nostro blocco più predittivo dell'etichetta da una firma sola** (0,5914 contro 0,5701
-e 0,5331). Pressione e spessore possono differire davvero fra chi firma e chi imita
+sono il nostro blocco più predittivo dell'etichetta da una firma sola** (0,5942 contro 0,5720
+e 0,5237). Pressione e spessore possono differire davvero fra chi firma e chi imita
 lentamente: non è detto che sia un difetto.
 
 ---
@@ -380,26 +380,18 @@ classificatore, stessa griglia. Documento: [`resnet-congelato.md`](resnet-congel
 dati: [`resnet-congelato.csv`](resnet-congelato.csv),
 [`resnet-congelato-bootstrap.csv`](resnet-congelato-bootstrap.csv)
 
-| | EER abili, coseno | EER abili, modello addestrato |
-|---|---|---|
-| hog (Fase 4) | 0,1542 | 0,1333 |
-| ResNet, maschera binaria | 0,1966 | 0,1142 |
-| ResNet, grigio | 0,1204 | 0,0909 |
+| Ingresso | EER abili, coseno/max | EER abili, SVM/media |
+|---|---:|---:|
+| HOG | 0,1542 | 0,1585 |
+| ResNet binario nativo | 0,1966 | 0,1142 |
+| ResNet grigio nativo | 0,1628 | 0,0909 |
 
-**A parità stretta nessuna differenza è affermabile, in nessuna direzione**: il bootstrap
-appaiato dà "non affermabile" in tutti i 32 confronti con le varianti binarie, sia come
-distanza sia dentro il modello. Sui 64 totali, 4 escludono lo zero, tutti con la SVM sul
-grigio — fino a −0,0676 sulle abili, IC [−0,1057; −0,0166] — e nessuno a favore di HOG.
-
-Il vantaggio del grigio **non è una descrizione migliore della scrittura**: la variante è
-scelta e misurata sugli stessi firmatari, compare solo nelle condizioni con falsificazioni,
-e aggiunge il canale dell'intensità.
-
-Da citare così: provata la via della rappresentazione migliore, **non ha dato un vantaggio
-dimostrabile**, e l'unico vantaggio dimostrabile veniva da un canale che la pipeline esclude
-di proposito. La prima versione aggiungeva che il ResNet "perde come distanza e vince come
-feature", come argomento per la CNN: entrambe le metà non sono affermabili, e la frase è
-ritirata.
+I 24 confronti sulla stessa maschera nativa hanno IC appaiati che includono zero.
+Lo stesso accade negli 8 confronti aggiuntivi con resize. Dei 64 intervalli nominali
+quattro escludono lo zero, tutti con la SVM sul grigio. Sulle abili la stima arriva a
+−0,0676 con IC [−0,1057; −0,0166]. La selezione della variante sugli stessi 11
+firmatari rende esplorativo il risultato. Il dataset lascia indeterminato quanto
+del segnale sul grigio dipenda dalla scrittura e quanto dalla sessione di acquisizione.
 
 ---
 
@@ -419,8 +411,7 @@ esattamente 4 angoli distinti. Delle 9 orientazioni di HOG ne vivono 4.
 | HOG fine (coseno di coppia, la feature più usata dalla RF) | **5.734 su 9.108** |
 
 Una sfocatura gaussiana di mezzo pixel prima di HOG riporta le orientazioni vive a 9 e le
-colonne vive del HOG grossolano da 233 a 530 (su 300 maschere). **Agisce sulla causa;
-l'effetto sulle prestazioni non è misurato** — è la proposta 5 del contesto.
+colonne vive del HOG grossolano da 233 a 530 (su 300 maschere). Sul coseno/max gli IC della differenza di EER includono zero in tutte e tre le condizioni esaminate. [Confronti appaiati](hog-confronti-validation.csv).
 
 ---
 

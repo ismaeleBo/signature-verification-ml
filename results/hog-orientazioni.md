@@ -4,8 +4,8 @@ Trovato il 2026-12-05, rileggendo il confronto col ResNet congelato prima di chi
 revisione. Codice: [`src/hog_check.py`](../src/hog_check.py). Tabelle:
 [`hog-orientazioni.csv`](hog-orientazioni.csv), [`hog-sfocatura.csv`](hog-sfocatura.csv).
 
-Misura una proprietà del **descrittore**, non le prestazioni di un sistema: usa tutte le
-2.640 immagini, non stima niente e non usa etichette, come l'inventario di Fase 0.
+La diagnosi del descrittore usa tutte le 2.640 maschere senza etichette. I due confronti
+di prestazione usano validation; la PCA e le SVM sono stimate sul solo training.
 **Nessun numero di Fase 4 cambia.**
 
 ## Come è venuto fuori

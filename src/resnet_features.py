@@ -27,8 +27,7 @@ La scelta dell'ingresso non e' ovvia e non volevamo deciderla a intuito:
 Solo bin_nativo conserva i pixel e la geometria di HOG. Il resize bilineare a
 224x224 modifica le proporzioni e introduce grigi intermedi.
 Le `gray_*` danno alla rete piu' informazione di quanta ne abbia HOG, percio'
-un loro vantaggio NON si puo' attribuire al descrittore: vanno lette come
-"quanto si perde binarizzando", non come un confronto fra descrittori.
+un loro vantaggio NON si puo' attribuire al descrittore: il confronto gray/bin a pari geometria quantifica la differenza tra ingressi.
 
 Il centraggio e' quello di src/features.py, con lo stesso spostamento per le
 due rappresentazioni, cosi' la geometria e' identica a quella di HOG. La

@@ -240,6 +240,8 @@ def artefatto_per_descrittore(z, F_raw: dict, split: dict) -> list[dict]:
     Il confronto misura quanto ciascun ingresso predice l'etichetta.
     L'origine del segnale resta indeterminata.
     """
+    from sklearn.model_selection import GroupKFold
+
     man = ac.load_manifest()
     test = {int(t) for t in split["signers"]["test"]}
     keep = np.array([int(r["signer"]) not in test for r in man])
@@ -258,15 +260,19 @@ def artefatto_per_descrittore(z, F_raw: dict, split: dict) -> list[dict]:
     out = []
     for etichetta, X in blocchi:
         X = np.asarray(X, dtype=np.float64)[keep]
-        utili = int((X.std(axis=0) > 0).sum())
+        utili = int(np.count_nonzero(np.ptp(X, axis=0)))
+        dimensioni_fold = [int(np.count_nonzero(np.ptp(X[tr], axis=0)))
+                           for tr, _ in GroupKFold(5).split(X, groups=groups)]
+        minimo, massimo = min(dimensioni_fold), max(dimensioni_fold)
         for k in (None, 32, 6):
-            if k is not None and k >= utili:
+            if k is not None and (k >= utili or k > minimo):
                 continue                       # non si riduce a piu' di quanto c'e'
             acc, auc = sessione(X, y, groups, k)
             out.append({"descrittore": etichetta,
                         "dimensioni_originali": X.shape[1],
                         "dimensioni_non_costanti": utili,
-                        "dimensioni_usate": utili if k is None else k,
+                        "dimensioni_usate_min": minimo if k is None else k,
+                        "dimensioni_usate_max": massimo if k is None else k,
                         "riduzione": "nessuna" if k is None else f"PCA a {k}",
                         "accuratezza": round(acc, 4), "auc": round(auc, 4),
                         "firmatari": len(set(groups)), "immagini": int(keep.sum())})
@@ -295,7 +301,7 @@ def tabella(rows: list[dict], chiavi: tuple[str, ...]) -> None:
 def livello_quattro(z, F_raw, split):
     print("Predizione dell'etichetta da una firma sui firmatari di training e validation")
     art = artefatto_per_descrittore(z, F_raw, split)
-    tabella(art, ("descrittore", "riduzione", "dimensioni_usate", "accuratezza", "auc"))
+    tabella(art, ("descrittore", "riduzione", "dimensioni_usate_min", "dimensioni_usate_max", "accuratezza", "auc"))
     mc.write_csv(art, RESULTS / "resnet-artefatto.csv")
 
 
