@@ -243,6 +243,31 @@ con `|f_a − f_b|` e una testa decide. "Pesi condivisi" significa che è letter
 stessa rete usata due volte: è ciò che rende il confronto simmetrico e indipendente dal
 firmatario.
 
+**Loss** (funzione di perdita) e **BCE** — il numero che l'addestramento cerca di far
+scendere: quanto le previsioni della rete sono lontane dalle etichette. La nostra è la
+*binary cross entropy*, l'entropia incrociata binaria, adatta a una risposta sì/no
+("stessa mano?"). È più bassa quanto più la rete è sicura e ha ragione; un valore di
+0,69 corrisponde a tirare a indovinare.
+
+**Epoca** — un giro completo di addestramento sui dati. Da noi non è un giro su tutte le
+coppie possibili, che sono troppe: a ogni epoca si estraggono **8.000 coppie nuove** dai
+33 firmatari di training, metà positive, un quarto abili e un quarto casuali.
+
+**Data augmentation** (aumento dei dati) — durante l'addestramento si mostra alla rete
+ogni immagine leggermente trasformata, ogni volta in modo diverso, così impara a non
+dipendere da dettagli irrilevanti. Le trasformazioni vanno scelte per il dominio: da noi
+piccole rotazioni, traslazioni e cambi di scala, che corrispondono a come una persona
+firma davvero; **non** il ribaltamento, perché una firma specchiata non è una firma.
+
+**Dropout** — durante l'addestramento si spegne a caso una parte dei neuroni, da noi metà
+di quelli della testa, a ogni passo. Costringe la rete a non affidarsi a pochi neuroni ed
+è una difesa contro l'overfitting. In predizione è disattivato.
+
+**Arresto anticipato** (*early stopping*) — si interrompe l'addestramento quando la loss
+su dati **non** usati per addestrare smette di scendere, e si tiene l'epoca migliore. Da
+noi quei dati sono 7 firmatari di training tenuti da parte, non validation: vedi
+[`../results/fase5-cnn.md`](../results/fase5-cnn.md).
+
 **Transfer learning** — usare una rete già addestrata su un altro problema (tipicamente
 **ImageNet**, un dataset da milioni di foto) come estrattore di feature, invece di
 addestrarne una da zero. **ResNet-18 / ResNet-50** sono due di queste reti. *Congelata*
@@ -339,6 +364,13 @@ fold e non si ricampiona niente.
 **Seed** — il numero che inizializza il generatore casuale. Fissarlo rende tutto
 riproducibile. Il nostro è **42**, e lo split è salvato in `data/splits/split_seed42.json`.
 
+**Riproducibile sulla stessa macchina, non fra macchine** — con lo stesso seed, due
+esecuzioni sulla stessa macchina danno gli stessi numeri: sul Mac lo abbiamo verificato
+fino ai pesi della CNN. Fra macchine diverse no. Le GPU Apple e NVIDIA hanno generatori
+casuali diversi, quindi il dropout spegne neuroni diversi, e arrotondano in modo diverso.
+Per questo ogni numero della CNN dichiara la macchina su cui è stato misurato, e il
+confronto fra Mac e RTX 3070 è una misura a sé.
+
 ---
 
 ## Strumenti e librerie
@@ -357,7 +389,8 @@ riproducibile. Il nostro è **42**, e lo split è salvato in `data/splits/split_
 | **Pipeline** (scikit-learn) | incatena preprocessing e modello in un unico oggetto | garantisce che lo `StandardScaler` sia stimato **dentro** ogni fold, non prima |
 | **StandardScaler** | porta ogni colonna a media 0 e deviazione standard 1 | necessario per la SVM, che è sensibile alla scala; inutile per gli alberi |
 | **Conda / Miniforge** | gestore di ambienti. Miniforge è la variante con licenza BSD-3 e canale conda-forge, scelta per non vincolarsi ai termini di Anaconda | `environment.yml` |
-| **MPS** | *Metal Performance Shaders*, l'acceleratore grafico dei Mac Apple Silicon, l'equivalente di CUDA per le GPU NVIDIA | disponibile, servirà per la CNN di Fase 5 |
+| **MPS** | *Metal Performance Shaders*, l'acceleratore grafico dei Mac Apple Silicon, l'equivalente di CUDA per le GPU NVIDIA | la CNN della Fase 5 sul Mac |
+| **CUDA / cuDNN** | la piattaforma di calcolo delle GPU NVIDIA e la sua libreria per le reti neurali. Per default cuDNN sceglie l'algoritmo più veloce, che può cambiare fra un'esecuzione e l'altra: per avere risultati ripetibili va chiesto esplicitamente | la CNN della Fase 5 sulla RTX 3070 |
 | **Jupyter / JupyterLab** | notebook: celle di codice e testo eseguibili, con l'output salvato dentro il file | `notebooks/`, dove stanno le verifiche |
 | **Gradio / Streamlit / ipywidgets** | librerie per costruire una piccola interfaccia grafica | candidate per la demo di Fase 8, non ancora scelte |
 

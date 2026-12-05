@@ -1,0 +1,13 @@
+voce,valore
+piattaforma,mps
+gpu,GPU Apple (MPS)
+sistema,macOS-27.0-arm64-arm-64bit
+architettura,arm64
+python,3.10.22
+torch,2.13.0
+cuda,
+cudnn,
+numpy,2.2.6
+scikit_learn,1.7.2
+batch_valutazione,128
+commit,773c2b1+modifiche
