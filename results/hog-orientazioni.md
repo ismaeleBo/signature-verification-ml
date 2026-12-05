@@ -68,7 +68,7 @@ seed 42. Fonte: [`hog-sfocatura.csv`](hog-sfocatura.csv).
 | σ | Orientazioni vive | Angoli al millesimo di grado | Pixel nelle 4 classi | Magnitudine nelle 4 classi | Colonne vive su 648 |
 |---:|---:|---:|---:|---:|---:|
 | 0 | 4 | 4 | 100% | 100% | 233 |
-| 0,5 | 9 | 42.183 | 76,72% | 73,14% | 530 |
+| 0,5 | 9 | 42.182 | 76,72% | 73,13% | 530 |
 | 1,0 | 9 | 178.526 | 58,41% | 47,23% | 551 |
 | 2,0 | 9 | 179.998 | 50,53% | 45,50% | 554 |
 
@@ -88,6 +88,7 @@ dopo un'immagine, quindi i numeri dipendevano dall'inizio del campione. Ora cont
 su tutte le 300 maschere. La vecchia «quota dei voti» contava i pixel con gradiente:
 abbiamo precisato il nome e aggiunto la quota pesata per magnitudine. Tra Linux e Mac
 a σ=0,5 si osserva uno scarto di un angolo e di 0,0001 nella quota per magnitudine.
+I CSV pubblicati sono quelli del Mac, come tutti gli altri numeri del repository.
 
 ## Confronti appaiati su validation
 
@@ -101,21 +102,21 @@ Il segno della differenza è alternativa meno riferimento. Fonte: [CSV](hog-conf
 | | abili | 0,1542 | 0,1671 | +0,0129 [−0,0186; +0,0233] |
 | | pulita | 0,0233 | 0,0233 | 0,0000 [−0,0149; +0,0065] |
 | | densità appaiata | 0,1624 | 0,1706 | +0,0082 [−0,0440; +0,0271] |
-| Differenze assolute contro coseno | combinata | 0,1523 | 0,1904 | +0,0381 [−0,0070; +0,0638] |
+| Differenze assolute contro coseno | combinata | 0,1523 | 0,1904 | +0,0381 [−0,0076; +0,0638] |
 | | abili | 0,2432 | 0,2832 | +0,0400 [−0,0048; +0,0914] |
 | | pulita | 0,0381 | 0,0676 | +0,0295 [+0,0043; +0,0504] |
 | | densità appaiata | 0,2601 | 0,3294 | +0,0693 [−0,0401; +0,1258] |
 
 Nel primo controllo cambia solo la sfocatura prima del HOG fine. Il coseno e
 l'aggregazione per massimo sono quelli della baseline. A σ=0,5 si popolano nove
-orientazioni, ma tutti e tre gli intervalli includono zero. Si mantiene σ=0.
+orientazioni, ma tutti e quattro gli intervalli includono zero. Si mantiene σ=0.
 
 Nel secondo controllo entrambe le SVM lineari (C=1, aggregazione media) ricevono
 funzioni dello stesso HOG grossolano: identica PCA a 32 componenti stimata sul training.
 Una riceve il coseno, l'altra le 32 differenze assolute; sono escluse le altre feature.
-Le stime favoriscono il coseno, con IC che esclude zero solo nella condizione con
-negative casuali. Questi risultati riguardano il confronto lineare e lasciano aperta
-la domanda su che cosa possa apprendere la rete a due rami.
+Le stime favoriscono il coseno, con IC che esclude zero solo nella condizione pulita,
+dove le negative sono casuali. Questi risultati riguardano il confronto lineare e
+lasciano aperta la domanda su che cosa possa apprendere la rete a due rami.
 
 ## Estensione ai modelli completi della Fase 4
 

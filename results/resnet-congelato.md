@@ -138,8 +138,8 @@ le due cause con un test su una firma sola.**
 | il vantaggio del grigio non è una descrizione migliore della scrittura, quindi il grigio non va usato | **attribuzione ritirata**; resta la scelta della binaria perché l'origine del segnale è ambigua |
 | la binarizzazione non elimina l'artefatto come credevamo in Fase 1 | **ritirata**: il test non separa scanner e tratti della falsificazione |
 | i nostri descrittori sono più robusti di quello appreso | **ritirata**: non è una misura di robustezza |
-| spessore e pressione non sono il gruppo più contaminato | **rovesciata e poi ritirata**: a parità di dimensioni sono il nostro blocco più predittivo dell'etichetta, ma per lo stesso motivo non si può dire che sia contaminazione |
-| la riduzione di HOG a 32 componenti riduce l'esposizione all'artefatto | **ritirata**: era il confondimento; a parità di trattamento, 0,612 contro 0,609 |
+| spessore e pressione non sono il gruppo più contaminato | **rovesciata e poi ritirata**: nella prima revisione, a parità di dimensioni, risultavano il nostro blocco più predittivo dell'etichetta, ma per lo stesso motivo non si può dire che sia contaminazione. Nella seconda revisione anche l'ordinamento è solo descrittivo: lo scarto con HOG, circa 2 punti, è dello stesso ordine della variabilità fra Mac e Linux |
+| la riduzione di HOG a 32 componenti riduce l'esposizione all'artefatto | **ritirata**: era il confondimento; a parità di trattamento, 0,612 contro 0,609 nella prima revisione, 0,6122 contro 0,6075 con il filtro delle colonne costanti stimato dentro ogni fold |
 
 ### Seconda revisione, 5 dicembre
 
