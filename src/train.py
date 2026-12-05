@@ -56,10 +56,25 @@ la Random Forest della Fase 4 e contro il pavimento senza apprendimento, il
 coseno di HOG. Il numero da leggere per primo e' la condizione PULITA, dove
 la sessione di scansione non puo' agire.
 
-PIATTAFORMA
-I numeri pubblicati vengono dal Mac (arm64, MPS). Le operazioni su GPU non
-sono garantite deterministiche: `--controlli` misura quanto due esecuzioni
-con lo stesso seed differiscono.
+DUE PIATTAFORME IN PARALLELO, LO STESSO CODICE
+La CNN gira sul Mac (arm64, GPU via MPS) e su una RTX 3070 (CUDA). Il codice
+e' lo stesso: dalla piattaforma dipendono solo il dispositivo, le impostazioni
+che rendono ripetibile l'addestramento e il batch di valutazione, che serve
+solo alla memoria. Se le due strade eseguissero logiche diverse, una
+differenza fra i loro numeri non si saprebbe attribuire.
+  - I file del Mac hanno il prefisso fase5-, quelli di CUDA fase5-cuda-:
+    il Mac e' stata la prima strada e i suoi file erano gia' pubblicati.
+  - Ogni esecuzione scrive anche `<prefisso>ambiente.csv` (macchina, GPU,
+    versioni, commit), `<prefisso>controlli.csv` e i punteggi per decisione,
+    `<prefisso>punteggi.csv`, che servono a confrontare le due strade con il
+    bootstrap appaiato: `python -m src.confronto_piattaforme`.
+  - Su CUDA si attivano cuDNN deterministico e
+    `torch.use_deterministic_algorithms`, che solleva un errore se
+    un'operazione non ha una versione ripetibile. `--controlli` verifica che
+    due esecuzioni con lo stesso seed diano la stessa loss.
+Anche con lo stesso seed Mac e CUDA non danno gli stessi numeri: il dropout
+pesca dal generatore casuale della GPU, che e' diverso. Quanto si spostano e'
+proprio quello che il confronto misura.
 """
 from __future__ import annotations
 
@@ -67,10 +82,15 @@ import argparse
 import csv
 import json
 import math
+import os
 import platform
 import random
+import subprocess
 import time
 from pathlib import Path
+
+# su CUDA serve prima che cuBLAS si inizializzi, per avere prodotti ripetibili
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
 import numpy as np
 import torch
@@ -88,15 +108,24 @@ MEDIA = Path("media")
 CHECKPOINT = RESULTS / "models" / "cnn_due_rami.pt"
 PREFISSO = "fase5-"
 BATCHNORM = True
+BATCH_VALUTAZIONE = 128     # solo memoria: in valutazione non cambia i risultati
 
 
-def imposta_tentativo(n: int) -> None:
+def prefisso(piattaforma: str, tentativo: int) -> str:
+    """fase5-[cuda-][tentativo1-]: il Mac non ha etichetta, era la prima strada."""
+    tag = "" if piattaforma == "mps" else f"{piattaforma}-"
+    return f"fase5-{tag}" + ("" if tentativo == 2 else "tentativo1-")
+
+
+def imposta_tentativo(n: int, piattaforma: str | None = None) -> None:
     """1 = rete del piano senza normalizzazione; 2 = con BatchNorm."""
     global CHECKPOINT, PREFISSO, BATCHNORM
     assert n in (1, 2)
+    p = piattaforma or scegli_device().type
     BATCHNORM = n == 2
-    PREFISSO = "fase5-" if n == 2 else "fase5-tentativo1-"
-    CHECKPOINT = RESULTS / "models" / ("cnn_due_rami.pt" if n == 2 else "cnn_due_rami_tentativo1.pt")
+    PREFISSO = prefisso(p, n)
+    nome = "cnn_due_rami" + ("" if p == "mps" else f"_{p}") + ("" if n == 2 else "_tentativo1")
+    CHECKPOINT = RESULTS / "models" / f"{nome}.pt"
 
 
 def nuova_rete() -> ReteDueRami:
@@ -130,12 +159,14 @@ def semina(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)          # semina anche MPS e CUDA
-    # su CUDA cuDNN sceglie per default l'algoritmo piu' veloce, che puo'
-    # cambiare fra esecuzioni; cosi' sceglie sempre lo stesso. Su MPS non ha
-    # effetto. Alcune operazioni all'indietro restano comunque non
-    # deterministiche su CUDA: `--controlli` misura quanto
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
+    if torch.cuda.is_available():
+        # cuDNN sceglie per default l'algoritmo piu' veloce, che puo' cambiare
+        # fra esecuzioni; cosi' sceglie sempre lo stesso. E ogni operazione
+        # senza una versione ripetibile solleva un errore invece di passare
+        # inosservata. Su MPS non servono: due esecuzioni danno gli stessi bit
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+        torch.use_deterministic_algorithms(True)
 
 
 def su_device(maschere: np.ndarray, dev: torch.device) -> torch.Tensor:
@@ -169,8 +200,9 @@ def aumenta(x: torch.Tensor, gen: torch.Generator) -> torch.Tensor:
 
 
 @torch.no_grad()
-def logit_coppie(model, imgs, a, b, batch: int = 128) -> np.ndarray:
+def logit_coppie(model, imgs, a, b, batch: int | None = None) -> np.ndarray:
     model.eval()
+    batch = batch or BATCH_VALUTAZIONE
     out = []
     for i in range(0, len(a), batch):
         out.append(model(lotto(imgs, a[i:i + batch]), lotto(imgs, b[i:i + batch])).cpu())
@@ -314,9 +346,10 @@ def riferimenti_fase4(split: dict, D: dict) -> dict[str, np.ndarray]:
 
 
 @torch.no_grad()
-def coseno_embedding(model, imgs, a, b, batch: int = 256) -> np.ndarray:
+def coseno_embedding(model, imgs, a, b, batch: int | None = None) -> np.ndarray:
     """Coseno fra gli embedding del ramo, senza la testa."""
     model.eval()
+    batch = batch or 2 * BATCH_VALUTAZIONE        # immagini, non coppie
     ids, inv = np.unique(np.concatenate([a, b]), return_inverse=True)
     f = torch.cat([model.embedding(lotto(imgs, ids[i:i + batch])).cpu()
                    for i in range(0, len(ids), batch)]).numpy().astype(np.float64)
@@ -325,29 +358,41 @@ def coseno_embedding(model, imgs, a, b, batch: int = 256) -> np.ndarray:
     return (f[ia] * f[ib]).sum(axis=1)
 
 
-def valuta(model, imgs, D: dict, split: dict) -> tuple[list[dict], list[dict]]:
-    """Righe per la CNN e per il suo controllo, e bootstrap contro la Fase 4.
+def valuta(model, imgs, D: dict, split: dict) -> tuple[list[dict], list[dict], list[dict]]:
+    """Righe per la CNN e per il suo controllo, bootstrap contro la Fase 4,
+    e i punteggi per decisione.
 
     Il controllo e' la STESSA rete prima dell'addestramento (stesso seed,
     stessa inizializzazione), usata come distanza: coseno fra gli embedding
     del ramo, senza la testa, che da non addestrata ha un verso casuale.
     Dice quanto della prestazione viene dall'addestramento e quanto
     dall'architettura con pesi casuali.
+
+    I punteggi per decisione vanno su file perche' il confronto fra
+    piattaforme li usa nel bootstrap appaiato: due EER messi vicini non dicono
+    se la differenza si puo' affermare.
     """
     lg = logit_coppie(model, imgs, D["va"], D["vb"])
     p = 1 / (1 + np.exp(-lg))
     semina(SEED)
     iniziale = nuova_rete().to(imgs.device)
     cos0 = coseno_embedding(iniziale, imgs, D["va"], D["vb"])
-    righe, punteggi = [], {}
-    for nome, sc in (("cnn due rami", p), ("ramo all'inizializzazione, coseno", cos0)):
+    righe, punteggi, colonne = [], {}, {}
+    for nome, chiave, sc in (("cnn due rami", "cnn", p),
+                             ("ramo all'inizializzazione, coseno", "iniziale", cos0)):
         for agg in ("mean", "max"):
             s = np.array([AGGREGATIONS[agg](r) for r in sc.reshape(-1, D["n_ref"])])
+            colonne[f"{chiave}_{'media' if agg == 'mean' else 'max'}"] = s
             if nome == "cnn due rami":
                 punteggi[agg] = s
             righe.append({"modello": nome, "aggregazione": agg,
                           "AUC_coppie": round(auc(sc, D["vy_pair"]), 4),
                           **val_report(s, D["vy"], D["vk"], D["gap"])})
+    per_decisione = [{"decisione": i, "query": d.query, "firmatario_dichiarato": d.claimed_signer,
+                      "firmatario_vero": d.true_signer, "tipo": d.kind, "etichetta": d.label,
+                      "divario_inchiostro": float(D["gap"][i]),
+                      **{k: float(v[i]) for k, v in colonne.items()}}
+                     for i, d in enumerate(D["val"])]
 
     rif = riferimenti_fase4(split, D)
     gruppi = np.array([d.claimed_signer for d in D["val"]])
@@ -366,7 +411,29 @@ def valuta(model, imgs, D: dict, split: dict) -> tuple[list[dict], list[dict]]:
                              "diff": r["diff"], "diff_ic95": json.dumps(r["diff_ic95"]),
                              "esito": "cnn migliore" if hi < 0 else
                                       "cnn peggiore" if lo > 0 else "non affermabile"})
-    return righe, boot
+    return righe, boot, per_decisione
+
+
+def ambiente(dev: torch.device) -> list[dict]:
+    """Su che cosa ha girato: macchina, GPU, versioni, commit del codice."""
+    import sklearn
+
+    def git(*args) -> str:
+        try:
+            return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+        except OSError:
+            return ""
+    sporco = bool(git("status", "--porcelain", "--untracked-files=no"))
+    gpu = (torch.cuda.get_device_name(0) if dev.type == "cuda"
+           else "GPU Apple (MPS)" if dev.type == "mps" else "nessuna")
+    voci = {"piattaforma": dev.type, "gpu": gpu, "sistema": platform.platform(),
+            "architettura": platform.machine(), "python": platform.python_version(),
+            "torch": torch.__version__, "cuda": torch.version.cuda or "",
+            "cudnn": torch.backends.cudnn.version() if dev.type == "cuda" else "",
+            "numpy": np.__version__, "scikit_learn": sklearn.__version__,
+            "batch_valutazione": BATCH_VALUTAZIONE,
+            "commit": git("rev-parse", "--short", "HEAD") + ("+modifiche" if sporco else "")}
+    return [{"voce": k, "valore": v} for k, v in voci.items()]
 
 
 def scrivi(righe: list[dict], path: Path) -> None:
@@ -451,11 +518,27 @@ def controlli() -> None:
     diff = max(abs(r1["loss_training"] - r2["loss_training"]) for r1, r2 in zip(p1, p2))
     print(f"  differenza massima di loss fra le due esecuzioni: {diff:.2e}")
     print("\n2. overfitting di un batch fisso di 32 coppie")
-    print("  ", controllo_overfit(split, imgs, dev))
+    o = controllo_overfit(split, imgs, dev)
+    print("  ", o)
     print("\n3. simmetria: rete(a, b) contro rete(b, a), rete appena inizializzata")
     D = mc.load_data(split, fe.load())
     semina(SEED)
-    print("  ", controllo_simmetria(nuova_rete().to(dev), imgs, D))
+    s = controllo_simmetria(nuova_rete().to(dev), imgs, D)
+    print("  ", s)
+
+    righe = [{"controllo": f"pilota, esecuzione {k}, epoca {r['epoca']}: loss", "valore": r["loss_training"]}
+             for k, p in ((1, p1), (2, p2)) for r in p]
+    righe += [
+        {"controllo": "pilota: differenza massima di loss fra le due esecuzioni", "valore": diff},
+        {"controllo": "pilota: secondi per epoca da 1.000 coppie, media",
+         "valore": round(float(np.mean([r["secondi"] for r in p1 + p2])), 2)},
+        {"controllo": "overfitting: loss al passo 300", "valore": o["loss_per_passo"][-1][1]},
+        {"controllo": "overfitting: loss finale senza dropout", "valore": o["loss_finale_senza_dropout"]},
+        {"controllo": "overfitting: accuratezza finale", "valore": o["accuratezza_finale"]},
+        {"controllo": "simmetria: massima differenza, rete inizializzata", "valore": s["massima_differenza"]},
+    ]
+    scrivi(righe, RESULTS / f"{PREFISSO}controlli.csv")
+    scrivi(ambiente(dev), RESULTS / f"{PREFISSO}ambiente.csv")
 
 
 # --------------------------------------------------------------------------
@@ -484,7 +567,7 @@ def main() -> None:
         print(f"  {r['rete']:10s} strato {r['strato']}: {r['mai_attivi']} canali su "
               f"{r['canali']} mai attivi su {r['immagini']} immagini di training")
 
-    righe, boot = valuta(model, imgs, D, split)
+    righe, boot, per_decisione = valuta(model, imgs, D, split)
     sim = controllo_simmetria(model, imgs, D)
     print(f"simmetria sul modello finale: {sim}")
     mc.print_table([{**r, "modello": r["modello"]} for r in righe])
@@ -492,12 +575,14 @@ def main() -> None:
     scrivi(morti, RESULTS / f"{PREFISSO}canali-morti.csv")
     scrivi(righe, RESULTS / f"{PREFISSO}validation.csv")
     scrivi(boot, RESULTS / f"{PREFISSO}bootstrap.csv")
+    scrivi(per_decisione, RESULTS / f"{PREFISSO}punteggi.csv")
+    scrivi(ambiente(dev), RESULTS / f"{PREFISSO}ambiente.csv")
     figura_curve(righe_a + righe_b, scelta, MEDIA / f"{PREFISSO}curve.png")
     print(f"totale {(time.time() - t0) / 60:.1f} minuti")
 
 
 @torch.no_grad()
-def canali_morti(model, imgs, idx, nome: str, batch: int = 128) -> list[dict]:
+def canali_morti(model, imgs, idx, nome: str, batch: int | None = None) -> list[dict]:
     """Per ogni strato, quanti canali non si attivano mai dopo la ReLU.
 
     Un canale che esce zero su ogni posizione di ogni immagine non riceve
@@ -505,6 +590,7 @@ def canali_morti(model, imgs, idx, nome: str, batch: int = 128) -> list[dict]:
     modalita' di valutazione, sulle immagini indicate.
     """
     model.eval()
+    batch = batch or BATCH_VALUTAZIONE
     relu = [m for m in model.ramo.strati if isinstance(m, torch.nn.ReLU)]
     massimi: list[torch.Tensor | None] = [None] * len(relu)
     idx = np.asarray(idx)
@@ -527,6 +613,10 @@ if __name__ == "__main__":
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--controlli", action="store_true")
     ap.add_argument("--tentativo", type=int, choices=(1, 2), default=2)
+    ap.add_argument("--batch-valutazione", type=int, default=BATCH_VALUTAZIONE,
+                    help="coppie per passaggio in valutazione: solo memoria, "
+                         "64 sta negli 8 GB di una RTX 3070")
     args = ap.parse_args()
+    BATCH_VALUTAZIONE = args.batch_valutazione
     imposta_tentativo(args.tentativo)
     controlli() if args.controlli else main()

@@ -4,10 +4,11 @@ import unittest
 import numpy as np
 import torch
 
+from src import confronto_piattaforme as cp
 from src import dataset as ds
-from src.model_cnn import ReteDueRami
+from src.model_cnn import MediaGlobale, ReteDueRami
 from src.pairs import all_training_pairs
-from src.train import aumenta
+from src.train import aumenta, prefisso
 
 
 class TestReteDueRami(unittest.TestCase):
@@ -44,6 +45,51 @@ class TestReteDueRami(unittest.TestCase):
                 self.assertTrue(torch.allclose(uguali, uguali[0].expand(3)))
             nomi = [n for n, _ in rete.named_parameters() if n.startswith("ramo.")]
             self.assertEqual(len(nomi), attesi, nomi)
+
+
+class TestDuePiattaforme(unittest.TestCase):
+    def test_media_globale_identica_al_pooling_adattivo(self):
+        # sostituisce AdaptiveAvgPool2d(1), che su CUDA non e' ripetibile
+        # all'indietro: deve dare gli stessi bit, altrimenti cambierebbero i
+        # numeri del Mac gia' pubblicati
+        x = torch.randn(4, 8, 12, 24, requires_grad=True)
+        g = torch.randn(4, 8)
+        a = torch.nn.functional.adaptive_avg_pool2d(x, 1).flatten(1)
+        (a * g).sum().backward(); ga = x.grad.clone(); x.grad = None
+        b = MediaGlobale()(x)
+        (b * g).sum().backward()
+        self.assertTrue(torch.equal(a, b))
+        self.assertTrue(torch.equal(ga, x.grad))
+
+    def test_prefissi_dei_file(self):
+        self.assertEqual(prefisso("mps", 2), "fase5-")
+        self.assertEqual(prefisso("mps", 1), "fase5-tentativo1-")
+        self.assertEqual(prefisso("cuda", 2), "fase5-cuda-")
+        self.assertEqual(prefisso("cuda", 1), "fase5-cuda-tentativo1-")
+
+    def _decisioni(self, punteggi):
+        rng = np.random.default_rng(0)
+        righe = []
+        for i in range(60):
+            etichetta = int(i % 3 == 0)
+            righe.append({"decisione": str(i), "query": str(i), "firmatario_dichiarato": str(i % 6),
+                          "tipo": "positiva" if etichetta else ("negativa_abile" if i % 2 else "negativa_casuale"),
+                          "etichetta": str(etichetta), "divario_inchiostro": str(rng.random()),
+                          **{c: str(punteggi[i] + etichetta) for c in cp.COLONNE}})
+        return righe
+
+    def test_confronto_di_una_piattaforma_con_se_stessa(self):
+        righe = self._decisioni(np.random.default_rng(1).random(60))
+        out = cp.confronto_punteggi(righe, righe, 2)
+        self.assertTrue(all(r["diff_3070_meno_mac"] == 0 and r["punteggi_identici"] for r in out))
+        self.assertTrue(all(r["esito"] == "non affermabile" for r in out))
+
+    def test_rifiuta_decisioni_non_allineate(self):
+        a = self._decisioni(np.zeros(60))
+        b = [dict(r) for r in a]
+        b[3]["query"] = "999"
+        with self.assertRaises(ValueError):
+            cp.confronto_punteggi(a, b, 2)
 
 
 class TestAugmentation(unittest.TestCase):
