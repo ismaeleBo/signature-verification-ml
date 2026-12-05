@@ -331,6 +331,12 @@ Valori per fold in [`fase4-cv-controllata.csv`](fase4-cv-controllata.csv).
 - La metrica della grid search è l'AUC sulle **coppie**, mentre il sistema decide per
   **query** aggregando 5 confronti. Le due misure sono correlate ma non identiche.
 - Il blocco spessore/pressione si porta dietro il limite di CEDAR descritto sopra.
+- **HOG, su queste maschere binarie, usa 4 orientazioni su 9.** Il gradiente di una
+  maschera binaria prende solo le direzioni 0°, 45°, 90° e 135°, quindi cinque canali di
+  orientazione sono sempre vuoti: 399 colonne su 648 nel HOG grossolano, 5.734 su 9.108
+  nel fine. I numeri di questa pagina restano veri, ma il pavimento della soglia sul
+  coseno di HOG è ottenuto con un descrittore a quattro orientazioni. Misura in
+  [`hog-orientazioni.md`](hog-orientazioni.md); il rimedio è la proposta 5 del contesto.
 - La colonna `frazione_repliche_non_migliore` del bootstrap **non è stabile fra
   esecuzioni**: fra il 27 novembre e il 4 dicembre EER, intervalli dell'EER e differenze
   osservate coincidono tutti, mentre quella frazione si muove di qualche millesimo in 30

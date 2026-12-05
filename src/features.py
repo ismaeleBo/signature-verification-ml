@@ -57,7 +57,16 @@ PROC = Path("data/processed")
 CACHE = PROC / "features.npz"
 
 # HOG fine: gli stessi parametri dello studio di Fase 3, usato solo per il
-# coseno di coppia (3780 valori: troppi per entrare nel vettore della SVM).
+# coseno di coppia (9108 valori sulla tela 192x384 — erano 3780 sulla 128x256
+# della Fase 3 — troppi per entrare nel vettore della SVM).
+#
+# LIMITE NOTO, documentato in results/hog-orientazioni.md: calcolato su una
+# maschera BINARIA, il gradiente a differenze centrali ha componenti in
+# {-1, 0, 1} e prende solo 4 direzioni (0, 45, 90, 135 gradi). Delle 9
+# orientazioni ne vivono 4, in entrambi i HOG: 5734 colonne su 9108 del fine e
+# 399 su 648 del grossolano sono sempre zero. Una sfocatura leggera prima di
+# HOG lo risolve sul descrittore; il suo effetto sulle prestazioni NON e'
+# misurato, ed e' la proposta 5 di docs/contesto-progetto.md.
 HOG_FINE = dict(orientations=9, pixels_per_cell=(16, 16),
                 cells_per_block=(2, 2), feature_vector=True)
 # HOG grossolano: entra nel vettore. Celle 32x32, nessun blocco, 9 orientazioni

@@ -196,18 +196,23 @@ Un ramo convolutivo a **pesi condivisi**, applicato alle due immagini della copp
 
 La differenza rispetto a una rete a immagine singola è di tre righe nel `forward`: si applica lo stesso ramo due volte e si passa alla testa il valore assoluto della differenza.
 
-> **Due vincoli misurati, dal confronto col ResNet congelato del 2026-12-04**
-> ([`../results/resnet-congelato.md`](../results/resnet-congelato.md)).
-> **Primo: la rete va addestrata sulla binaria, non sul grigio.** Dal solo embedding sul
-> grigio di una firma si indovina la sessione di scansione nell'80% dei casi: una rete con
-> più capacità imparerebbe lo scanner meglio di qualunque cosa provata finora.
-> **Secondo: la Fase 5 non si giustifica più con "ci serve una rappresentazione
-> migliore".** Quell'ipotesi è stata provata a parità di tutto il resto e non ha dato un
-> vantaggio affermabile. Resta l'altro argomento, che quell'esperimento rafforza: il
-> ResNet perde come distanza e vince come feature, quindi il limite è nel **modo di
-> confrontare**, ed è quello che la rete a due rami impara da sé.
-> Da aggiungere ai controlli sotto: passare l'embedding della nostra CNN per lo stesso
-> test sull'artefatto. Se predice la sessione, i suoi numeri non valgono.
+> **Tre indicazioni dal confronto col ResNet congelato**, eseguito il 2026-12-04 e rivisto
+> il 2026-12-05 ([`../results/resnet-congelato.md`](../results/resnet-congelato.md)).
+> **Primo: la rete va addestrata sulla binaria, non sul grigio.** A parità di descrittore e
+> dimensioni il grigio aggiunge da 7 a 14 punti di capacità di predire l'etichetta da una
+> firma sola, e nel confronto a coppie l'unico vantaggio affermabile è comparso lì, solo
+> nelle condizioni con falsificazioni.
+> **Secondo: la Fase 5 non si giustifica con "ci serve una rappresentazione migliore".**
+> Quell'ipotesi è stata provata a parità di tutto il resto e non ha dato un vantaggio
+> affermabile in nessuna direzione. L'altra ipotesi — il limite è nel **modo di
+> confrontare**, che la rete a due rami impara da sé — resta in piedi con l'argomento della
+> Fase 4, ma questo esperimento non la sostiene: la versione del 2026-12-04 di questo
+> riquadro diceva il contrario, sulla base di due differenze non affermabili.
+> **Terzo: il controllo sull'artefatto è la condizione pulita.** La versione del
+> 2026-12-04 raccomandava di chiedere se l'embedding della CNN predice la sessione da una
+> firma sola. Per una rete che vede la forma quel test non separa lo scanner dai tratti
+> della falsificazione, quindi non vale. Il controllo che regge è riportare come numero
+> principale la condizione **pulita**, dove la sessione non può agire, accanto alle altre.
 
 **La disciplina di sviluppo, in quest'ordine e senza salti**
 

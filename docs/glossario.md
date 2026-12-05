@@ -178,7 +178,10 @@ direzione vanno i bordi** e si conta quanti ne vanno in ciascuna direzione. Il r
 è un vettore che descrive la forma come distribuzione locale di orientamenti, senza
 dipendere dall'intensità assoluta. Nel progetto in due versioni: **fine** (celle 16×16,
 usata solo per il coseno di coppia) e **grossolana** (celle 32×32, ridotta con PCA ed
-entrata nel vettore). In `src/features.py`.
+entrata nel vettore). In `src/features.py`. **Limite misurato**: sulle nostre maschere
+binarie il gradiente prende solo quattro direzioni, quindi delle 9 orientazioni ne vivono
+4 e più di metà delle colonne è sempre zero. Vedi
+[`../results/hog-orientazioni.md`](../results/hog-orientazioni.md).
 
 **Similarità coseno** — il coseno dell'angolo fra due vettori. Vale 1 se puntano nella
 stessa direzione, 0 se sono perpendicolari. È il modo in cui confrontiamo due HOG: una

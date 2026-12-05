@@ -333,38 +333,48 @@ cinque valori si ritrovano identici alla terza cifra.
 È il risultato che giustifica due decisioni: il preprocessing **per-immagine**, e la
 **variante binaria come rappresentazione principale**.
 
-### Quanto artefatto porta ciascun descrittore
+### Lo stesso test sui descrittori: che cosa misura e che cosa no
 
-Stesso test, applicato ai **descrittori** invece che agli stadi del preprocessing: da una
-sola firma si indovina la sessione di scansione? Il caso vale 0,500.
-Fonte: [`resnet-artefatto.csv`](resnet-artefatto.csv) · documento:
-[`resnet-congelato.md`](resnet-congelato.md)
+> **Questa sezione è stata riscritta il 2026-12-05.** Il 2026-12-04 applicava il test
+> della tabella 8 ai descrittori di forma e ne traeva tre conclusioni: che la
+> binarizzazione non elimina l'artefatto, che i nostri descrittori sono più robusti di un
+> ResNet, che spessore e pressione non sono il blocco più contaminato. **Sono ritirate
+> tutte e tre.** Il test della tabella 8 è valido perché le sue feature sono cieche alla
+> forma; un descrittore di forma che predice l'etichetta da una firma sola può vedere i
+> tratti della falsificazione invece dello scanner, e in CEDAR, dove l'etichetta coincide
+> con la sessione, le due cause non si separano. Percorso completo in
+> [`resnet-congelato.md`](resnet-congelato.md).
 
-| Descrittore | Accuratezza | AUC |
-|---|---|---|
-| nostro: hog ridotto a 32 componenti | **0,577** | 0,607 |
-| nostro: spessore e pressione (6) | 0,599 | 0,658 |
-| nostro: geometria (58) | 0,601 | 0,666 |
-| nostro: hog completo (648) | 0,602 | 0,656 |
-| ResNet-18 congelato, maschera binaria (512) | **0,657** | 0,728 |
-| ResNet-18 congelato, grigio (512) | **0,804** | 0,887 |
+Fonte: [`resnet-artefatto.csv`](resnet-artefatto.csv). Training e validation, 44 firmatari,
+test escluso. Accuratezza nel predire autentica/falsificata da **una** firma; il caso vale
+0,500. Riduzione a 32 e 6 componenti dentro la pipeline, per confrontare a parità di
+dimensioni.
 
-> **La binarizzazione non elimina l'artefatto: lo rende invisibile alle dieci statistiche
-> di intensità.** La tabella 8 qui sopra resta corretta, l'interpretazione va qualificata.
-> Sulle *stesse* maschere binarie un descrittore più ricco risale a 0,657.
+| Descrittore | Tutte | A 32 | A 6 |
+|---|---|---|---|
+| nostro: geometria | 0,6032 | 0,5677 | 0,5331 |
+| nostro: hog | 0,6094 | 0,6122 | 0,5701 |
+| nostro: spessore e pressione | 0,5914 | — | 0,5914 |
+| ResNet, maschera binaria | 0,6695 | 0,6615 | 0,6193 |
+| ResNet, grigio | **0,8049** | 0,7732 | 0,6927 |
 
-Tre conseguenze. **I nostri descrittori sono più robusti** di quello appreso: tutti sotto
-0,61, contro 0,657 e 0,804. **Spessore e pressione non sono il punto debole** che
-temevamo: 0,599, quanto la geometria, pur essendo il gruppo più importante della Fase 4.
-E **la riduzione di HOG a 32 componenti** è il descrittore meno contaminato di tutti: la
-compressione butta via anche parte del segnale di sessione.
+**L'unica lettura pulita è il contributo dell'intensità**: stesso descrittore, stesse
+dimensioni, stessa forma, e passare dalla binaria al grigio aggiunge **da 7 a 14 punti**.
+È coerente con la tabella 8 (0,729 sul grigio con feature cieche alla forma), ed è il motivo
+per tenere la pipeline binaria.
+
+Da registrare, con la riserva detta sopra: a parità di dimensioni **spessore e pressione
+sono il nostro blocco più predittivo dell'etichetta da una firma sola** (0,5914 contro 0,5701
+e 0,5331). Pressione e spessore possono differire davvero fra chi firma e chi imita
+lentamente: non è detto che sia un difetto.
 
 ---
 
 ## 8bis. HOG scritto a mano contro ResNet-18 congelato
 
-Proposta 1 del contesto, eseguita il 2026-12-04 per decidere se la nostra rappresentazione
-è il collo di bottiglia della Fase 4, **prima** di spendere la Fase 5. Il descrittore è
+Proposta 1 del contesto, eseguita il 2026-12-04 e **rivista il 2026-12-05**, per decidere
+se la nostra rappresentazione è il collo di bottiglia della Fase 4, **prima** di spendere la
+Fase 5. Il descrittore è
 sostituito dentro la stessa catena: stesse immagini, stesso split, stessi fold, stesso
 classificatore, stessa griglia. Documento: [`resnet-congelato.md`](resnet-congelato.md) ·
 dati: [`resnet-congelato.csv`](resnet-congelato.csv),
@@ -372,19 +382,45 @@ dati: [`resnet-congelato.csv`](resnet-congelato.csv),
 
 | | EER abili, coseno | EER abili, modello addestrato |
 |---|---|---|
-| hog (Fase 4) | **0,1542** | 0,1333 |
-| ResNet, maschera binaria | 0,1966 | **0,1142** |
+| hog (Fase 4) | 0,1542 | 0,1333 |
+| ResNet, maschera binaria | 0,1966 | 0,1142 |
 | ResNet, grigio | 0,1204 | 0,0909 |
 
-**A parità stretta nessuna differenza è affermabile**: il bootstrap appaiato dà −0,0148 a
-−0,0443 di EER a favore del ResNet, ma **tutti** gli intervalli contengono lo zero. Il
-guadagno sul grigio invece esclude lo zero — fino a −0,0676 sulle abili, IC
-[−0,1057; −0,0166] — ed è **l'artefatto**: vedi la tabella sopra, 0,804.
+**A parità stretta nessuna differenza è affermabile, in nessuna direzione**: il bootstrap
+appaiato dà "non affermabile" in tutti i 32 confronti con le varianti binarie, sia come
+distanza sia dentro il modello. Sui 64 totali, 4 escludono lo zero, tutti con la SVM sul
+grigio — fino a −0,0676 sulle abili, IC [−0,1057; −0,0166] — e nessuno a favore di HOG.
+
+Il vantaggio del grigio **non è una descrizione migliore della scrittura**: la variante è
+scelta e misurata sugli stessi firmatari, compare solo nelle condizioni con falsificazioni,
+e aggiunge il canale dell'intensità.
 
 Da citare così: provata la via della rappresentazione migliore, **non ha dato un vantaggio
-dimostrabile**, e l'unico vantaggio dimostrabile che è comparso veniva da un difetto del
-dataset. Il ResNet perde però come distanza e vince come feature, che è la stessa lezione
-della Fase 4 — il limite è nel modo di confrontare.
+dimostrabile**, e l'unico vantaggio dimostrabile veniva da un canale che la pipeline esclude
+di proposito. La prima versione aggiungeva che il ResNet "perde come distanza e vince come
+feature", come argomento per la CNN: entrambe le metà non sono affermabili, e la frase è
+ritirata.
+
+---
+
+## 8ter. Il nostro HOG usa quattro orientazioni su nove
+
+Una proprietà del descrittore, non una prestazione: nessun numero di Fase 4 cambia, cambia
+come si leggono. Documento: [`hog-orientazioni.md`](hog-orientazioni.md) · dati:
+[`hog-orientazioni.csv`](hog-orientazioni.csv), [`hog-sfocatura.csv`](hog-sfocatura.csv)
+
+Su una maschera binaria il gradiente a differenze centrali ha componenti in {−1, 0, 1} e
+prende **solo quattro direzioni**: 0°, 45°, 90°, 135°. Misurato su tutte le 2.640 maschere:
+esattamente 4 angoli distinti. Delle 9 orientazioni di HOG ne vivono 4.
+
+| | Colonne sempre nulle |
+|---|---|
+| HOG grossolano (nel vettore) | 399 su 648 |
+| HOG fine (coseno di coppia, la feature più usata dalla RF) | **5.734 su 9.108** |
+
+Una sfocatura gaussiana di mezzo pixel prima di HOG riporta le orientazioni vive a 9 e le
+colonne vive del HOG grossolano da 233 a 530 (su 300 maschere). **Agisce sulla causa;
+l'effetto sulle prestazioni non è misurato** — è la proposta 5 del contesto.
 
 ---
 
@@ -439,9 +475,9 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 | …e sulle abili cinque fold non bastano a misurarlo | t appaiato 1,86 su 4 gradi di libertà | training | sezione 7 |
 | La PCA stimata una volta sola gonfiava la stima di CV | fra 0,0018 e 0,0093 di AUC, 0,0000 sul blocco senza HOG | training | `fase4-grid-search.csv` |
 | Un descrittore appreso non batte il nostro, a parità di tutto | tutti gli IC bootstrap contengono lo zero | validation | sezione 8bis |
-| La binarizzazione non elimina l'artefatto, lo nasconde | 0,501 con le statistiche di intensità, 0,657 con 512 dimensioni | tutte le 2.640 immagini | sezione 8 |
-| Il grigio porta la sessione di scansione | accuratezza 0,804 da una firma sola | idem | sezione 8 |
-| Spessore e pressione non sono il gruppo più contaminato | 0,599 contro 0,601 della geometria | idem | sezione 8 |
+| Sulle maschere binarie HOG usa 4 orientazioni su 9 | 4 angoli distinti su 2.640 maschere; 5.734 colonne su 9.108 sempre nulle nel HOG del coseno | tutte le 2.640 immagini | sezione 8ter |
+| Il grigio aggiunge capacità di predire l'etichetta da una firma sola | da +0,073 a +0,135 di accuratezza, stesso descrittore e dimensioni | training e validation | sezione 8 |
+| Un test sull'artefatto è valido solo con feature cieche alla forma | in CEDAR etichetta e sessione coincidono | — | sezione 8 |
 
 ---
 
@@ -469,6 +505,10 @@ conda run -n signature-verification python -m src.models_classic
 
 ```bash
 conda run -n signature-verification python -m src.protocol_check
+```
+
+```bash
+conda run -n signature-verification python -m src.hog_check
 ```
 
 ```bash

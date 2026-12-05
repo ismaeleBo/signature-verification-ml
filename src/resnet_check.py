@@ -21,26 +21,31 @@ La riga di riferimento `hog (Fase 4)` viene ricalcolata nello stesso run: se
 non coincide con results/fase4-validation.csv, il confronto non e' a parita' e
 il resto della tabella non si legge.
 
-DUE LIVELLI
+QUATTRO LIVELLI
 1. Pavimenti senza apprendimento: una soglia sul coseno. E' il confronto piu'
    pulito fra descrittori, perche' non c'e' nessun classificatore in mezzo.
 2. Modelli addestrati sul blocco `entrambe`, SVM e Random Forest, con la PCA
    stimata dentro ciascun fold come nella Fase 4 corretta.
-
-3. Bootstrap appaiato fra descrittori, a parita' di classificatore e
-   aggregazione: dice quali differenze sono affermabili su 11 firmatari.
+3. Bootstrap appaiato fra descrittori, sia per i pavimenti sia per i modelli
+   addestrati: dice quali differenze sono affermabili su 11 firmatari. Va
+   fatto su ENTRAMBI i livelli, altrimenti si verifica con rigore solo la
+   differenza che conviene a una delle due parti.
 4. Controllo sull'artefatto: il descrittore di UNA firma predice la sessione
    di scansione? Serve a separare "vede la scrittura" da "vede lo scanner",
    che il confronto fra descrittori da solo non distingue. Si misura su
-   entrambi i lati — i nostri quattro blocchi e le quattro varianti del
-   ResNet — perche' "il ResNet porta l'artefatto" senza sapere quanto ne
-   porti HOG non e' un confronto.
+   entrambi i lati, e A PARITA' DI DIMENSIONI: un classificatore con 512
+   colonne ha piu' occasioni di trovare la sessione di uno con 6,
+   indipendentemente da quanto il descrittore sia contaminato.
 
 Il livello 1 e' il confronto fra descrittori piu' pulito, il 3 dice cosa si
 puo' affermare, il 4 dice se un vantaggio e' reale o artefatto. Nessuna delle
 quattro tabelle da sola risponde alla domanda: vanno lette insieme.
 
-TUTTO SU VALIDATION. Il test resta chiuso fino alla Fase 6.
+INSIEMI. I livelli 1, 2 e 3 sono su VALIDATION. Il livello 4 caratterizza i
+descrittori e non valuta un sistema di verifica, quindi usa le immagini di
+training e validation insieme, 44 firmatari; i firmatari di TEST sono esclusi,
+perche' le sue conclusioni orientano il progetto della Fase 5 e il test resta
+chiuso fino alla Fase 6.
 
 Uso:
     python -m src.resnet_check
@@ -133,17 +138,85 @@ def confronto_bootstrap(D: dict, rif: dict, altri: dict[str, dict]) -> list[dict
                 sb = mc.decision_scores(*rif[nome], D["n_ref"], agg)
                 for c, m in conds.items():
                     r = mc.bootstrap_eer_diff(sa, sb, D["vy"], groups, m)
-                    rows.append({"descrittore": etichetta, "modello": nome,
-                                 "aggregazione": agg, "condizione": c,
-                                 "EER_resnet": r["EER"],
+                    rows.append({"livello": "addestrato", "descrittore": etichetta,
+                                 "modello": nome, "aggregazione": agg,
+                                 "condizione": c, "EER_resnet": r["EER"],
                                  "diff_vs_hog": r["diff"],
                                  "diff_ic95": json.dumps(r["diff_ic95"]),
-                                 "esclude_lo_zero":
-                                     "sì" if r["diff_ic95"][1] < 0 else "no"})
+                                 "esito": esito(r["diff_ic95"])})
     return rows
 
 
-def artefatto_per_descrittore(z, F_raw: dict, train_imgs: list[int]) -> list[dict]:
+def bootstrap_pavimenti(D: dict, F_raw: dict, Fs: dict[str, dict]) -> list[dict]:
+    """Bootstrap appaiato fra i COSENI: ResNet contro HOG, stessa aggregazione.
+
+    Senza questo, il livello 1 direbbe "il coseno del ResNet e' peggiore"
+    senza averlo verificato, mentre il livello 2 verifica con rigore la
+    differenza che va nell'altra direzione: un'asimmetria nel controllo che
+    favorirebbe una delle due conclusioni.
+    """
+    j = fe.PAIR_NAMES.index("hog_coseno")
+    groups = np.array([d.claimed_signer for d in D["val"]])
+    pos = D["vk"] == "positiva"
+    conds = {"combinata": None,
+             "pulita": pos | (D["vk"] == "negativa_casuale"),
+             "abili": pos | (D["vk"] == "negativa_abile"),
+             "densita_appaiata": D["gap"] <= np.quantile(D["gap"], 1 / 3)}
+    cos_hog = fe.pair_similarities(F_raw, D["va"], D["vb"])[:, j]
+    rows = []
+    for v, F in Fs.items():
+        cos_rn = fe.pair_similarities(F, D["va"], D["vb"])[:, j]
+        for agg in ("mean", "max"):
+            sa = np.array([mc.AGGREGATIONS[agg](r) for r in cos_rn.reshape(-1, D["n_ref"])])
+            sb = np.array([mc.AGGREGATIONS[agg](r) for r in cos_hog.reshape(-1, D["n_ref"])])
+            for c, m in conds.items():
+                r = mc.bootstrap_eer_diff(sa, sb, D["vy"], groups, m)
+                rows.append({"livello": "pavimento", "descrittore": f"resnet {v}",
+                             "modello": "soglia sul coseno", "aggregazione": agg,
+                             "condizione": c, "EER_resnet": r["EER"],
+                             "diff_vs_hog": r["diff"],
+                             "diff_ic95": json.dumps(r["diff_ic95"]),
+                             "esito": esito(r["diff_ic95"])})
+    return rows
+
+
+def esito(ic: list[float]) -> str:
+    """Quale dei due e' affermabilmente migliore, o nessuno."""
+    if ic[1] < 0:
+        return "resnet migliore"
+    if ic[0] > 0:
+        return "hog migliore"
+    return "non affermabile"
+
+
+def sessione(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
+             k: int | None) -> tuple[float, float, int]:
+    """Quanto bene UNA firma predice la sessione, con k dimensioni.
+
+    Stesso classificatore di src/artifact_check.py: Random Forest da 300
+    alberi, GroupKFold a 5 sui firmatari, il caso vale 0,500. Con `k` la
+    riduzione sta DENTRO la pipeline — scaler e PCA stimati sul solo fold di
+    addestramento — perche' stimarla prima su tutte le immagini sarebbe la
+    stessa fuga che la pull request #1 ha chiuso in Fase 4.
+    """
+    from sklearn.decomposition import PCA
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.metrics import accuracy_score, roc_auc_score
+    from sklearn.model_selection import GroupKFold, cross_val_predict
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    X = X[:, X.std(axis=0) > 0]                  # via le colonne costanti
+    rf = RandomForestClassifier(n_estimators=300, random_state=0, n_jobs=-1)
+    model = rf if k is None else Pipeline([
+        ("scaler", StandardScaler()), ("pca", PCA(k, random_state=0)), ("rf", rf)])
+    prob = cross_val_predict(model, X, y, groups=groups, cv=GroupKFold(n_splits=5),
+                             method="predict_proba", n_jobs=1)[:, 1]
+    return (accuracy_score(y, (prob >= 0.5).astype(int)), roc_auc_score(y, prob),
+            X.shape[1] if k is None else k)
+
+
+def artefatto_per_descrittore(z, F_raw: dict, split: dict) -> list[dict]:
     """Quanto artefatto di sessione porta CIASCUN descrittore?
 
     Il descrittore di una singola firma predice la SESSIONE di scansione?
@@ -161,31 +234,35 @@ def artefatto_per_descrittore(z, F_raw: dict, train_imgs: list[int]) -> list[dic
     si ripete la domanda su una rappresentazione molto piu' ricca.
     """
     man = ac.load_manifest()
-    y = np.array([1 if r["label"] == "forged" else 0 for r in man])
-    groups = np.array([int(r["signer"]) for r in man])
+    test = {int(t) for t in split["signers"]["test"]}
+    keep = np.array([int(r["signer"]) not in test for r in man])
+    y = np.array([1 if r["label"] == "forged" else 0 for r in man])[keep]
+    groups = np.array([int(r["signer"]) for r in man])[keep]
 
-    # i nostri descrittori, dal vettore per singola firma di Fase 4
     nomi_shape = [str(n) for n in F_raw["shape_names"]]
     hog_cols = [i for i, n in enumerate(nomi_shape) if n.startswith("hog_")]
     geo_cols = [i for i, n in enumerate(nomi_shape) if not n.startswith("hog_")]
-    F_pca = fe.compact(F_raw, train_imgs)
-    nomi_pca = [str(n) for n in F_pca["shape_names"]]
-    pca_cols = [i for i, n in enumerate(nomi_pca) if n.startswith("hog_pc_")]
-
     blocchi = [
-        ("nostro: hog (648)", F_raw["shape"][:, hog_cols]),
-        ("nostro: hog PCA (32)", F_pca["shape"][:, pca_cols]),
-        ("nostro: geometria (58)", F_raw["shape"][:, geo_cols]),
-        ("nostro: spessore_pressione (6)", F_raw["ink"]),
-    ]
-    blocchi += [(f"resnet {v} (512)", z[v]) for v in z.files]
+        ("nostro: hog", F_raw["shape"][:, hog_cols]),
+        ("nostro: geometria", F_raw["shape"][:, geo_cols]),
+        ("nostro: spessore_pressione", F_raw["ink"]),
+    ] + [(f"resnet {v}", z[v]) for v in z.files]
 
     out = []
     for etichetta, X in blocchi:
-        nomi = [f"d{k}" for k in range(X.shape[1])]
-        r = ac.evaluate(np.asarray(X, dtype=np.float64), y, groups, nomi, etichetta)
-        out.append({"descrittore": etichetta, "n_feature": r["n_feature"],
-                    "accuratezza": r["accuracy"], "auc": r["auc"]})
+        X = np.asarray(X, dtype=np.float64)[keep]
+        utili = int((X.std(axis=0) > 0).sum())
+        for k in (None, 32, 6):
+            if k is not None and k >= utili:
+                continue                       # non si riduce a piu' di quanto c'e'
+            acc, auc, d = sessione(X, y, groups, k)
+            out.append({"descrittore": etichetta,
+                        "dimensioni_originali": X.shape[1],
+                        "dimensioni_non_costanti": utili,
+                        "dimensioni_usate": d,
+                        "riduzione": "nessuna" if k is None else f"PCA a {k}",
+                        "accuratezza": round(acc, 4), "auc": round(auc, 4),
+                        "firmatari": len(set(groups)), "immagini": int(keep.sum())})
     return out
 
 
@@ -252,18 +329,19 @@ def main() -> None:
 
     # ---- livello 3: la differenza e' affermabile? ----
     print("\nbootstrap appaiato sui firmatari: ResNet contro HOG, stesso classificatore")
-    boot = confronto_bootstrap(D, rif, altri)
+    boot = bootstrap_pavimenti(D, F_raw, Fs) + confronto_bootstrap(D, rif, altri)
     tabella([r for r in boot if r["condizione"] in ("combinata", "abili")],
-            ("descrittore", "modello", "aggregazione", "condizione",
-             "diff_vs_hog", "diff_ic95", "esclude_lo_zero"))
+            ("descrittore", "livello", "modello", "aggregazione", "condizione",
+             "diff_vs_hog", "diff_ic95", "esito"))
     mc.write_csv(boot, RESULTS / "resnet-congelato-bootstrap.csv")
     print(f"scritto {RESULTS / 'resnet-congelato-bootstrap.csv'}  ({len(boot)} righe)")
 
     # ---- livello 4: il vantaggio del grigio e' scrittura o scanner? ----
     print("\nl'embedding di UNA firma predice la sessione di scansione?"
           "  (il caso vale 0,500)")
-    art = artefatto_per_descrittore(z, F_raw, train_imgs)
-    tabella(art, ("descrittore", "n_feature", "accuratezza", "auc"))
+    art = artefatto_per_descrittore(z, F_raw, split)
+    tabella(art, ("descrittore", "riduzione", "dimensioni_usate",
+                  "accuratezza", "auc"))
     mc.write_csv(art, RESULTS / "resnet-artefatto.csv")
     print(f"scritto {RESULTS / 'resnet-artefatto.csv'}  ({len(art)} righe)")
 

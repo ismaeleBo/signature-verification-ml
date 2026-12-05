@@ -26,13 +26,20 @@ Il caso vale 0,500. **Un singolo numero — la luminosità media dell'immagine �
 autentiche da falsificate al 97,3%.** Su CEDAR grezzo si può "risolvere" il problema
 senza guardare la scrittura.
 
-> **Qualificazione del 2026-12-04.** La riga `bin` della tabella per stadio, qui sotto,
-> dà 0,501 — il caso esatto — e l'avevamo letta come "artefatto eliminato". È vero per
-> queste dieci statistiche globali di intensità, **non in assoluto**: un descrittore
-> appreso da 512 dimensioni, sulle *stesse* maschere binarie, risale a **0,657**. Misura e
-> discussione in [`resnet-congelato.md`](resnet-congelato.md) §livello 4. La decisione di
-> usare la binaria come rappresentazione principale resta corretta e ne esce rafforzata:
-> sul grigio lo stesso descrittore arriva a 0,804.
+> **Una qualificazione aggiunta e poi ritirata.** Il 2026-12-04 avevamo scritto qui che
+> la binarizzazione **non** elimina l'artefatto, perché un ResNet sulle *stesse* maschere
+> binarie predice l'etichetta da una firma sola al 65,7%. Il 2026-12-05, rileggendo
+> l'esperimento, la conclusione è risultata sbagliata: quel ResNet **vede la forma**, e in
+> CEDAR una feature di forma può predire autentica/falsificata vedendo i tratti della
+> falsificazione, non lo scanner. Il test di questa pagina è valido proprio perché le sue
+> feature sono **cieche alla forma per costruzione** — invarianti a ogni permutazione dei
+> pixel — e quindi un'accuratezza sopra il caso non può venire dalla scrittura. Il test
+> col ResNet non ha quel requisito, e non separa le due cause.
+>
+> Resta quindi la lettura originale, con la precisione che il requisito impone: **sulle
+> immagini binarizzate l'artefatto è invisibile alle statistiche globali di intensità**.
+> Se sopravviva nella forma del tratto, con CEDAR non si può sapere. Percorso completo in
+> [`resnet-congelato.md`](resnet-congelato.md), sezione *Il percorso*.
 
 Fonte: [`artefatto-sottoinsiemi.csv`](artefatto-sottoinsiemi.csv), prodotto da
 [`src/artifact_check.py`](../src/artifact_check.py) insieme alla tabella per stadio più
