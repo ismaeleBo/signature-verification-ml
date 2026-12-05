@@ -22,45 +22,35 @@ prima versione il livello 4 usava anche il test: è uno dei problemi corretti.
 
 L'analisi delle importanze di Fase 4 aveva misurato una cosa strana: HOG **dentro** il
 vettore di coppia conta quasi niente (calo di AUC 0,017 per la SVM, 0,004 per la Random
-Forest), mentre il **coseno** di HOG è la feature singola più usata dalla RF. Lo stesso
-descrittore, passato al modello in due modi diversi, una volta è inutile e una volta è la
-cosa più importante.
+Forest), mentre il **coseno** di HOG è la feature singola più usata dalla RF. Il coseno usa il HOG fine (9.108 colonne); le differenze assolute usano il HOG
+grossolano (648 colonne) ridotto a 32 componenti. Il confronto della Fase 4 cambia
+insieme risoluzione, compressione e funzione di coppia.
 
 Da lì due ipotesi, che portano a lavori diversi:
 
-- **A** — il limite è il *modo di confrontare*: `|f_a − f_b|` componente per componente
-  è adatto a poche feature interpretabili e distrugge un descrittore denso. Si affronta
-  facendo imparare al modello anche il confronto, cioè con la CNN della Fase 5.
-- **B** — il limite è il *descrittore*: HOG, scritto a mano, non descrive bene queste
-  firme. Si affronta con una rappresentazione migliore.
+- **A** — un confronto appreso potrebbe sfruttare meglio le relazioni fra le due firme.
+- **B** — una rappresentazione diversa potrebbe migliorare la verifica anche mantenendo
+  la stessa famiglia di classificatori.
 
-Questo esperimento prova **B**, perché costa mezza giornata invece di una fase intera: si
-sostituisce HOG con l'embedding di un ResNet-18 pre-addestrato su ImageNet, a pesi
-congelati, e si guarda se qualcosa migliora **a parità di tutto il resto**.
+L'esperimento affronta B sostituendo HOG con una ResNet-18 congelata su ImageNet.
+Il controllo separato sulla funzione di coppia usa lo [stesso HOG per entrambi i modelli](hog-orientazioni.md#confronti-appaiati-su-validation).
 
 ## In sintesi
 
-1. **A parità stretta nessuna differenza è affermabile, in nessuna delle due direzioni.**
-   Con la maschera binaria, cioè la stessa immagine che vede HOG, il bootstrap dà "non
-   affermabile" in **tutti e 32** i confronti: come distanza senza apprendimento (due
-   varianti binarie) e dentro il modello addestrato (SVM e Random Forest), in tutte e
-   quattro le condizioni.
-   L'ipotesi B non è dimostrata.
-2. **Sul grigio la SVM è affermabilmente migliore, ma non per una descrizione migliore
-   della scrittura.** Quattro confronti su 64 escludono lo zero, tutti con la SVM sul
-   grigio, fino a −0,068 di EER sulle abili. Tre fatti insieme impediscono di leggerli come
-   un descrittore migliore: la variante è stata **scelta** come la migliore sugli stessi
-   firmatari su cui poi è stata misurata; il vantaggio compare **solo** nelle condizioni
-   che contengono falsificazioni, non in quella pulita; e il grigio aggiunge l'intensità,
-   il canale che in Fase 1 da solo, con feature cieche alla forma, prediceva l'etichetta
-   allo 0,729. **Il grigio non va usato.**
+1. Sulla maschera nativa tutti i **24 intervalli** della differenza di EER includono
+   lo zero. Lo stesso accade negli 8 confronti aggiuntivi con il coseno su `bin_224`.
+   Sulle abili, per la SVM/media nativa, la stima è −4,43 punti di EER con IC 95%
+   da −8,85 a +0,24. Con 11 firmatari resta compatibile anche un vantaggio rilevante.
+2. Quattro intervalli nominali al 95% su 64 escludono lo zero, tutti per la SVM
+   su grigio. La variante è stata selezionata sugli stessi firmatari. Il risultato è
+   esplorativo e il dataset lascia indeterminata l'origine del segnale aggiuntivo.
 3. **Il test "una firma predice la sessione?" non misura l'artefatto per i descrittori di
    forma.** In CEDAR l'etichetta coincide con la sessione di scansione, quindi una feature
    di forma che predice autentica/falsificata può vedere lo scanner **oppure** i tratti
    della falsificazione — esitazioni, proporzioni sbagliate — e i due non si separano. Il
-   test di Fase 1 era valido perché le sue feature erano **cieche alla forma per
-   costruzione**; la prima versione di questo documento ha dimenticato quel requisito e ne
-   ha tratto due conclusioni sbagliate, ora ritirate.
+   test di Fase 1 distingue i due casi. Negli originali i percentili cadono sullo sfondo
+   e indicano un effetto di acquisizione. Nel grigio preprocessato l'intensità del tratto
+   può riflettere sia l'acquisizione sia il modo di scrivere.
 4. **Una misura pulita il livello 4 la dà comunque**: a parità di descrittore e di
    dimensioni, passare dalla maschera binaria al grigio aggiunge **da 7 a 14 punti** di
    accuratezza nel predire l'etichetta. È il contributo dell'intensità, ed è coerente con la
@@ -69,10 +59,9 @@ congelati, e si guarda se qualcosa migliora **a parità di tutto il resto**.
    gradiente prende solo quattro direzioni. Lo abbiamo scoperto rileggendo questo
    esperimento: [`hog-orientazioni.md`](hog-orientazioni.md).
 
-**Per la Fase 5**: la CNN non si può giustificare con "ci serve una rappresentazione
-migliore", perché l'abbiamo provato e non è dimostrato. L'ipotesi A non è stata toccata da
-questo esperimento, né a favore né contro. E resta un vincolo: addestrarla sulla
-**binaria**.
+**Per la Fase 5** manteniamo la binaria come ingresso. La CNN permetterà di verificare
+se una rappresentazione e una funzione di confronto apprese insieme migliorino la
+verifica, usando le stesse decisioni delle baseline.
 
 ## Il percorso
 
@@ -119,11 +108,17 @@ Corretto il confondimento, il livello 4 ha dato numeri nuovi, e guardandoli è e
 problema più profondo dei sette, che nessuna correzione del codice poteva sistemare: **il
 test, per i descrittori di forma, non misura quello che credevamo**.
 
-In Fase 1 il test era progettato con un requisito esplicito, scritto nella docstring di
-[`src/artifact_check.py`](../src/artifact_check.py): feature "deliberatamente cieche alla
-forma", statistiche "invarianti a ogni permutazione dei pixel: per costruzione non possono
-descrivere la scrittura". Solo così un'accuratezza sopra il caso è attribuibile allo
-scanner.
+In Fase 1 le statistiche d'intensità ignorano la disposizione dei pixel.
+Negli **originali**, la sola media raggiunge 0,9731 di accuratezza. Tra le feature
+più importanti ci sono p25, p50, p75 e p95. L'inchiostro occupa al massimo il 10,4%
+dei pixel (mediana 3,3%), perciò quei percentili cadono nello sfondo, salvo eventuali
+aloni attorno al tratto che non abbiamo misurato. Il segnale dello sfondo sostiene
+l'attribuzione all'acquisizione. I dati lasciano aperto il contributo relativo di
+scanner e carta. Fonte: [diagnosi sugli originali](artefatto-sottoinsiemi.csv).
+
+Nel **grigio preprocessato**, il fondo è rimosso e le statistiche d'intensità
+raggiungono 0,729. Qui anche il modo di tracciare la firma, per esempio la pressione,
+può contribuire alla predizione. Fonte: [diagnosi per stadio](artefatto-acquisizione.csv).
 
 Il livello 4 ha applicato lo stesso test a HOG, alla geometria e a un ResNet, che la forma
 la descrivono eccome. E in CEDAR, dove l'etichetta coincide con la sessione, una feature di
@@ -140,11 +135,34 @@ le due cause con un test su una firma sola.**
 | a parità stretta il ResNet non batte HOG in modo affermabile | **confermata**, e rafforzata: ora vale anche come distanza |
 | il coseno del ResNet è peggiore di quello di HOG, "e non di poco" | **ritirata**: non affermabile |
 | il ResNet perde come distanza e vince come feature, e questo rafforza l'ipotesi A | **ritirata**: entrambe le metà non sono affermabili |
-| il vantaggio del grigio non è una descrizione migliore della scrittura, quindi il grigio non va usato | **confermata**, con motivazione corretta: selezione, condizioni, canale dell'intensità |
+| il vantaggio del grigio non è una descrizione migliore della scrittura, quindi il grigio non va usato | **attribuzione ritirata**; resta la scelta della binaria perché l'origine del segnale è ambigua |
 | la binarizzazione non elimina l'artefatto come credevamo in Fase 1 | **ritirata**: il test non separa scanner e tratti della falsificazione |
 | i nostri descrittori sono più robusti di quello appreso | **ritirata**: non è una misura di robustezza |
-| spessore e pressione non sono il gruppo più contaminato | **rovesciata e poi ritirata**: a parità di dimensioni sono il nostro blocco più predittivo dell'etichetta, ma per lo stesso motivo non si può dire che sia contaminazione |
-| la riduzione di HOG a 32 componenti riduce l'esposizione all'artefatto | **ritirata**: era il confondimento; a parità di trattamento, 0,612 contro 0,609 |
+| spessore e pressione non sono il gruppo più contaminato | **rovesciata e poi ritirata**: nella prima revisione, a parità di dimensioni, risultavano il nostro blocco più predittivo dell'etichetta, ma per lo stesso motivo non si può dire che sia contaminazione. Nella seconda revisione anche l'ordinamento è solo descrittivo: lo scarto con HOG, circa 2 punti, è dello stesso ordine della variabilità fra Mac e Linux |
+| la riduzione di HOG a 32 componenti riduce l'esposizione all'artefatto | **ritirata**: era il confondimento; a parità di trattamento, 0,612 contro 0,609 nella prima revisione, 0,6122 contro 0,6075 con il filtro delle colonne costanti stimato dentro ogni fold |
+
+### Seconda revisione, 5 dicembre
+
+1. **Angoli di HOG.** Il conteggio pubblicato per le maschere sfocate si fermava
+   dopo le prime immagini, appena l'insieme raggiungeva almeno 1.000 valori.
+   Il nuovo conteggio include tutte le 300 maschere.
+2. **Peso dei gradienti.** La «quota dei voti» assegnava peso uno a ogni pixel.
+   In HOG la magnitudine contribuisce al voto: ora il CSV indica entrambe le quote.
+3. **Confronto sulle abili.** I consolidati confrontavano SVM/media con RF/massimo,
+   e usavano due aggregazioni per il coseno. Ora ogni colonna usa la stessa
+   configurazione per tutti i descrittori.
+4. **Ipotesi sul confronto.** Coseno e differenze assolute sembravano due usi
+   dello stesso HOG. Cambiavano anche risoluzione e PCA. Abbiamo quindi aggiunto
+   [un confronto sullo stesso HOG PCA32](hog-orientazioni.md#confronti-appaiati-su-validation).
+5. **Parità binaria.** I 32 confronti includevano il resize a 224 × 224, che altera
+   proporzioni e valori ai bordi. Ora riportiamo 24 confronti nativi e 8 con resize.
+
+Il filtro delle colonne costanti viene stimato dentro ogni fold. Ripetendo il livello 4
+su Mac con gli stessi embedding MPS, le righe ResNet e spessore/pressione conservano le
+accuratezze originali. HOG e geometria senza PCA variano rispettivamente di −0,19 e
++0,24 punti percentuali. Con lo stesso codice e le stesse versioni delle librerie,
+Linux/CPU e Mac/MPS differiscono fino a circa 2 punti (0,7415 contro 0,7614 per
+`gray_224` senza PCA). Questi due ambienti differiscono per piattaforma e backend.
 
 ## Come si ottiene la parità
 
@@ -166,8 +184,8 @@ quattro condizioni di valutazione.
 > **Il controllo di parità.** La riga `hog (Fase 4)` non è copiata da
 > `fase4-validation.csv`: è **ricalcolata nello stesso run**, e coincide su tutte le
 > metriche — EER 0,0857 / 0,0086 / 0,1333 / 0,1259 per la RF con aggregazione massimo, AUC
-> in cross validation 0,8999 per la SVM e 0,9109 per la RF. Verificato a ogni esecuzione,
-> l'ultima il 2026-12-05.
+> in cross validation 0,8999 per la SVM e 0,9109 per la RF. Lo script controlla ora le nove metriche di validation per ciascuna delle sei righe HOG
+> (coseno, SVM, RF con media e massimo) prima di pubblicare i CSV del confronto.
 
 ## Le quattro varianti di ingresso
 
@@ -176,7 +194,7 @@ La scelta dell'ingresso non è ovvia e non volevamo deciderla a intuito:
 | Variante | Ingresso | A parità con HOG? |
 |---|---|---|
 | `bin_nativo` | maschera binaria centrata, tela 192 × 384 | **sì**: la stessa immagine |
-| `bin_224` | la stessa, riscalata a 224 × 224, la scala di ImageNet | sì, a meno della scala |
+| `bin_224` | la stessa, riscalata a 224 × 224, la scala di ImageNet | ingresso diverso: cambia il rapporto di aspetto e l'interpolazione introduce livelli intermedi |
 | `gray_nativo` | grigio normalizzato, centrato con lo **stesso** spostamento | no: più informazione |
 | `gray_224` | lo stesso, riscalato | no |
 
@@ -235,8 +253,8 @@ PCA stimata dentro ciascun fold. Fonte: righe `addestrato` di
 | resnet `gray_nativo` | rf | mean | 0,0823 | 0,0000 | 0,1185 | 0,1177 | 0,9794 |
 | resnet `gray_nativo` | rf | max | 0,0857 | 0,0000 | 0,1333 | 0,1058 | 0,9786 |
 
-Qui i punti stimati vanno tutti nella direzione del ResNet: 0,1142 contro 0,1333 sulle
-abili, 0,0719 contro 0,0857 in combinata. **Non sono affermabili** (livello 3). Le AUC
+Per SVM/media, ResNet binario nativo e HOG danno rispettivamente 0,1142 e 0,1585 sulle
+abili, 0,0719 e 0,0961 in combinata. **Non sono affermabili** (livello 3). Le AUC
 stimate in cross validation salgono nello stesso ordine — 0,8999 → 0,9048 → 0,9189 per la
 SVM, 0,9109 → 0,9135 → 0,9223 per la RF — e con il ResNet la grid search sceglie una
 regolarizzazione più forte, `C = 0,01` sulla binaria e `C = 0,1` sul grigio contro `C = 1,0`
@@ -267,7 +285,7 @@ A parità stretta, `bin_nativo`, le righe sulle abili:
 | addestrato | rf | mean | −0,0190 | [−0,0676; +0,0171] | non affermabile |
 | addestrato | rf | max | −0,0148 | [−0,0509; +0,0110] | non affermabile |
 
-Le quattro righe affermabili sono tutte SVM sul grigio:
+Le quattro righe con IC nominale che esclude lo zero sono tutte SVM sul grigio:
 
 | Agg. | Condizione | Diff. di EER | IC 95% |
 |---|---|---|---|
@@ -289,6 +307,11 @@ solo, a dire che è artefatto.
 
 ## Livello 4 — una firma sola predice l'etichetta?
 
+Riesecuzione su Mac arm64 con gli embedding estratti via MPS, usando le versioni
+delle librerie del progetto. Il filtro delle colonne costanti viene stimato in
+ciascun training fold prima della riduzione. Per replicare questa tabella, dopo
+l'estrazione degli embedding, eseguire `python -m src.resnet_check --solo-livello-4`.
+
 Il test di [`src/artifact_check.py`](../src/artifact_check.py) — Random Forest da 300
 alberi in GroupKFold a 5 sui firmatari, il caso vale **0,500** — applicato ai descrittori
 invece che alle statistiche di intensità. Nessuna coppia: da **una** firma si deve indovinare
@@ -299,15 +322,15 @@ PCA dentro la pipeline, così da confrontarli a parità di dimensioni. Fonte:
 
 | Descrittore | Tutte le dimensioni | A 32 componenti | A 6 componenti |
 |---|---|---|---|
-| nostro: geometria | 0,6032 (55) | 0,5677 | **0,5331** |
-| nostro: hog | 0,6094 (249) | 0,6122 | 0,5701 |
+| nostro: geometria | 0,6056 (53–55) | 0,5677 | 0,5331 |
+| nostro: hog | 0,6075 (247–249) | 0,6122 | 0,5710 |
 | nostro: spessore e pressione | 0,5914 (6) | — | 0,5914 |
 | resnet `bin_224` | 0,6567 (512) | 0,6373 | 0,5767 |
 | resnet `bin_nativo` | 0,6695 (512) | 0,6615 | 0,6193 |
 | resnet `gray_224` | 0,7614 (512) | 0,7188 | 0,5900 |
-| resnet `gray_nativo` | **0,8049** (512) | 0,7732 | 0,6927 |
+| resnet `gray_nativo` | 0,8049 (512) | 0,7732 | 0,6927 |
 
-*Accuratezza. Fra parentesi le dimensioni non costanti. Le AUC sono nel CSV.*
+*Accuratezza. Fra parentesi le dimensioni effettivamente usate nei cinque training fold. Le AUC sono nel CSV.*
 
 **Tutti i descrittori predicono l'etichetta sopra il caso**, da 0,533 a 0,805.
 
@@ -319,9 +342,9 @@ forma è identica perché la geometria del centraggio è la stessa.
 
 | Dimensioni | `bin_nativo` | `gray_nativo` | Differenza |
 |---|---|---|---|
-| 512 | 0,6695 | 0,8049 | **+0,135** |
-| 32 | 0,6615 | 0,7732 | **+0,112** |
-| 6 | 0,6193 | 0,6927 | **+0,073** |
+| 512 | 0,6695 | 0,8049 | **+0,1354** |
+| 32 | 0,6615 | 0,7732 | **+0,1117** |
+| 6 | 0,6193 | 0,6927 | **+0,0734** |
 
 L'intensità dentro il tratto aggiunge da 7 a 14 punti. È coerente con la Fase 1, dove
 statistiche di intensità cieche alla forma predicevano l'etichetta allo 0,729 sulle immagini
@@ -342,34 +365,26 @@ massima varianza, non quelle più legate all'etichetta: "geometria a 6 component
 direzioni più variabili della geometria, non le 6 più informative. Un'altra riduzione
 potrebbe dare un altro ordinamento.
 
-Fatte queste riserve, c'è un'osservazione che va registrata perché cambia la lettura della
-Fase 4: **a parità di dimensioni, spessore e pressione è il nostro blocco più predittivo
-dell'etichetta da una firma sola** — 0,591 contro 0,570 di HOG e 0,533 della geometria a 6
-componenti. La prima versione diceva il contrario. Pressione e spessore sono plausibilmente
-diversi fra chi scrive la propria firma e chi ne imita una lentamente, quindi non è detto
-che sia un difetto; ma è il gruppo più importante del nostro miglior modello, e da una firma
-sola è anche quello che più si avvicina a dire "questa è falsa" senza guardare il
-riferimento.
+A sei dimensioni sul Mac, spessore e pressione raggiungono 0,5914 e HOG 0,5710.
+Lo scarto di circa due punti è dello stesso ordine della variabilità osservata
+tra piattaforme nel livello 4. Riportiamo quindi l'ordinamento come descrittivo
+di questo run e di questa riduzione.
 
 ## Che cosa cambia per la Fase 5
 
-- **L'ipotesi B è provata e non dimostrata.** Un descrittore appreso, a parità di
-  immagine, classificatore, fold e aggregazione, non batte il nostro HOG in modo
-  affermabile, e non ne è battuto. La CNN non si può giustificare con "ci serve una
-  rappresentazione migliore".
-- **L'ipotesi A non è toccata.** Questo esperimento non la sostiene e non la smentisce.
-  Resta l'argomento della Fase 4: il coseno di HOG funziona, `|f_a − f_b|` sulle sue
-  componenti no.
-- **La rete va addestrata sulla binaria.** Il grigio aggiunge 7–14 punti di capacità di
-  predire l'etichetta da una firma sola, e nel confronto a coppie l'unico vantaggio
-  affermabile è comparso lì, solo con le falsificazioni.
+- **Descrittore.** I 24 IC sulla binaria nativa includono zero. Il risultato riguarda
+  la ResNet-18 congelata su ImageNet e lo split 42.
+- **Funzione di coppia.** Il confronto a rappresentazione fissa è riportato in
+  [HOG e funzioni di coppia](hog-orientazioni.md#confronti-appaiati-su-validation).
+- **Ingresso della CNN.** Manteniamo la binaria. Il grigio è predittivo dell'etichetta
+  da una singola firma e l'origine del segnale rimane ambigua.
 - **Il controllo valido non è "l'embedding predice la sessione?".** La prima versione lo
   raccomandava per la CNN: per una rete che vede la forma non distingue scanner e
   falsificazione. Il controllo che regge è riportare come numero principale la **condizione
   pulita**, dove entrambe le immagini sono autentiche e la sessione non può agire, accanto
   alle altre.
-- **Prima della CNN c'è un difetto noto nel nostro HOG**: quattro orientazioni su nove. È
-  la proposta 5 del contesto.
+- **Sfocatura prima di HOG.** Il controllo sul coseno a σ=0,5 lascia aperto il vantaggio in EER.
+  La baseline della Fase 4 conserva σ=0.
 
 ## Limiti, e cosa non si può concludere
 

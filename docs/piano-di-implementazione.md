@@ -200,14 +200,12 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 > il 2026-12-05 ([`../results/resnet-congelato.md`](../results/resnet-congelato.md)).
 > **Primo: la rete va addestrata sulla binaria, non sul grigio.** A parità di descrittore e
 > dimensioni il grigio aggiunge da 7 a 14 punti di capacità di predire l'etichetta da una
-> firma sola, e nel confronto a coppie l'unico vantaggio affermabile è comparso lì, solo
-> nelle condizioni con falsificazioni.
+> firma sola. Nel confronto a coppie i quattro IC nominali che escludono zero riguardano
+> la SVM sul grigio nelle condizioni con falsificazioni. La variante è stata scelta su validation.
 > **Secondo: la Fase 5 non si giustifica con "ci serve una rappresentazione migliore".**
 > Quell'ipotesi è stata provata a parità di tutto il resto e non ha dato un vantaggio
-> affermabile in nessuna direzione. L'altra ipotesi — il limite è nel **modo di
-> confrontare**, che la rete a due rami impara da sé — resta in piedi con l'argomento della
-> Fase 4, ma questo esperimento non la sostiene: la versione del 2026-12-04 di questo
-> riquadro diceva il contrario, sulla base di due differenze non affermabili.
+> affermabile in nessuna direzione. La capacità di imparare il confronto resta una domanda aperta.
+> L'importanza dei due usi di HOG cambia anche con risoluzione e PCA.
 > **Terzo: il controllo sull'artefatto è la condizione pulita.** La versione del
 > 2026-12-04 raccomandava di chiedere se l'embedding della CNN predice la sessione da una
 > firma sola. Per una rete che vede la forma quel test non separa lo scanner dai tratti

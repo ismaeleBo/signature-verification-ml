@@ -1,5 +1,5 @@
-sigma,orientazioni_vive,angoli_distinti_osservati,quota_voti_nelle_4_classi,colonne_hog_grossolano_vive,colonne_hog_grossolano_totali,immagini
-0.0,4,4,1.0,233,648,300
-0.5,9,1857,0.7672,530,648,300
-1.0,9,7452,0.5841,551,648,300
-2.0,9,13508,0.5053,554,648,300
+sigma,orientazioni_vive,angoli_distinti_al_millesimo,quota_pixel_nelle_4_classi,quota_magnitudine_nelle_4_classi,colonne_hog_grossolano_vive,colonne_hog_grossolano_totali,immagini
+0.0,4,4,1.0,1.0,233,648,300
+0.5,9,42182,0.7672,0.7313,530,648,300
+1.0,9,178526,0.5841,0.4723,551,648,300
+2.0,9,179998,0.5053,0.455,554,648,300
