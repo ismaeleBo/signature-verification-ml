@@ -1,4 +1,11 @@
-"""Due confronti appaiati HOG su validation, con configurazioni fissate prima del run."""
+"""Due confronti appaiati HOG su validation, con configurazioni prefissate.
+
+Sigma 0,5 e' il primo livello della diagnosi che popola nove orientazioni.
+La SVM lineare con C=1 riprende la configurazione HOG della Fase 4 e resta
+fissa per entrambe le rappresentazioni di coppia. Il secondo coseno usa
+coordinate centrate dalla PCA del training, a differenza di hog_coseno
+della Fase 4, che usa il vettore HOG fine senza PCA.
+"""
 import json
 
 import numpy as np
@@ -6,7 +13,7 @@ from scipy import ndimage
 from skimage.feature import hog
 
 from src import features as fe, models_classic as mc
-from src.evaluation import bootstrap_eer_diff, eer
+from src.evaluation import bootstrap_eer_diff, eer, validation_masks
 
 
 def coseni(z, a, b):
@@ -22,9 +29,7 @@ def coseni(z, a, b):
 def confronta(nome, riferimento, alternativa, D):
     gruppi = np.array([d.claimed_signer for d in D["val"]])
     righe = []
-    for condizione in ("combinata", "negativa_abile", "negativa_casuale"):
-        mask = np.ones(len(gruppi), dtype=bool) if condizione == "combinata" else (
-            (D["vk"] == "positiva") | (D["vk"] == condizione))
+    for condizione, mask in validation_masks(D["vk"], D["gap"]).items():
         stima = bootstrap_eer_diff(alternativa, riferimento, D["vy"], gruppi, mask)
         righe.append({"confronto": nome, "condizione": condizione,
                       "EER_riferimento": round(eer(riferimento[mask], D["vy"][mask])[0], 4),
@@ -43,7 +48,7 @@ def main():
     # Solo le firme necessarie alle decisioni di validation.
     ids, inverse = np.unique(np.concatenate([a, b]), return_inverse=True)
     va, vb = np.split(inverse, 2)
-    masks = np.load("data/processed/images_bin.npy", mmap_mode="r")
+    masks = np.load(fe.PROC / "images_bin.npy", mmap_mode="r")
     sfocato = []
     for i in ids:
         mask, _ = fe.center_on_centroid(masks[i] > 127)

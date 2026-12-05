@@ -3,6 +3,12 @@
 Proposta 1 di docs/contesto-progetto.md. Risponde a una domanda sola: la
 nostra rappresentazione e' il collo di bottiglia della Fase 4?
 
+La motivazione iniziale attribuiva la diversa importanza di coseno e differenze
+alla funzione di coppia. Il coseno usa HOG fine e le differenze HOG grossolano
+con PCA: la sostituzione con ResNet valuta la pipeline nel suo complesso.
+Inoltre, bin_224 cambia le proporzioni e interpola i pixel; la parita' stretta
+vale per bin_nativo. Il livello 4 stima il filtro delle costanti in ogni fold.
+
 COME SI OTTIENE LA PARITA'
 Non si riscrive la Fase 4: si sostituisce il descrittore dentro la stessa
 catena. Da `src/features.py` si prende il dizionario di feature e se ne fa una

@@ -260,6 +260,16 @@ def plot_far_frr(scores, labels, thr, title: str, path: Path) -> None:
 VAL_CONDITIONS = ("combinata", "pulita", "abili", "densita_appaiata")
 
 
+def validation_masks(kinds: np.ndarray, density_gap: np.ndarray) -> dict[str, np.ndarray]:
+    pos = kinds == "positiva"
+    return {
+        "combinata": np.ones(len(kinds), dtype=bool),
+        "pulita": pos | (kinds == "negativa_casuale"),
+        "abili": pos | (kinds == "negativa_abile"),
+        "densita_appaiata": density_gap <= np.quantile(density_gap, 1 / 3),
+    }
+
+
 def val_report(scores: np.ndarray, labels: np.ndarray, kinds: np.ndarray,
                density_gap: np.ndarray) -> dict:
     """EER e AUC per condizione, sul solo validation. Nessuna soglia.
@@ -275,13 +285,7 @@ def val_report(scores: np.ndarray, labels: np.ndarray, kinds: np.ndarray,
       abili              positive contro falsificazioni: sessioni diverse
       densita_appaiata   il terzile con il minimo divario di inchiostro
     """
-    pos = kinds == "positiva"
-    masks = {
-        "combinata": np.ones(len(labels), dtype=bool),
-        "pulita": pos | (kinds == "negativa_casuale"),
-        "abili": pos | (kinds == "negativa_abile"),
-        "densita_appaiata": density_gap <= np.quantile(density_gap, 1 / 3),
-    }
+    masks = validation_masks(kinds, density_gap)
     out = {}
     for c, m in masks.items():
         out[f"EER_{c}"] = round(eer(scores[m], labels[m])[0], 4)

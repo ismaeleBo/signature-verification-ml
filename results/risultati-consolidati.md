@@ -363,10 +363,9 @@ dimensioni, stessa forma, e passare dalla binaria al grigio aggiunge **da 6 a 13
 È coerente con la tabella 8 (0,729 sul grigio con feature cieche alla forma), ed è il motivo
 per tenere la pipeline binaria.
 
-Da registrare, con la riserva detta sopra: a parità di dimensioni **spessore e pressione
-sono il nostro blocco più predittivo dell'etichetta da una firma sola** (0,5942 contro 0,5720
-e 0,5237). Pressione e spessore possono differire davvero fra chi firma e chi imita
-lentamente: non è detto che sia un difetto.
+Nel confronto a sei dimensioni, lo scarto tra spessore e pressione e HOG è
+dello stesso ordine della variabilità osservata tra Mac e Linux (circa due
+punti di accuratezza). L'ordinamento descrive questa configurazione.
 
 ---
 
@@ -411,7 +410,7 @@ esattamente 4 angoli distinti. Delle 9 orientazioni di HOG ne vivono 4.
 | HOG fine (coseno di coppia, la feature più usata dalla RF) | **5.734 su 9.108** |
 
 Una sfocatura gaussiana di mezzo pixel prima di HOG riporta le orientazioni vive a 9 e le
-colonne vive del HOG grossolano da 233 a 530 (su 300 maschere). Sul coseno/max gli IC della differenza di EER includono zero in tutte e tre le condizioni esaminate. [Confronti appaiati](hog-confronti-validation.csv).
+colonne vive del HOG grossolano da 233 a 530 (su 300 maschere). Sul coseno/max gli IC della differenza di EER includono zero in tutte e quattro le condizioni esaminate. [Confronti appaiati](hog-confronti-validation.csv).
 
 ---
 

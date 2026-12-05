@@ -80,6 +80,15 @@ Già con σ = 0,5 — mezzo pixel — tutte e nove le orientazioni si popolano e
 passano da 233 a 530. *Il 233 è sul campione di 300 immagini; sull'intero dataset le
 colonne vive sono 249.*
 
+### Seconda revisione, 5 dicembre
+
+Il primo conteggio della sfocatura riportava 1.857, 7.452 e 13.508 angoli per i tre
+σ positivi. L'insieme smetteva di aggiornarsi appena raggiungeva almeno 1.000 valori
+dopo un'immagine, quindi i numeri dipendevano dall'inizio del campione. Ora contiamo
+su tutte le 300 maschere. La vecchia «quota dei voti» contava i pixel con gradiente:
+abbiamo precisato il nome e aggiunto la quota pesata per magnitudine. Tra Linux e Mac
+a σ=0,5 si osserva uno scarto di un angolo e di 0,0001 nella quota per magnitudine.
+
 ## Confronti appaiati su validation
 
 Due controlli con configurazioni fissate prima del run, split 42, stessi 11 firmatari
@@ -90,10 +99,12 @@ Il segno della differenza è alternativa meno riferimento. Fonte: [CSV](hog-conf
 |---|---|---:|---:|---:|
 | Sfocatura σ=0,5 contro σ=0 | combinata | 0,1090 | 0,1057 | −0,0033 [−0,0150; +0,0140] |
 | | abili | 0,1542 | 0,1671 | +0,0129 [−0,0186; +0,0233] |
-| | casuali e autentiche | 0,0233 | 0,0233 | 0,0000 [−0,0149; +0,0065] |
+| | pulita | 0,0233 | 0,0233 | 0,0000 [−0,0149; +0,0065] |
+| | densità appaiata | 0,1624 | 0,1706 | +0,0082 [−0,0440; +0,0271] |
 | Differenze assolute contro coseno | combinata | 0,1523 | 0,1904 | +0,0381 [−0,0070; +0,0638] |
 | | abili | 0,2432 | 0,2832 | +0,0400 [−0,0048; +0,0914] |
-| | casuali e autentiche | 0,0381 | 0,0676 | +0,0295 [+0,0043; +0,0504] |
+| | pulita | 0,0381 | 0,0676 | +0,0295 [+0,0043; +0,0504] |
+| | densità appaiata | 0,2601 | 0,3294 | +0,0693 [−0,0401; +0,1258] |
 
 Nel primo controllo cambia solo la sfocatura prima del HOG fine. Il coseno e
 l'aggregazione per massimo sono quelli della baseline. A σ=0,5 si popolano nove

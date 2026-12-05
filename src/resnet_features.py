@@ -8,7 +8,9 @@ L'analisi delle importanze di Fase 4 ha misurato che HOG dentro il vettore
 conta quasi niente (calo di AUC 0,017 per la SVM, 0,004 per la Random
 Forest) mentre il COSENO di coppia di HOG e' la feature piu' usata dalla RF.
 Il coseno usa il HOG fine; il vettore usa il HOG grossolano compresso con PCA.
-L'importanza delle feature da sola non isola l'effetto del confronto.
+La prima versione attribuiva quel divario alla funzione di coppia perche'
+entrambi i percorsi usavano HOG. Risoluzione e PCA cambiano insieme alla
+funzione di coppia: il controllo in hog_confronti usa lo stesso vettore.
 
 NIENTE ADDESTRAMENTO
 La rete e' pre-addestrata su ImageNet e i pesi non si toccano: si prende
