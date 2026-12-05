@@ -12,24 +12,38 @@ from src.train import aumenta
 
 class TestReteDueRami(unittest.TestCase):
     def test_simmetrica_per_costruzione(self):
+        a = (torch.rand(6, 1, 48, 96, generator=torch.Generator().manual_seed(1)) > 0.9).float()
+        b = (torch.rand(6, 1, 48, 96, generator=torch.Generator().manual_seed(2)) > 0.9).float()
+        for bn in (False, True):
+            torch.manual_seed(0)
+            rete = ReteDueRami(bn).eval()
+            with torch.no_grad():
+                self.assertTrue(torch.allclose(rete(a, b), rete(b, a), atol=1e-6), bn)
+
+    def test_simmetrica_anche_in_addestramento_con_batchnorm(self):
+        # le statistiche del batch si stimano sulle 2B immagini insieme:
+        # scambiare a e b non le cambia. Il dropout si spegne per confrontare.
         torch.manual_seed(0)
-        rete = ReteDueRami().eval()
+        rete = ReteDueRami(True).train()
+        rete.testa[2].p = 0.0
         a = (torch.rand(6, 1, 48, 96) > 0.9).float()
         b = (torch.rand(6, 1, 48, 96) > 0.9).float()
         with torch.no_grad():
-            self.assertTrue(torch.equal(rete(a, b), rete(b, a)))
+            self.assertTrue(torch.allclose(rete(a, b), rete(b, a), atol=1e-5))
 
     def test_coppia_identica_e_ramo_unico(self):
-        torch.manual_seed(0)
-        rete = ReteDueRami().eval()
         x = (torch.rand(3, 1, 48, 96) > 0.9).float()
-        with torch.no_grad():
-            uguali = rete(x, x)
-            # |f_a - f_b| = 0: il logit e' lo stesso per ogni coppia identica
-            self.assertTrue(torch.allclose(uguali, uguali[0].expand(3)))
-        # un solo ramo: i parametri convolutivi esistono una volta sola
-        conv = [n for n, _ in rete.named_parameters() if n.startswith("ramo.")]
-        self.assertEqual(len(conv), 6)
+        # un solo ramo: i parametri esistono una volta sola. Senza BatchNorm
+        # 3 pesi e 3 bias; con BatchNorm 3 pesi, e peso e scostamento per 3 BN
+        for bn, attesi in ((False, 6), (True, 9)):
+            torch.manual_seed(0)
+            rete = ReteDueRami(bn).eval()
+            with torch.no_grad():
+                uguali = rete(x, x)
+                # |f_a - f_b| = 0: il logit e' lo stesso per ogni coppia identica
+                self.assertTrue(torch.allclose(uguali, uguali[0].expand(3)))
+            nomi = [n for n, _ in rete.named_parameters() if n.startswith("ramo.")]
+            self.assertEqual(len(nomi), attesi, nomi)
 
 
 class TestAugmentation(unittest.TestCase):

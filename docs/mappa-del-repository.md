@@ -61,7 +61,7 @@ incorpora**: è la prima cosa da leggere prima di modificarlo.
 | [`src/hog_confronti.py`](../src/hog_confronti.py) | 4 (verifica) | due confronti appaiati su validation: HOG fine con e senza sfocatura sul coseno, e coseno contro differenze assolute sullo stesso HOG ridotto a 32 componenti | `results/hog-confronti-validation.csv` | [`hog-orientazioni.md`](../results/hog-orientazioni.md) |
 | [`src/dataset.py`](../src/dataset.py) | 5 | le maschere binarie centrate su tela 192×384, le stesse della Fase 4, in cache; restringe lo split a un gruppo di firmatari di training per la scelta dell'epoca | `data/processed/maschere_centrate.npy` (non versionato) | [`fase5-cnn.md`](../results/fase5-cnn.md) |
 | [`src/model_cnn.py`](../src/model_cnn.py) | 5 | la rete a due rami del piano: tre blocchi convolutivi a pesi condivisi, `\|f_a − f_b\|`, testa con dropout | — | idem |
-| [`src/train.py`](../src/train.py) | 5 | `--controlli`: pilota, overfitting di un batch, simmetria. Senza opzioni: sceglie l'epoca su 7 firmatari di training, riaddestra su tutti i 33, valuta su validation con bootstrap contro la Fase 4 | `results/fase5-curve.csv`, `fase5-validation.csv`, `fase5-bootstrap.csv`, `media/fase5-curve.png`, `results/models/cnn_due_rami.pt` (non versionato) | idem |
+| [`src/train.py`](../src/train.py) | 5 | `--controlli`: pilota, overfitting di un batch, simmetria. Senza opzioni: sceglie l'epoca su 7 firmatari di training, riaddestra su tutti i 33, valuta su validation con bootstrap contro la Fase 4 | `results/fase5-curve.csv`, `fase5-canali-morti.csv`, `fase5-validation.csv`, `fase5-bootstrap.csv`, `media/fase5-curve.png`, `results/models/cnn_due_rami.pt` (non versionato); con `--tentativo 1` gli stessi file con il prefisso `fase5-tentativo1-` | idem |
 | [`src/protocol_check.py`](../src/protocol_check.py) | 4 (correzione) | conta numerosità e composizione dei fold nei due protocolli di CV. Non addestra niente: serve a mostrare che il divario di AUC fra i protocolli non è la misura del leakage | `results/fase4-composizione-protocolli.csv` | [`risultati-consolidati.md`](../results/risultati-consolidati.md) §7 |
 
 ### I controlli automatici
@@ -85,6 +85,7 @@ Moduli previsti e non ancora scritti: `src/demo.py` (Fase 8).
 |---|---|
 | [`notebooks/02-coppie.ipynb`](../notebooks/02-coppie.ipynb) | verifica della generazione delle coppie: conteggi contro le formule, asserzioni, una verifica indipendente calcolata dal manifest invece che dallo split |
 | [`notebooks/03-feature-svm.ipynb`](../notebooks/03-feature-svm.ipynb) | 24 celle eseguite senza errori: simmetria della rappresentazione, assenza di colonne che codificano il firmatario, correttezza dei fold, confronto HOG pieno contro PCA, grid search, risultati, bootstrap, verifica che i modelli salvati riproducano i CSV |
+| [`notebooks/04-cnn.ipynb`](../notebooks/04-cnn.ipynb) | eseguito senza errori: l'ingresso con la data augmentation, i tre controlli del piano in celle permanenti (pilota ripetuto due volte, overfitting di un batch, simmetria), i canali spenti dei due tentativi, le curve, la verifica che il checkpoint riproduca `fase5-validation.csv`, il bootstrap. Non riaddestra |
 
 ---
 
@@ -147,6 +148,8 @@ Qui c'è solo cosa contiene ogni file.
 | [`fase5-curve.csv`](../results/fase5-curve.csv) | una per epoca | le curve dei due addestramenti della CNN. `addestramento` vale `A selezione` (26 firmatari, `loss_selezione` e `auc_selezione` sui 7 tenuti fuori, che decidono l'epoca) o `B finale` (33 firmatari; `loss_validation`, `EER_validation_max` ed `EER_pulita_max` registrati **solo per la curva**, non scelgono niente); `secondi` per epoca |
 | [`fase5-validation.csv`](../results/fase5-validation.csv) | 4 | **su validation**, stesse colonne di `fase4-validation.csv`. La CNN con aggregazione media e massimo, e il controllo: la stessa rete prima dell'addestramento, usata come coseno fra gli embedding del ramo |
 | [`fase5-bootstrap.csv`](../results/fase5-bootstrap.csv) | 16 | bootstrap appaiato sugli 11 firmatari di validation: CNN (media o massimo) contro la Random Forest della Fase 4 e contro la soglia sul coseno di HOG, nelle 4 condizioni. `diff` è CNN meno riferimento, negativa se la CNN è migliore; `esito` vale `cnn migliore`, `cnn peggiore` o `non affermabile` |
+| [`fase5-canali-morti.csv`](../results/fase5-canali-morti.csv) | 6 | per rete (`iniziale`, `addestrata`) e strato: `canali`, `mai_attivi` (canali che dopo la ReLU escono zero su ogni posizione di ogni immagine), `immagini` (le 1.584 di training). È la misura che ha motivato la BatchNorm |
+| `fase5-tentativo1-*.csv` | — | gli stessi cinque file per il primo tentativo, la rete del piano senza normalizzazione. Si rigenerano con `python -m src.train --tentativo 1` |
 
 ---
 
@@ -162,7 +165,8 @@ Qui c'è solo cosa contiene ogni file.
 | [`media/fase3-far-frr.png`](../media/fase3-far-frr.png) | FAR e FRR al variare della soglia, con la soglia scelta su validation che cade sul punto di EER del test | Esperimenti |
 | [`media/fase4-importanze.png`](../media/fase4-importanze.png) | calo di AUC per gruppo di feature, SVM e Random Forest | Esperimenti |
 | `media/fase4-hog-pieno-importanze.png` | la stessa figura per il tentativo con HOG non compresso | Appendici |
-| [`media/fase5-curve.png`](../media/fase5-curve.png) | le loss della CNN per epoca: a sinistra la scelta dell'epoca sui 7 firmatari di training tenuti fuori, a destra l'addestramento finale con la loss di validation solo come curva | Metodologia |
+| [`media/fase5-curve.png`](../media/fase5-curve.png) | le loss della CNN adottata per epoca: a sinistra la scelta dell'epoca sui 7 firmatari di training tenuti fuori, a destra l'addestramento finale con la loss di validation solo come curva | Metodologia |
+| [`media/fase5-tentativo1-curve.png`](../media/fase5-tentativo1-curve.png) | la stessa figura per il primo tentativo, con la loss di training che si ferma a 0,42 | Metodologia |
 
 Figure ancora da produrre: ROC e matrici di confusione
 finali, selezione commentata di errori con l'immagine accanto (Fase 6), screenshot della
@@ -183,7 +187,7 @@ cosa esiste già e dove.
 | **Dataset** — acquisizione del gruppo | protocollo nel piano, Fase 7 | **tutta la Fase 7** |
 | **Dataset** — preprocessing | `preprocessing-fase1.md`, con le 3 figure | — |
 | **Dataset** — statistiche e split | `risultati-consolidati.md` §9 | — |
-| **Metodologia** | `fase4-svm.md` (feature, dichotomy transform, griglie); `contesto-progetto.md` §3 per le decisioni e il loro perché; `glossario.md` per spiegare HOG, EER e il resto | architettura della CNN (Fase 5) |
+| **Metodologia** | `fase4-svm.md` (feature, dichotomy transform, griglie); `fase5-cnn.md` (architettura della CNN, scelta dell'epoca, i due tentativi); `contesto-progetto.md` §3 per le decisioni e il loro perché; `glossario.md` per spiegare HOG, EER e il resto | — |
 | **Esperimenti** — metriche | `glossario.md`, sezione metriche; mezza pagina su FAR/FRR/EER come chiede il piano | — |
 | **Esperimenti** — risultati | `risultati-consolidati.md` tabelle 1–8 | la tabella finale **su test** (Fase 6) |
 | **Esperimenti** — l'esperimento in evidenza | `risultati-consolidati.md` §7, il leakage misurato | E1 sullo split principale |
@@ -256,6 +260,6 @@ conda run -n signature-verification python -m unittest discover -s tests
 Tempi indicativi: preprocessing circa 2 minuti, feature circa 15 secondi,
 `models_classic` circa 5 minuti, gli altri meno di un minuto. Fanno eccezione i due
 comandi della Fase 5: `--controlli` circa 2 minuti, l'addestramento completo della CNN
-circa un'ora sul Mac con GPU (MPS).
+fra 14 e 17 minuti per tentativo sul Mac con GPU (MPS) libera.
 `models_classic --hog pieno` richiede circa 25 minuti e serve solo a riprodurre il primo
 tentativo. Tutti i seed sono fissati: i file si rigenerano identici.

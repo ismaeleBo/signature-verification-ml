@@ -5,6 +5,17 @@ LA DISCIPLINA DEL PIANO, IN QUEST'ORDINE
                                      batch fisso, simmetria. Pochi minuti
   python -m src.train                addestramento completo e valutazione
 
+DUE TENTATIVI
+  --tentativo 1   la rete del piano senza normalizzazione. Conservato perche'
+                  il suo difetto, misurato, e' un risultato: file con il
+                  prefisso fase5-tentativo1-
+  --tentativo 2   (default) la stessa rete con BatchNorm, l'unica modifica.
+                  File fase5-
+La seconda versione e' stata adottata PRIMA di vederne i numeri su
+validation, perche' corregge un difetto misurato sulle immagini di training:
+i canali che non si attivano mai, contati da `canali_morti`. Cosi' la scelta
+fra i due tentativi non usa validation.
+
 QUALE EPOCA TENERE: UNO SCOSTAMENTO DAL PIANO
 Il piano diceva "checkpoint sulla loss di validation minima". Non lo
 facciamo, per la stessa ragione per cui la Fase 4 sceglie gli iperparametri
@@ -75,6 +86,21 @@ from src.pairs import all_training_pairs, sample_from_pools
 RESULTS = Path("results")
 MEDIA = Path("media")
 CHECKPOINT = RESULTS / "models" / "cnn_due_rami.pt"
+PREFISSO = "fase5-"
+BATCHNORM = True
+
+
+def imposta_tentativo(n: int) -> None:
+    """1 = rete del piano senza normalizzazione; 2 = con BatchNorm."""
+    global CHECKPOINT, PREFISSO, BATCHNORM
+    assert n in (1, 2)
+    BATCHNORM = n == 2
+    PREFISSO = "fase5-" if n == 2 else "fase5-tentativo1-"
+    CHECKPOINT = RESULTS / "models" / ("cnn_due_rami.pt" if n == 2 else "cnn_due_rami_tentativo1.pt")
+
+
+def nuova_rete() -> ReteDueRami:
+    return ReteDueRami(BATCHNORM)
 
 SEED = 42
 COPPIE_PER_EPOCA = 8000
@@ -104,6 +130,12 @@ def semina(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)          # semina anche MPS e CUDA
+    # su CUDA cuDNN sceglie per default l'algoritmo piu' veloce, che puo'
+    # cambiare fra esecuzioni; cosi' sceglie sempre lo stesso. Su MPS non ha
+    # effetto. Alcune operazioni all'indietro restano comunque non
+    # deterministiche su CUDA: `--controlli` misura quanto
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
 
 
 def su_device(maschere: np.ndarray, dev: torch.device) -> torch.Tensor:
@@ -187,7 +219,7 @@ def addestra(pools, imgs, dev, epoche: int, seed: int, sorveglia=None,
     """
     semina(seed)
     gen = torch.Generator().manual_seed(seed)
-    model = ReteDueRami().to(dev)
+    model = nuova_rete().to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=LR)
     righe, migliore, stato, attesa = [], math.inf, None, 0
     for e in range(1, epoche + 1):
@@ -305,7 +337,7 @@ def valuta(model, imgs, D: dict, split: dict) -> tuple[list[dict], list[dict]]:
     lg = logit_coppie(model, imgs, D["va"], D["vb"])
     p = 1 / (1 + np.exp(-lg))
     semina(SEED)
-    iniziale = ReteDueRami().to(imgs.device)
+    iniziale = nuova_rete().to(imgs.device)
     cos0 = coseno_embedding(iniziale, imgs, D["va"], D["vb"])
     righe, punteggi = [], {}
     for nome, sc in (("cnn due rami", p), ("ramo all'inizializzazione, coseno", cos0)):
@@ -371,7 +403,7 @@ def controllo_overfit(split, imgs, dev, passi: int = 300) -> dict:
     quasi a zero. Se non ci va, c'e' un bug nelle etichette o nel ciclo."""
     semina(SEED)
     a, b, y = ds.indici(sample_from_pools(all_training_pairs(split), seed=SEED, n_pairs=BATCH))
-    model = ReteDueRami().to(dev)
+    model = nuova_rete().to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=LR)
     xa, xb = lotto(imgs, a), lotto(imgs, b)
     yt = torch.as_tensor(y, device=dev)
@@ -412,7 +444,7 @@ def controlli() -> None:
     dev = scegli_device()
     split = ds.carica_split()
     imgs = su_device(ds.maschere_centrate(), dev)
-    print(f"device {dev}; maschere {tuple(imgs.shape)}; parametri {n_parametri(ReteDueRami())}")
+    print(f"device {dev}; maschere {tuple(imgs.shape)}; parametri {n_parametri(nuova_rete())}")
     print("\n1. pilota su 5 firmatari, due volte con lo stesso seed")
     p1 = pilota(split, imgs, dev)
     p2 = pilota(split, imgs, dev)
@@ -423,7 +455,7 @@ def controlli() -> None:
     print("\n3. simmetria: rete(a, b) contro rete(b, a), rete appena inizializzata")
     D = mc.load_data(split, fe.load())
     semina(SEED)
-    print("  ", controllo_simmetria(ReteDueRami().to(dev), imgs, D))
+    print("  ", controllo_simmetria(nuova_rete().to(dev), imgs, D))
 
 
 # --------------------------------------------------------------------------
@@ -434,30 +466,67 @@ def main() -> None:
     imgs = su_device(ds.maschere_centrate(), dev)
     D = mc.load_data(split, fe.load())
     print(f"device {dev}, torch {torch.__version__}, {platform.machine()}; "
-          f"parametri {n_parametri(ReteDueRami())}")
+          f"parametri {n_parametri(nuova_rete())}")
     t0 = time.time()
 
     scelta, righe_a, interni = selezione(split, imgs, dev)
     model, righe_b = finale(split, imgs, dev, scelta, D)
     CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"stato": model.state_dict(), "epoche": scelta, "seed": SEED,
-                "firmatari_selezione": interni}, CHECKPOINT)
+                "batchnorm": BATCHNORM, "firmatari_selezione": interni}, CHECKPOINT)
     print(f"checkpoint {CHECKPOINT}")
+
+    # il difetto del primo tentativo si misura sulle immagini di TRAINING
+    semina(SEED)
+    morti = canali_morti(nuova_rete().to(dev), imgs, mc.train_images(split), "iniziale") + \
+        canali_morti(model, imgs, mc.train_images(split), "addestrata")
+    for r in morti:
+        print(f"  {r['rete']:10s} strato {r['strato']}: {r['mai_attivi']} canali su "
+              f"{r['canali']} mai attivi su {r['immagini']} immagini di training")
 
     righe, boot = valuta(model, imgs, D, split)
     sim = controllo_simmetria(model, imgs, D)
     print(f"simmetria sul modello finale: {sim}")
     mc.print_table([{**r, "modello": r["modello"]} for r in righe])
-    scrivi(righe_a + righe_b, RESULTS / "fase5-curve.csv")
-    scrivi(righe, RESULTS / "fase5-validation.csv")
-    scrivi(boot, RESULTS / "fase5-bootstrap.csv")
-    figura_curve(righe_a + righe_b, scelta, MEDIA / "fase5-curve.png")
+    scrivi(righe_a + righe_b, RESULTS / f"{PREFISSO}curve.csv")
+    scrivi(morti, RESULTS / f"{PREFISSO}canali-morti.csv")
+    scrivi(righe, RESULTS / f"{PREFISSO}validation.csv")
+    scrivi(boot, RESULTS / f"{PREFISSO}bootstrap.csv")
+    figura_curve(righe_a + righe_b, scelta, MEDIA / f"{PREFISSO}curve.png")
     print(f"totale {(time.time() - t0) / 60:.1f} minuti")
+
+
+@torch.no_grad()
+def canali_morti(model, imgs, idx, nome: str, batch: int = 128) -> list[dict]:
+    """Per ogni strato, quanti canali non si attivano mai dopo la ReLU.
+
+    Un canale che esce zero su ogni posizione di ogni immagine non riceve
+    gradiente e non puo' tornare in vita: e' capacita' persa. Si misura in
+    modalita' di valutazione, sulle immagini indicate.
+    """
+    model.eval()
+    relu = [m for m in model.ramo.strati if isinstance(m, torch.nn.ReLU)]
+    massimi: list[torch.Tensor | None] = [None] * len(relu)
+    idx = np.asarray(idx)
+    for i in range(0, len(idx), batch):
+        x = lotto(imgs, idx[i:i + batch])
+        k = 0
+        for layer in model.ramo.strati:
+            x = layer(x)
+            if isinstance(layer, torch.nn.ReLU):
+                m = x.amax(dim=(0, 2, 3)).cpu()
+                massimi[k] = m if massimi[k] is None else torch.maximum(massimi[k], m)
+                k += 1
+    return [{"tentativo": 2 if BATCHNORM else 1, "rete": nome, "strato": k + 1,
+             "canali": int(m.numel()), "mai_attivi": int((m == 0).sum()),
+             "immagini": len(idx)} for k, m in enumerate(massimi)]
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--controlli", action="store_true")
+    ap.add_argument("--tentativo", type=int, choices=(1, 2), default=2)
     args = ap.parse_args()
+    imposta_tentativo(args.tentativo)
     controlli() if args.controlli else main()

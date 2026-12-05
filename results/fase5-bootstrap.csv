@@ -1,0 +1,17 @@
+cnn_aggregazione,contro,condizione,EER_cnn,EER_cnn_ic95,diff,diff_ic95,esito
+mean,"rf Fase 4 (entrambe, max)",combinata,0.1152,"[0.0672, 0.1672]",0.0295,"[-0.0146, 0.0679]",non affermabile
+mean,"rf Fase 4 (entrambe, max)",pulita,0.0528,"[0.0291, 0.0876]",0.0443,"[0.0244, 0.0772]",cnn peggiore
+mean,"rf Fase 4 (entrambe, max)",abili,0.1628,"[0.0766, 0.2537]",0.0295,"[-0.0338, 0.0971]",non affermabile
+mean,"rf Fase 4 (entrambe, max)",densita_appaiata,0.1505,"[0.0503, 0.2632]",0.0246,"[-0.0465, 0.1269]",non affermabile
+mean,soglia sul coseno di HOG (max),combinata,0.1152,"[0.0672, 0.1672]",0.0062,"[-0.0479, 0.0581]",non affermabile
+mean,soglia sul coseno di HOG (max),pulita,0.0528,"[0.0291, 0.0876]",0.0295,"[0.0087, 0.0606]",cnn peggiore
+mean,soglia sul coseno di HOG (max),abili,0.1628,"[0.0766, 0.2537]",0.0086,"[-0.0866, 0.0952]",non affermabile
+mean,soglia sul coseno di HOG (max),densita_appaiata,0.1505,"[0.0503, 0.2632]",-0.0119,"[-0.1492, 0.1352]",non affermabile
+max,"rf Fase 4 (entrambe, max)",combinata,0.1142,"[0.0575, 0.1769]",0.0286,"[-0.0208, 0.0786]",non affermabile
+max,"rf Fase 4 (entrambe, max)",pulita,0.0443,"[0.0171, 0.0721]",0.0357,"[0.0125, 0.0589]",cnn peggiore
+max,"rf Fase 4 (entrambe, max)",abili,0.1714,"[0.0762, 0.2494]",0.0381,"[-0.0338, 0.1062]",non affermabile
+max,"rf Fase 4 (entrambe, max)",densita_appaiata,0.1624,"[0.0492, 0.2661]",0.0365,"[-0.0419, 0.1345]",non affermabile
+max,soglia sul coseno di HOG (max),combinata,0.1142,"[0.0575, 0.1769]",0.0052,"[-0.0538, 0.0717]",non affermabile
+max,soglia sul coseno di HOG (max),pulita,0.0443,"[0.0171, 0.0721]",0.0209,"[-0.0017, 0.0427]",non affermabile
+max,soglia sul coseno di HOG (max),abili,0.1714,"[0.0762, 0.2494]",0.0171,"[-0.0909, 0.1033]",non affermabile
+max,soglia sul coseno di HOG (max),densita_appaiata,0.1624,"[0.0492, 0.2661]",0.0,"[-0.1448, 0.1352]",non affermabile

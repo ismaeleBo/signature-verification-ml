@@ -170,7 +170,7 @@ conda run -n signature-verification python -m unittest discover -s tests
 `src.features` e `src.models_classic` sono la Fase 4: feature in circa 15 secondi, grid
 search e valutazione in circa 5 minuti. `--hog pieno` riproduce il primo tentativo con HOG
 non compresso (circa 25 minuti). I due comandi `src.train` sono la Fase 5: i controlli in
-circa 2 minuti, l'addestramento completo della CNN circa un'ora sul Mac con GPU (MPS).
+circa 2 minuti, ciascun addestramento completo della CNN fra 14 e 17 minuti sul Mac con GPU (MPS) libera.
 
 ## Stato
 
@@ -181,7 +181,7 @@ circa 2 minuti, l'addestramento completo della CNN circa un'ora sul Mac con GPU 
 | 2 — Generazione delle coppie | fatta |
 | 3 — Baseline a soglia | fatta, su **test** |
 | 4 — Feature esplicite + SVM | fatta, su **validation** |
-| 5 — CNN a due rami | da fare |
+| 5 — CNN a due rami | fatta, su **validation** |
 | 6 — Esperimenti di metodo (riapre il test) | da fare |
 | 7 — Acquisizione delle firme del gruppo | da fare |
 | 8 — Demo | da fare |

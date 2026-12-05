@@ -181,6 +181,19 @@ Classificatori sulla stessa rappresentazione, per avere un confronto a parità d
 
 ## Fase 5 — CNN a due rami
 
+> **Stato: eseguita il 2026-12-05 su validation**, sul Mac. Risultati e percorso in
+> [`../results/fase5-cnn.md`](../results/fase5-cnn.md). Adottata la rete del piano **con
+> BatchNorm**: EER **0,114** combinata, **0,044** pulita, **0,171** sulle abili
+> (aggregazione per massimo). **Non batte la Random Forest della Fase 4**, ed è
+> affermabilmente peggiore nella condizione pulita; contro il coseno di HOG nessuna
+> differenza affermabile. Tre scostamenti dal piano, tutti motivati nel documento:
+> l'ingresso è la maschera centrata 192×384 della Fase 4; l'epoca si sceglie su 7
+> firmatari di training e non su validation; la BatchNorm è stata aggiunta dopo che il
+> primo tentativo, la rete esatta del piano, aveva perso 59 canali su 128 dell'ultimo
+> strato ("ReLU morte") ed era peggiore della stessa rete non addestrata. I tre controlli
+> preliminari passano per entrambi i tentativi, e l'addestramento si riproduce bit per bit
+> dal seed.
+
 **Cosa si fa**
 
 Un ramo convolutivo a **pesi condivisi**, applicato alle due immagini della coppia:

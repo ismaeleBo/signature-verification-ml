@@ -1,0 +1,5 @@
+modello,aggregazione,AUC_coppie,EER_combinata,AUC_combinata,EER_pulita,AUC_pulita,EER_abili,AUC_abili,EER_densita_appaiata,AUC_densita_appaiata
+cnn due rami,mean,0.9209,0.1152,0.9499,0.0528,0.989,0.1628,0.9108,0.1505,0.9158
+cnn due rami,max,0.9209,0.1142,0.9535,0.0443,0.9923,0.1714,0.9147,0.1624,0.9224
+"ramo all'inizializzazione, coseno",mean,0.9138,0.1195,0.9442,0.0424,0.9894,0.1732,0.899,0.1505,0.9345
+"ramo all'inizializzazione, coseno",max,0.9138,0.1428,0.9316,0.0338,0.9942,0.2051,0.8691,0.1341,0.9274
