@@ -1,0 +1,11 @@
+controllo,valore
+"pilota, esecuzione 1, epoca 1: loss",0.65533
+"pilota, esecuzione 1, epoca 2: loss",0.57366
+"pilota, esecuzione 2, epoca 1: loss",0.65533
+"pilota, esecuzione 2, epoca 2: loss",0.57366
+pilota: differenza massima di loss fra le due esecuzioni,0.0
+"pilota: secondi per epoca da 1.000 coppie, media",3.15
+overfitting: loss al passo 300,0.00058
+overfitting: loss finale senza dropout,0.00016
+overfitting: accuratezza finale,1.0
+"simmetria: massima differenza, rete inizializzata",0.0

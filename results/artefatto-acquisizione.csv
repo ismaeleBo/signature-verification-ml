@@ -1,4 +1,4 @@
 stadio,accuratezza,auc,n_feature,feature_principali
 raw (originali),1.0000,1.0000,15,p95=0.209; p50=0.197; p75=0.19; p25=0.175; media=0.109
-gray (preprocessate),0.7292,0.7922,9,p75=0.199; frazione_inchiostro=0.153; p95=0.149; media=0.142; soglia_otsu=0.137
-bin (binarizzate),0.5008,0.4944,3,dev_std=0.5; media=0.498; p95=0.002
+gray (preprocessate),0.7193,0.7830,9,p75=0.199; frazione_inchiostro=0.153; p95=0.149; media=0.142; dev_std=0.137
+bin (binarizzate),0.4898,0.4915,3,dev_std=0.499; media=0.499; p95=0.002

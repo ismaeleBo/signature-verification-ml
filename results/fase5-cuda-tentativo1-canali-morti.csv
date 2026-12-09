@@ -1,0 +1,7 @@
+tentativo,rete,strato,canali,mai_attivi,immagini
+1,iniziale,1,32,2,1584
+1,iniziale,2,64,2,1584
+1,iniziale,3,128,6,1584
+1,addestrata,1,32,2,1584
+1,addestrata,2,64,8,1584
+1,addestrata,3,128,51,1584

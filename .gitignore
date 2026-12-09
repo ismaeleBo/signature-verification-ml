@@ -1,6 +1,7 @@
 # Dataset — non versionare: CEDAR, le firme del gruppo, gli array preprocessati
 data/*
 !data/.gitkeep
+*.rar
 
 # Gli split invece SI: sono l'artefatto di riproducibilita' del progetto
 !data/splits/
