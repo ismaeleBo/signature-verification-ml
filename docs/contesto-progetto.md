@@ -1,6 +1,6 @@
 # Contesto del progetto — stato, formulazione, decisioni
 
-Aggiornato al 2026-12-05, dopo la Fase 5.
+Aggiornato al 2026-12-09, dopo la Fase 5 e il confronto fra Mac e RTX 3070.
 
 Questo è il **punto d'ingresso** del repository. Se si legge un solo file, è questo.
 Risponde a tre domande: *che problema stiamo risolvendo e in che forma esatta*, *quali
@@ -184,8 +184,10 @@ feature con aggregazione per massimo: EER 0,086 combinata, 0,009 nella condizion
 Il margine sul miglior metodo *senza* apprendimento è di 2,3 punti e su 11 firmatari
 **non è statisticamente affermabile** tranne che nella condizione pulita. La CNN a due
 rami della Fase 5 non la batte: 0,114 combinata e 0,044 pulita, affermabilmente peggiore
-nella condizione pulita, e non distinguibile dal coseno di HOG. Il confronto vero avviene
-in Fase 6, sul test.
+nella condizione pulita, e non distinguibile dal coseno di HOG. La stessa rete addestrata
+su una RTX 3070 conferma queste conclusioni, ma sposta i singoli EER fino a 4,5 punti: per la
+CNN un addestramento solo non basta, servono più seed. Il confronto vero avviene in Fase 6,
+sul test.
 
 ---
 

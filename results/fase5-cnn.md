@@ -293,22 +293,23 @@ dura 8,0 secondi per 1.000 coppie con BatchNorm e 6,8 senza.
 `773c2b1+modifiche` perché durante il run c'erano documenti non committati; il codice in
 `src/` era quello del commit. Da allora il controllo guarda solo `src/`.
 
-### Che cosa si confronterà
+### Il confronto, eseguito il 2026-12-09
 
-`python -m src.confronto_piattaforme` legge i file delle due strade e, per ciascun
-tentativo, mette a confronto:
+Documento completo: [`piattaforme-confronto.md`](piattaforme-confronto.md). In breve:
 
-- i controlli, cioè ripetibilità dentro ciascuna macchina e velocità;
-- l'epoca scelta e le loss epoca per epoca;
-- i canali spenti;
-- l'EER nelle quattro condizioni, con il **bootstrap appaiato sulle stesse 737 decisioni**:
-  la differenza fra le macchine si può affermare, o sta dentro il rumore di 11 firmatari?
+- **Gli ingressi erano gli stessi**: la rete non addestrata dà sulle due macchine punteggi
+  uguali fino alla sesta cifra e EER identici.
+- **Ogni macchina ripete sé stessa**, ma le due addestrano **reti diverse**: epoca scelta 3
+  sul Mac e 2 sulla 3070, EER che si spostano fino a 4,5 punti in una cella, con il verso
+  che dipende dall'aggregazione. Un confronto su otto esclude lo zero, al limite.
+- **Le conclusioni di questo documento reggono su entrambe**: la CNN non batte mai la
+  Random Forest né il coseno di HOG ed è peggiore della Random Forest nella condizione
+  pulita. Il segno della piccola differenza col coseno di HOG invece cambia con la macchina.
+- **La conseguenza per la Fase 6**: il bootstrap sui firmatari non contiene la variabilità
+  dell'addestramento. La CNN va addestrata con più seed e riportata con la dispersione.
 
-Che cosa ci aspettiamo, **da verificare**: con lo stesso seed il dropout pesca da
-generatori casuali diversi su GPU Apple e NVIDIA, quindi l'addestramento prende un'altra
-traiettoria. Cambiare macchina dovrebbe somigliare a cambiare seed di addestramento.
-Quanto spostino davvero i numeri lo dirà il confronto; la Fase 6, con E5, dirà quanto li
-sposta cambiare lo split.
+I numeri di questo documento restano quelli del Mac; quelli della 3070 sono nei file
+`fase5-cuda-*`.
 
 ### Istruzioni per la 3070
 

@@ -1,0 +1,264 @@
+# La stessa CNN su due macchine: Mac contro RTX 3070
+
+Misurato il 2026-12-09, **su validation**. Codice: [`src/train.py`](../src/train.py), lo
+stesso sulle due macchine, e [`src/confronto_piattaforme.py`](../src/confronto_piattaforme.py).
+Tabella completa: [`piattaforme-confronto.csv`](piattaforme-confronto.csv). File delle due
+strade: `fase5-*` per il Mac, `fase5-cuda-*` per la 3070. Il contesto della decisione è in
+[`fase5-cnn.md`](fase5-cnn.md), sezione *Due piattaforme in parallelo*.
+
+## La domanda
+
+Quanto si spostano i numeri della CNN cambiando **solo** la macchina? Codice, split, seed,
+immagini e modello della Fase 4 sono gli stessi. Cambiano l'hardware, le librerie di
+calcolo della GPU e il generatore casuale da cui pesca il dropout, che è diverso fra GPU
+Apple e NVIDIA anche con lo stesso seed.
+
+## In sintesi
+
+1. **Gli ingressi erano gli stessi.** La rete **non addestrata** parte dagli stessi pesi
+   sulle due macchine, perché l'inizializzazione avviene sulla CPU. I suoi punteggi
+   differiscono al massimo di 1,5·10⁻⁶, cioè solo per arrotondamento; l'ordine delle 737
+   decisioni è identico (correlazione di rango 1,0000) e gli EER coincidono alla quarta
+   cifra. Con immagini diverse non succederebbe. Anche il controllo di parità con la
+   Fase 4 è passato sulla 3070.
+2. **Ognuna delle due macchine è ripetibile con sé stessa**: due esecuzioni del pilota con
+   lo stesso seed danno la stessa loss, sul Mac e sulla 3070.
+3. **Ma le due macchine addestrano reti diverse.** Con la rete adottata la scelta
+   dell'epoca cade sulla 3 sul Mac e sulla 2 sulla 3070. I punteggi delle decisioni
+   differiscono fino a 0,45 in probabilità, e l'ordine delle decisioni coincide solo in
+   parte (correlazione di rango 0,97).
+4. **L'EER si sposta fino a 4,5 punti in una singola cella**, e il verso dipende
+   dall'aggregazione: con la media il Mac è più basso, con il massimo lo è la 3070. Uno
+   solo degli 8 confronti della rete adottata esclude lo zero, e al limite.
+5. **Le conclusioni della Fase 5 reggono su entrambe le macchine**: la CNN non è mai
+   migliore della Random Forest né del coseno di HOG, ed è affermabilmente peggiore della
+   Random Forest nella condizione pulita. Ma la **differenza col coseno di HOG cambia
+   segno** a seconda della macchina: +0,005 sul Mac, −0,004 sulla 3070.
+6. **Il difetto del primo tentativo si riproduce**: senza normalizzazione si spengono 51
+   canali su 128 dell'ultimo strato sulla 3070, 59 sul Mac.
+
+**La lezione, che va oltre questo confronto.** Il bootstrap sui firmatari misura
+l'incertezza dovuta a *quali* firmatari stanno in validation, **per un modello fissato**.
+Non contiene la variabilità dell'addestramento della rete. Qui cambiare soltanto la
+macchina ha spostato una cella di 4,5 punti: è la stessa grandezza delle differenze fra
+CNN e Random Forest che stavamo leggendo. Quindi **un solo addestramento non basta per
+confrontare la CNN con gli altri modelli a livello di pochi punti**: in Fase 6
+l'addestramento va ripetuto con più seed, riportando la dispersione.
+
+## Che cosa era uguale e che cosa no
+
+Fonti: [`fase5-ambiente.csv`](fase5-ambiente.csv), [`fase5-cuda-ambiente.csv`](fase5-cuda-ambiente.csv).
+
+| | Mac | 3070 |
+|---|---|---|
+| Hardware | Apple, arm64, GPU via MPS | NVIDIA GeForce RTX 3070, x86-64, CUDA 13.0, cuDNN 9.29 |
+| Sistema | macOS 27 | Linux (Arch) |
+| Python, torch, NumPy, scikit-learn | 3.10.22, 2.13.0, 2.2.6, 1.7.2 | gli stessi |
+| Codice | lo stesso: `src/train.py` è identico fra i commit dei due run, salvo il controllo dei file modificati in `ambiente()` | |
+| Batch di valutazione | 128 | 32: solo memoria, non cambia i risultati |
+
+Gli ingressi, cioè maschere centrate, feature e modello della Fase 4, sono stati copiati
+dal Mac. La prova che erano davvero gli stessi è il punto 1 della sintesi; da ora
+`ambiente.csv` registra anche l'impronta SHA-256 dei tre file.
+
+## Ripetibilità dentro ciascuna macchina
+
+Fonti: [`fase5-controlli.csv`](fase5-controlli.csv), [`fase5-cuda-controlli.csv`](fase5-cuda-controlli.csv).
+Rete adottata, con BatchNorm.
+
+| Controllo | Mac | 3070 |
+|---|---|---|
+| Pilota, loss all'epoca 1 e 2 | 0,65212; 0,56706 | 0,65533; 0,57366 |
+| Due esecuzioni con lo stesso seed: differenza | **0** | **0** |
+| Overfitting di un batch: loss finale, accuratezza | 0,00009; 1,0 | 0,00016; 1,0 |
+| Simmetria | 0,0 | 0,0 |
+
+La loss del pilota è diversa fra le due macchine già alla prima epoca, ma ciascuna ripete
+la propria esattamente. Sulla 3070 è così solo dopo la correzione per CUDA: con il codice
+precedente due esecuzioni differivano di 1,7·10⁻⁴ (vedi `fase5-cnn.md`).
+
+*I controlli del primo tentativo sulla 3070 non sono stati eseguiti*, e abbiamo deciso di
+non chiederli: il primo tentativo è quello scartato, e la ripetibilità sulla 3070 è già
+mostrata dal tentativo adottato. Allo stesso modo, sulla 3070 la ripetibilità è
+verificata sul pilota, non rieseguendo l'addestramento completo come sul Mac.
+
+## Le due reti
+
+Fonti: [`fase5-curve.csv`](fase5-curve.csv), [`fase5-cuda-curve.csv`](fase5-cuda-curve.csv).
+
+| Epoca | Loss di training, Mac | 3070 | Loss di selezione, Mac | 3070 |
+|---|---|---|---|---|
+| 1 | 0,472 | 0,470 | 0,470 | 0,486 |
+| 2 | 0,329 | 0,325 | 0,520 | **0,482** |
+| 3 | 0,289 | 0,285 | **0,470** | 0,484 |
+| 4 | 0,277 | 0,274 | 0,544 | 0,545 |
+| 5 | 0,258 | 0,261 | 0,482 | 0,507 |
+
+*Addestramento A, sui 26 firmatari; in grassetto il minimo, cioè l'epoca scelta.*
+
+La loss di training è quasi la stessa: le due macchine imparano allo stesso ritmo. Quella
+sui 7 firmatari tenuti fuori, che decide l'epoca, prende strade diverse già alla prima
+epoca, e porta a scegliere 3 epoche sul Mac e 2 sulla 3070. Le due reti finali differiscono
+quindi sia per la traiettoria sia per la durata dell'addestramento.
+
+## Quanto si spostano gli EER, e se si può affermare
+
+Fonte: [`piattaforme-confronto.csv`](piattaforme-confronto.csv). Differenza **3070 meno Mac**,
+bootstrap appaiato sugli 11 firmatari, 2.000 repliche, sulle stesse 737 decisioni.
+
+| Rete adottata | Condizione | Mac | 3070 | Differenza [IC 95%] |
+|---|---|---|---|---|
+| media | combinata | 0,1152 | 0,1395 | **+0,0243 [+0,0010; +0,0401]** |
+| media | pulita | 0,0528 | 0,0719 | +0,0190 [−0,0194; +0,0354] |
+| media | abili | 0,1628 | 0,1966 | +0,0338 [−0,0048; +0,0552] |
+| media | densità appaiata | 0,1505 | 0,1952 | +0,0447 [−0,0287; +0,0677] |
+| massimo | combinata | 0,1142 | 0,1047 | −0,0095 [−0,0272; +0,0196] |
+| massimo | pulita | 0,0443 | 0,0528 | +0,0086 [−0,0102; +0,0223] |
+| massimo | abili | 0,1714 | 0,1628 | −0,0086 [−0,0357; +0,0233] |
+| massimo | densità appaiata | 0,1624 | 0,1587 | −0,0037 [−0,0418; +0,0216] |
+
+Tre letture:
+
+- **Un solo confronto su otto esclude lo zero**, e di un millesimo. Con otto confronti al
+  95%, trovarne uno al limite non è un segnale forte.
+- **Il verso dipende dall'aggregazione.** Sul Mac media e massimo danno quasi lo stesso
+  EER, 0,1152 e 0,1142. Sulla 3070 no: 0,1395 contro 0,1047. Un'interpretazione
+  possibile, **non verificata**: la rete della 3070, addestrata un'epoca in meno, separa
+  bene quando basta un riferimento molto simile, ma la media sui 5 riferimenti le riesce
+  peggio. È un'osservazione su una sola coppia di reti, da non generalizzare.
+- **La grandezza conta più del verso**: fino a 4,5 punti in una cella e più di 2 punti in
+  tre celle su otto, solo cambiando macchina.
+
+Primo tentativo, senza normalizzazione: nessuno degli otto confronti esclude lo zero, e
+la 3070 è più bassa in sette celle su otto, fino a 2,9 punti con il massimo in combinata.
+
+## Le conclusioni della Fase 5 sulle due macchine
+
+Fonti: [`fase5-bootstrap.csv`](fase5-bootstrap.csv), [`fase5-cuda-bootstrap.csv`](fase5-cuda-bootstrap.csv),
+e i file `tentativo1` corrispondenti. Esiti del bootstrap della CNN contro i due
+riferimenti della Fase 4, su 8 confronti ciascuno: 2 aggregazioni per 4 condizioni.
+
+| | Mac | 3070 |
+|---|---|---|
+| Rete adottata contro la Random Forest: "CNN peggiore" | 2 su 8, nella pulita | 3 su 8, nella pulita e in combinata con la media |
+| Rete adottata contro il coseno di HOG: "CNN peggiore" | 1 su 8, nella pulita | 2 su 8, nella pulita |
+| Rete adottata: "CNN migliore", contro l'uno o l'altro | 0 | 0 |
+| Primo tentativo contro la Random Forest: "CNN peggiore" | 7 su 8 | 7 su 8 |
+| Primo tentativo contro il coseno di HOG: "CNN peggiore" | 5 su 8 | 3 su 8 |
+
+**Le conclusioni reggono**: su nessuna delle due macchine la CNN batte un riferimento, e su
+entrambe è affermabilmente peggiore della Random Forest nella condizione pulita. Quello che
+**non** regge è il segno dei punti stimati piccoli. Contro il coseno di HOG, in combinata
+con il massimo, la differenza è +0,0052 sul Mac e −0,0043 sulla 3070: una frase come "la
+CNN è leggermente peggio del coseno di HOG" sarebbe stata vera su una macchina e falsa
+sull'altra.
+
+## La rete non addestrata, cioè la prova che gli ingressi erano gli stessi
+
+| | Massima differenza fra i punteggi | Correlazione di rango | EER |
+|---|---|---|---|
+| Rete adottata, non addestrata | 1,5·10⁻⁶ | 1,0000 | identici in tutte le condizioni |
+| Rete adottata, addestrata | 0,45 | 0,97 | vedi sopra |
+| Primo tentativo, non addestrato | 5,2·10⁻⁷ | 1,0000 | identici |
+| Primo tentativo, addestrato | 0,41 | 0,98–0,99 | vedi sopra |
+
+La rete non addestrata è la stessa funzione sulle due macchine: stessi pesi, nessun
+dropout in valutazione. Se le maschere fossero state diverse, i suoi punteggi
+differirebbero molto più che alla sesta cifra. È anche la misura di quanto pesa il solo
+arrotondamento delle due GPU: niente, a livello di EER. **Tutta la differenza fra le reti
+addestrate viene dall'addestramento.**
+
+## Velocità
+
+Fonti: la colonna `secondi` di [`fase5-curve.csv`](fase5-curve.csv) e
+[`fase5-cuda-curve.csv`](fase5-cuda-curve.csv) e dei file `tentativo1`, più i controlli.
+
+| | Mac | 3070 | Rapporto |
+|---|---|---|---|
+| Rete adottata, secondi per epoca da 8.000 coppie | 70,2 | 27,5 | 2,6 |
+| Primo tentativo, secondi per epoca | 59,5 | 21,9 | 2,7 |
+| Pilota con BatchNorm, secondi per 1.000 coppie | 8,0 | 3,15 | 2,5 |
+| Addestramento completo della rete adottata | 14,0 minuti, 12 epoche | 4,6 minuti, 10 epoche | — |
+
+*I secondi per epoca comprendono la valutazione di fine epoca. I tempi totali non si
+confrontano direttamente, perché le due macchine hanno scelto un numero di epoche diverso.*
+
+La 3070 è circa **2,6 volte più veloce**. Per la Fase 6 vuol dire, come stima, una
+ventina di minuti invece di più di un'ora per cinque addestramenti della rete adottata con
+seed diversi.
+
+## Il percorso
+
+1. **Prima prova sulla 3070**, con il codice del primo tentativo: tre volte più veloce, ma
+   non ripetibile, con 1,7·10⁻⁴ di differenza fra due esecuzioni. Documentata in
+   `fase5-cnn.md`.
+2. **Correzione** per CUDA: media globale al posto di `AdaptiveAvgPool2d(1)`, cuDNN
+   deterministico, `use_deterministic_algorithms`. Verificato prima che non cambiasse un
+   bit sul Mac.
+3. **Run sulla 3070** (commit `4d2631c`): ripetibile, differenza zero nel pilota.
+4. **Un file di troppo nello stesso commit**: `artefatto-acquisizione.csv`, un risultato
+   della Fase 1, era stato rigenerato sulla 3070, con grigio 0,7193 e binario 0,4898
+   contro 0,7292 e 0,5008 del Mac. Il file è tornato alla versione del Mac (commit
+   `ddc6730`), perché i documenti citano quei numeri. *Non usiamo quella esecuzione come
+   misura*: non sappiamo con quali immagini grigie sia stata fatta, perché il grigio non
+   era fra i file copiati.
+5. **Un file mancante**: i controlli del primo tentativo sulla 3070. Il confronto è stato
+   reso capace di procedere senza, segnalandolo.
+6. **Un controllo che mancava**: non avevamo modo di dimostrare da un file che gli
+   ingressi fossero gli stessi. La rete non addestrata lo ha dimostrato a posteriori; da
+   ora `ambiente.csv` registra l'impronta dei tre file di ingresso.
+7. **Che cosa non abbiamo rifatto, e perché.** Avevamo pensato di chiedere un altro giro
+   sulla 3070: i controlli mancanti, e la ripetizione dei due addestramenti per registrare
+   le impronte e verificare la ripetibilità del run completo. Abbiamo rinunciato: le
+   conclusioni non dipendono da nessuna delle tre cose, perché la rete non addestrata
+   dimostra già che gli ingressi coincidevano. Le impronte saranno registrate dai run
+   della Fase 6.
+
+## Che cosa cambia per la Fase 6
+
+- **La CNN va addestrata più volte, con seed diversi, e riportata con la sua
+  dispersione.** Il bootstrap sui firmatari da solo sottostima l'incertezza di una rete
+  neurale. Sulla 3070 un addestramento completo dura pochi minuti, quindi è fattibile.
+- **Gli addestramenti della Fase 6 si fanno sulla 3070**, con il Mac come controllo.
+- **Nessuna tabella mette insieme numeri di due macchine senza dirlo**, come già previsto.
+- **L'aggregazione della CNN va fissata prima del test.** Nella Fase 4 vince il massimo su
+  validation (decisione 6 del contesto), e lo teniamo; questo confronto mostra che per la
+  CNN la scelta pesa più che per la Random Forest.
+
+## Limiti
+
+- **Una sola rete per macchina.** Non sappiamo se la differenza fra Mac e 3070 sia più
+  grande o più piccola di quella fra due seed sulla stessa macchina: per dirlo servono più
+  seed per macchina. L'ipotesi più semplice è che cambiare macchina equivalga a cambiare
+  seed, **da verificare**.
+- **11 firmatari di validation**, intervalli larghi.
+- **16 confronti fra le due reti addestrate**, uno al limite della significatività: nessuna
+  correzione per confronti multipli.
+- **Sulla 3070 la ripetibilità è verificata sul pilota**, non sull'addestramento completo,
+  e i controlli del primo tentativo non sono stati eseguiti.
+
+## Riproduzione
+
+Su ciascuna macchina, con gli stessi ingressi:
+
+```bash
+python -m src.train --controlli
+```
+
+```bash
+python -m src.train --controlli --tentativo 1
+```
+
+```bash
+python -m src.train
+```
+
+```bash
+python -m src.train --tentativo 1
+```
+
+Sulla 3070 si aggiunge `--batch-valutazione 32`. Poi, dove ci sono i file di entrambe:
+
+```bash
+conda run -n signature-verification python -m src.confronto_piattaforme
+```
