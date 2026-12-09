@@ -81,6 +81,9 @@ def confronto_punteggi(mac: list[dict], cuda: list[dict], tentativo: int) -> lis
     for col in COLONNE:
         s_mac = np.array([float(r[col]) for r in mac])
         s_cuda = np.array([float(r[col]) for r in cuda])
+        # quanto differiscono i punteggi, e se ordinano le decisioni allo stesso modo
+        max_diff = float(np.abs(s_mac - s_cuda).max())
+        rango = float(np.corrcoef(np.argsort(np.argsort(s_mac)), np.argsort(np.argsort(s_cuda)))[0, 1])
         for cond, m in validation_masks(tipi, gap).items():
             b = bootstrap_eer_diff(s_cuda, s_mac, y, gruppi, m)
             lo, hi = b["diff_ic95"]
@@ -91,6 +94,8 @@ def confronto_punteggi(mac: list[dict], cuda: list[dict], tentativo: int) -> lis
                 "esito": "3070 piu' bassa" if hi < 0 else "mac piu' bassa" if lo > 0
                          else "non affermabile",
                 "punteggi_identici": bool(np.array_equal(s_mac, s_cuda)),
+                "massima_differenza_punteggi": float(f"{max_diff:.3g}"),
+                "correlazione_di_rango": round(rango, 4),
             })
     return righe
 
