@@ -48,10 +48,16 @@ def file_di(piattaforma: str, tentativo: int, cosa: str) -> str:
     return f"{prefisso(PIATTAFORME[piattaforma], tentativo)}{cosa}.csv"
 
 
-def mancanti() -> list[str]:
-    attesi = [file_di(p, t, c) for p in PIATTAFORME for t in (1, 2)
-              for c in ("curve", "punteggi", "canali-morti", "controlli", "ambiente")]
+def mancanti(cose=("curve", "punteggi", "canali-morti")) -> list[str]:
+    """I file senza cui il confronto non si fa. Controlli e ambiente sono
+    informativi: se mancano lo si dice, ma il confronto dei numeri regge."""
+    attesi = [file_di(p, t, c) for p in PIATTAFORME for t in (1, 2) for c in cose]
     return [f for f in attesi if not (RESULTS / f).exists()]
+
+
+def leggi_se_c_e(nome: str) -> list[dict]:
+    return leggi(nome) if (RESULTS / nome).exists() else [{"controllo": "FILE MANCANTE", "voce": "FILE MANCANTE",
+                                                          "valore": nome}]
 
 
 def allinea(mac: list[dict], cuda: list[dict]) -> None:
@@ -112,14 +118,15 @@ def main() -> None:
               "con e senza `--tentativo 1`; la 3070 con gli stessi comandi.")
         sys.exit(1)
 
-    stampa_affiancati("ambiente                                                        "
-                      "              mac                      3070",
-                      leggi(file_di("mac", 2, "ambiente")), leggi(file_di("3070", 2, "ambiente")),
-                      "voce", "valore")
+    for f in mancanti(("controlli", "ambiente")):
+        print(f"ATTENZIONE: manca results/{f}; il confronto dei numeri si fa lo stesso")
     righe = []
     for t in (2, 1):
-        stampa_affiancati(f"tentativo {t}: controlli", leggi(file_di("mac", t, "controlli")),
-                          leggi(file_di("3070", t, "controlli")), "controllo", "valore")
+        stampa_affiancati(f"tentativo {t}: ambiente{' ' * 47}mac{' ' * 22}3070",
+                          leggi_se_c_e(file_di("mac", t, "ambiente")),
+                          leggi_se_c_e(file_di("3070", t, "ambiente")), "voce", "valore")
+        stampa_affiancati(f"tentativo {t}: controlli", leggi_se_c_e(file_di("mac", t, "controlli")),
+                          leggi_se_c_e(file_di("3070", t, "controlli")), "controllo", "valore")
         cm, cc = leggi(file_di("mac", t, "curve")), leggi(file_di("3070", t, "curve"))
         print(f"  epoca scelta: mac {epoca_scelta(cm)}, 3070 {epoca_scelta(cc)}")
         km = {(r["rete"], r["strato"]): r["mai_attivi"] for r in leggi(file_di("mac", t, "canali-morti"))}

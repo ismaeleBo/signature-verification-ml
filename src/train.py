@@ -434,7 +434,25 @@ def ambiente(dev: torch.device) -> list[dict]:
             "numpy": np.__version__, "scikit_learn": sklearn.__version__,
             "batch_valutazione": BATCH_VALUTAZIONE,
             "commit": git("rev-parse", "--short", "HEAD") + ("+modifiche" if sporco else "")}
+    # gli ingressi devono essere gli stessi su tutte le macchine: l'impronta
+    # dei file lo dimostra senza doverli confrontare a mano
+    for nome, path in (("sha256_maschere_centrate", ds.CACHE),
+                       ("sha256_features", fe.CACHE),
+                       ("sha256_rf_fase4", mc.MODELS / "rf_entrambe.joblib")):
+        voci[nome] = impronta(path)
     return [{"voce": k, "valore": v} for k, v in voci.items()]
+
+
+def impronta(path: Path) -> str:
+    """I primi 16 caratteri dello SHA-256 del file: bastano a dire se due file sono uguali."""
+    import hashlib
+    if not Path(path).exists():
+        return "assente"
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for blocco in iter(lambda: fh.read(1 << 20), b""):
+            h.update(blocco)
+    return h.hexdigest()[:16]
 
 
 def scrivi(righe: list[dict], path: Path) -> None:
