@@ -1,6 +1,6 @@
 # Risultati consolidati — tutti i numeri in un posto
 
-Aggiornato al 2026-12-04, dopo la Fase 4. Questo documento **non aggiunge misure**:
+Aggiornato al 2026-12-09, dopo la Fase 5 e il confronto fra Mac e RTX 3070. Questo documento **non aggiunge misure**:
 raccoglie quelle già prodotte dalle fasi, dice per ognuna **su quale insieme** è
 misurata e **quale file** la contiene. Serve a scrivere la relazione senza andare a
 ripescare i numeri in sei documenti diversi, e a non confonderli fra loro.
@@ -414,6 +414,59 @@ colonne vive del HOG grossolano da 233 a 530 (su 300 maschere). Sul coseno/max g
 
 ---
 
+## 8quater. La CNN a due rami — Fase 5, su **validation**
+
+Stesse decisioni e stesse immagini centrate della tabella 4, quindi le righe si
+confrontano con quelle. Documento: [`fase5-cnn.md`](fase5-cnn.md) · dati:
+[`fase5-validation.csv`](fase5-validation.csv), [`fase5-bootstrap.csv`](fase5-bootstrap.csv),
+e i file `fase5-tentativo1-*` per il primo tentativo
+
+| Modello | Aggr. | EER comb. | EER pulita | EER abili | EER dens. app. |
+|---|---|---|---|---|---|
+| Random Forest, Fase 4 (tabella 4) | max | **0,0857** | **0,0086** | **0,1333** | **0,1259** |
+| *soglia sul coseno di HOG (tabella 4)* | *max* | *0,1090* | *0,0233* | *0,1542* | *0,1624* |
+| CNN con BatchNorm, adottata | max | 0,1142 | 0,0443 | 0,1714 | 0,1624 |
+| CNN con BatchNorm, adottata | media | 0,1152 | 0,0528 | 0,1628 | 0,1505 |
+| *la stessa rete non addestrata, coseno* | *media* | *0,1195* | *0,0424* | *0,1732* | *0,1505* |
+| CNN del piano, senza normalizzazione | max | 0,1913 | 0,1057 | 0,2389 | 0,1870 |
+
+Bootstrap appaiato sui firmatari, CNN adottata contro i due riferimenti: **"CNN peggiore"
+in 3 confronti su 16, tutti nella condizione pulita** — contro la Random Forest +0,0357
+[+0,0125; +0,0589] con aggregazione per massimo — e "non affermabile" negli altri 13.
+Mai "CNN migliore".
+
+Da citare così: **una CNN piccola addestrata da zero su 33 firmatari non supera le feature
+scritte a mano con la Random Forest**, e i suoi numeri sono vicini a quelli della stessa
+rete con pesi casuali usata come distanza. La rete del piano, senza normalizzazione, era
+peggio ancora: durante l'addestramento si spegnevano 59 canali su 128 dell'ultimo strato.
+
+---
+
+## 8quinquies. La stessa CNN su due macchine — Mac contro RTX 3070, su **validation**
+
+Stesso codice, seed, split e ingressi; cambia solo la macchina. Documento:
+[`piattaforme-confronto.md`](piattaforme-confronto.md) · dati:
+[`piattaforme-confronto.csv`](piattaforme-confronto.csv) e i file `fase5-cuda-*`
+
+| Rete adottata, EER | Mac | 3070 | Differenza 3070 − Mac [IC 95%] |
+|---|---|---|---|
+| media, combinata | 0,1152 | 0,1395 | +0,0243 [+0,0010; +0,0401] |
+| media, densità appaiata | 0,1505 | 0,1952 | +0,0447 [−0,0287; +0,0677] |
+| massimo, combinata | 0,1142 | 0,1047 | −0,0095 [−0,0272; +0,0196] |
+| massimo, pulita | 0,0443 | 0,0528 | +0,0086 [−0,0102; +0,0223] |
+
+Le righe sono quattro delle otto: tutte nel CSV. Ogni macchina ripete sé stessa con
+differenza zero, la rete non addestrata dà EER identici sulle due, ma le reti addestrate
+sono diverse: epoca scelta 3 contro 2, EER che si spostano fino a 4,5 punti in una cella.
+Su entrambe la CNN non batte mai la Random Forest né il coseno di HOG, ed è peggiore della
+Random Forest nella condizione pulita.
+
+Da citare così: **cambiare soltanto la macchina sposta l'EER della CNN quanto le
+differenze fra modelli che stavamo leggendo**. Il bootstrap sui firmatari non contiene
+questa variabilità: per la CNN servono più addestramenti con seed diversi.
+
+---
+
 ## 9. Conteggi del dataset, degli split e delle coppie
 
 | | Valore | Fonte |
@@ -468,6 +521,12 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 | Sulle maschere binarie HOG usa 4 orientazioni su 9 | 4 angoli distinti su 2.640 maschere; 5.734 colonne su 9.108 sempre nulle nel HOG del coseno | tutte le 2.640 immagini | sezione 8ter |
 | Il grigio aggiunge capacità di predire l'etichetta da una firma sola | da +0,073 a +0,135 di accuratezza, stesso descrittore e dimensioni | training e validation | sezione 8 |
 | Un test sull'artefatto è valido solo con feature cieche alla forma | in CEDAR etichetta e sessione coincidono | — | sezione 8 |
+| Una CNN addestrata da zero non supera la Random Forest | 0,114 contro 0,086 comb.; nella pulita peggiore, IC [+0,0125; +0,0589] | validation | sezione 8quater |
+| L'addestramento aggiunge poco ai pesi casuali | 0,1152 contro 0,1195 comb., aggregazione media, senza bootstrap fra le due | validation | sezione 8quater |
+| Senza normalizzazione la rete del piano perde metà dell'ultimo strato | 59 canali su 128 mai attivi dopo l'addestramento, 6 all'inizio | training | sezione 8quater |
+| L'addestramento della CNN si riproduce dal seed, sulla stessa macchina | rieseguito: stessi CSV, pesi identici bit per bit; pilota con differenza zero sul Mac e sulla 3070 | — | `fase5-cnn.md` |
+| Cambiare macchina sposta l'EER della CNN di alcuni punti | fino a +0,0447 in una cella; epoca scelta 3 contro 2 | validation | sezione 8quinquies |
+| …ma non le conclusioni della Fase 5 | su entrambe la CNN non batte mai un riferimento ed è peggiore della RF nella pulita | validation | sezione 8quinquies |
 
 ---
 
@@ -510,12 +569,26 @@ conda run -n signature-verification python -m src.resnet_check
 ```
 
 ```bash
+conda run -n signature-verification python -m src.train
+```
+
+```bash
+conda run -n signature-verification python -m src.train --tentativo 1
+```
+
+```bash
+conda run -n signature-verification python -m src.confronto_piattaforme
+```
+
+```bash
 conda run -n signature-verification python -m unittest discover -s tests
 ```
 
 Nell'ordine: tabella 8, tabella 1, tabelle 2 e 3, le feature, tabelle 4–7, la tabella di
-composizione della sezione 7, l'embedding del ResNet, le tabelle delle sezioni 8bis e
-dei descrittori, e il controllo di protocollo. I primi quattro comandi
+composizione della sezione 7, l'orientazione di HOG della sezione 8ter, l'embedding del
+ResNet, le tabelle delle sezioni 8bis e dei descrittori, i due tentativi della CNN della
+sezione 8quater, il confronto fra macchine della sezione 8quinquies (che richiede anche i
+file `fase5-cuda-*` della 3070), e i controlli di protocollo. I primi quattro comandi
 richiedono che `src.preprocessing` e `src.splits` siano già stati eseguiti.
 
 Tutti i seed sono fissati e i file si rigenerano identici, con **una eccezione misurata**:

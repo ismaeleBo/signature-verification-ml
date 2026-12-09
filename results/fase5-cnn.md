@@ -1,0 +1,389 @@
+# Fase 5 — CNN a due rami
+
+Eseguita il 2026-12-05 sul Mac (arm64, GPU via MPS, torch 2.13.0). **Tutto su
+validation**: il test resta chiuso fino alla Fase 6.
+
+Codice: [`src/dataset.py`](../src/dataset.py), [`src/model_cnn.py`](../src/model_cnn.py),
+[`src/train.py`](../src/train.py). Controlli e verifica dei numeri:
+[`notebooks/04-cnn.ipynb`](../notebooks/04-cnn.ipynb), eseguito senza errori; test in
+[`tests/test_cnn.py`](../tests/test_cnn.py). Dati completi:
+[`fase5-validation.csv`](fase5-validation.csv), [`fase5-bootstrap.csv`](fase5-bootstrap.csv),
+[`fase5-curve.csv`](fase5-curve.csv), [`fase5-canali-morti.csv`](fase5-canali-morti.csv),
+[`fase5-punteggi.csv`](fase5-punteggi.csv), [`fase5-controlli.csv`](fase5-controlli.csv),
+[`fase5-ambiente.csv`](fase5-ambiente.csv), e gli stessi file con il prefisso
+`fase5-tentativo1-` per il primo tentativo. Sono tutti del Mac; quelli della RTX 3070
+avranno il prefisso `fase5-cuda-`.
+
+## In sintesi
+
+1. **La CNN adottata non batte la Random Forest della Fase 4, e nella condizione pulita è
+   affermabilmente peggiore.** EER su validation, aggregazione per massimo: **0,114**
+   combinata, **0,044** pulita, **0,171** abili, contro 0,086, 0,009 e 0,133 della Random
+   Forest. Il bootstrap appaiato sugli 11 firmatari dice "CNN peggiore" in 3 confronti su
+   16, tutti nella condizione pulita, e "non affermabile" negli altri 13. In nessuno la
+   CNN è migliore.
+2. **Contro il pavimento senza apprendimento, il coseno di HOG, non c'è differenza
+   affermabile** (0,114 contro 0,109 in combinata), salvo un confronto nella condizione
+   pulita in cui la CNN è peggiore.
+3. **L'addestramento aggiunge poco alla stessa rete con pesi casuali.** Usata come
+   distanza, cioè coseno fra gli embedding del ramo senza addestramento, la rete dà
+   0,1195 combinata, 0,0424 pulita e 0,1732 abili con aggregazione per media, contro
+   0,1152, 0,0528 e 0,1628 dopo l'addestramento. Non c'è un bootstrap fra le due, quindi non
+   affermiamo niente in nessuna direzione: diciamo solo che i punti stimati sono vicini.
+4. **Il primo tentativo, la rete esattamente come nel piano, aveva un difetto misurato:**
+   59 dei 128 canali dell'ultimo strato non si attivavano più su nessuna delle 1.584
+   immagini di training. Senza normalizzazione la rete perdeva metà della capacità, e
+   valeva 0,191 combinata. La BatchNorm, unica modifica, ha portato i canali spenti a
+   zero e l'EER combinato da 0,191 a 0,114.
+5. **Sul Mac l'addestramento si riproduce bit per bit dal seed.** Il primo tentativo,
+   rieseguito con il codice modificato, ha dato gli stessi CSV e gli stessi pesi.
+
+**Per il progetto**: con 33 firmatari, una CNN piccola addestrata da zero non supera
+feature scritte a mano e Random Forest. È coerente con il confronto col ResNet congelato,
+dove nemmeno un descrittore appreso su ImageNet batteva HOG. E una buona parte di quello
+che la CNN fa viene dall'architettura, non dall'addestramento.
+
+## I risultati
+
+Fonti: [`fase5-validation.csv`](fase5-validation.csv),
+[`fase5-tentativo1-validation.csv`](fase5-tentativo1-validation.csv), e per le righe di
+riferimento [`fase4-validation.csv`](fase4-validation.csv). EER per decisione, 737
+decisioni sugli 11 firmatari di validation.
+
+| Modello | Aggr. | EER comb. | EER pulita | EER abili | EER dens. app. | AUC comb. |
+|---|---|---|---|---|---|---|
+| Random Forest, Fase 4 | max | **0,0857** | **0,0086** | **0,1333** | **0,1259** | 0,9710 |
+| *soglia sul coseno di HOG, Fase 4* | *max* | *0,1090* | *0,0233* | *0,1542* | *0,1624* | *0,9504* |
+| **CNN, tentativo 2 (con BatchNorm, adottato)** | **max** | **0,1142** | **0,0443** | **0,1714** | **0,1624** | **0,9535** |
+| CNN, tentativo 2 | media | 0,1152 | 0,0528 | 0,1628 | 0,1505 | 0,9499 |
+| *stessa rete non addestrata, coseno* | *media* | *0,1195* | *0,0424* | *0,1732* | *0,1505* | *0,9442* |
+| *stessa rete non addestrata, coseno* | *max* | *0,1428* | *0,0338* | *0,2051* | *0,1341* | *0,9316* |
+| CNN, tentativo 1 (rete del piano) | max | 0,1913 | 0,1057 | 0,2389 | 0,1870 | 0,9027 |
+| CNN, tentativo 1 | media | 0,1913 | 0,1099 | 0,2642 | 0,2519 | 0,8863 |
+| *rete del tentativo 1 non addestrata, coseno* | *max* | *0,1723* | *0,0952* | *0,2623* | *0,1870* | *0,8969* |
+
+*In corsivo i metodi senza apprendimento. Le due reti non addestrate sono diverse fra
+loro: senza BatchNorm le convoluzioni hanno un bias, inizializzato a caso, che cambia
+anche i pesi estratti dopo.*
+
+### Quanto si può affermare
+
+Bootstrap appaiato, 2.000 repliche sui firmatari. Differenza di EER **CNN meno
+riferimento**: positiva se la CNN è peggiore. Fonte: [`fase5-bootstrap.csv`](fase5-bootstrap.csv).
+
+| CNN | Contro | Combinata | Pulita | Abili | Dens. app. |
+|---|---|---|---|---|---|
+| max | Random Forest | +0,0286 [−0,0208; +0,0786] | **+0,0357 [+0,0125; +0,0589]** | +0,0381 [−0,0338; +0,1062] | +0,0365 [−0,0419; +0,1345] |
+| media | Random Forest | +0,0295 [−0,0146; +0,0679] | **+0,0443 [+0,0244; +0,0772]** | +0,0295 [−0,0338; +0,0971] | +0,0246 [−0,0465; +0,1269] |
+| max | coseno di HOG | +0,0052 [−0,0538; +0,0717] | +0,0209 [−0,0017; +0,0427] | +0,0171 [−0,0909; +0,1033] | 0,0000 [−0,1448; +0,1352] |
+| media | coseno di HOG | +0,0062 [−0,0479; +0,0581] | **+0,0295 [+0,0087; +0,0606]** | +0,0086 [−0,0866; +0,0952] | −0,0119 [−0,1492; +0,1352] |
+
+*In grassetto gli intervalli che escludono lo zero: tutti dalla parte della CNN peggiore.*
+
+Due letture:
+
+- **Il divario con la Random Forest si vede solo nella condizione pulita**, che è anche
+  quella dove gli intervalli sono più stretti, perché le casuali sono il caso facile e
+  gli errori sono pochi. Sulle abili il punto stimato è 3,8 punti peggiore, ma
+  l'intervallo va da −3,4 a +10,6: con 11 firmatari non si distingue.
+- **Il primo tentativo era peggiore in modo netto**: 12 confronti su 16 "CNN peggiore"
+  ([`fase5-tentativo1-bootstrap.csv`](fase5-tentativo1-bootstrap.csv)), 7 su 8 contro la
+  Random Forest e 5 su 8 contro il coseno di HOG.
+
+## Il percorso
+
+### Le scelte fatte prima di addestrare
+
+Il piano fissava l'architettura, la loss, l'ottimizzatore e la disciplina di sviluppo.
+Le abbiamo tenute tutte, tranne due punti, decisi **prima** di vedere un numero e
+registrati come decisioni 15 e 16 in [`../docs/contesto-progetto.md`](../docs/contesto-progetto.md):
+
+- **L'ingresso è la maschera binaria centrata 192 × 384, non la 128 × 256 della Fase 1.**
+  È la stessa immagine che vedono HOG e la Random Forest, prodotta dalla stessa funzione
+  `features.center_on_centroid`, così il confronto cambia il modello e non l'ingresso.
+  Binaria e non grigio, perché il grigio porta ancora la sessione di scansione; non lo
+  scheletro, perché butta lo spessore del tratto.
+- **L'epoca si sceglie su 7 firmatari di training, non su validation.** Il piano diceva
+  "checkpoint sulla loss di validation minima". Ma se l'epoca si sceglie sugli 11
+  firmatari di validation, l'EER della CNN su quegli stessi firmatari è ottimistico, e il
+  confronto con la Random Forest, i cui iperparametri vengono dalla cross validation sul
+  training, non è alla pari. È il difetto che la revisione del 2026-12-05 aveva trovato
+  nel confronto col ResNet. Quindi due addestramenti con lo stesso seed: **A**, su 26
+  firmatari, sceglie l'epoca con la loss minima sui 7 tenuti fuori (arresto dopo 6 epoche
+  senza miglioramento); **B**, su tutti i 33, addestra per quel numero di epoche. In B la
+  loss di validation è registrata solo per disegnare la curva.
+
+Le altre scelte non scritte nel piano: padding 1, dropout 0,5, 8.000 coppie ricampionate a
+ogni epoca (metà positive, un quarto abili, un quarto casuali), data augmentation con
+rotazione entro ±5°, traslazione e scala entro il 5%, e **interpolazione al pixel più
+vicino**, così la maschera resta binaria. Una bilineare avrebbe introdotto livelli di
+grigio intermedi, il difetto trovato nella variante `bin_224` del ResNet.
+
+### Il controllo aggiunto: la stessa rete senza addestramento
+
+Provando a vuoto il codice di valutazione, con la rete del primo tentativo appena
+inizializzata, testa compresa, è venuto fuori un EER combinato di 0,197 (esecuzione
+esplorativa, non registrata in un CSV): una rete con pesi casuali separa già le firme
+molto meglio del caso. Ne abbiamo fatto un controllo fisso. Non con la testa, però, che da non
+addestrata ha un verso casuale e con un altro seed potrebbe dare l'opposto: con il
+**coseno fra gli embedding del ramo**, che ha un verso definito, sulla stessa
+inizializzazione da cui parte l'addestramento. Dice quanto della prestazione viene
+dall'addestramento e quanto dall'architettura: convoluzioni, pooling e media globale
+estraggono già statistiche locali del tratto, anche con pesi casuali.
+
+### I tre controlli del piano
+
+Eseguiti per entrambi i tentativi con `python -m src.train --controlli`; le celle
+permanenti del notebook rieseguono quelli del tentativo adottato.
+
+| Controllo | Tentativo 1 | Tentativo 2 |
+|---|---|---|
+| Pilota su 5 firmatari, due volte con lo stesso seed: differenza di loss | 0 | 0 |
+| Batch fisso di 32 coppie, 300 passi: loss finale senza dropout | 0,00493 | 0,00009 |
+| …accuratezza sul batch | 1,0 | 1,0 |
+| Simmetria, rete inizializzata e addestrata: massima differenza fra rete(a, b) e rete(b, a) | 0,0 | 0,0 |
+
+I controlli dicono che la macchina funziona: etichette, ciclo di addestramento e
+simmetria sono corretti. Non dicono che la rete generalizzi, ed è quello che il primo
+tentativo ha mostrato.
+
+### Primo tentativo: la rete del piano, e il suo difetto
+
+Tre blocchi convolutivi da 32, 64 e 128 canali con ReLU, senza normalizzazione, Adam con
+learning rate 10⁻³. L'addestramento A ha scelto l'**epoca 5**; il B, su 33 firmatari, ha
+un andamento anomalo: la loss di training scende a 0,437 alla seconda epoca e poi si
+ferma, 0,418, 0,422, 0,420. Il risultato su validation è nella tabella: 0,191 combinata,
+peggio della stessa rete non addestrata usata come distanza (0,172).
+
+Una loss che si ferma così presto e una rete che non fa meglio dei propri pesi casuali
+fanno pensare a capacità persa. Abbiamo contato i canali che, dopo la ReLU, escono zero su
+**ogni** posizione di **ogni** immagine. Fonte:
+[`fase5-tentativo1-canali-morti.csv`](fase5-tentativo1-canali-morti.csv), sulle 1.584
+immagini dei 33 firmatari di training.
+
+| Strato | Canali | Spenti all'inizio | Spenti dopo l'addestramento |
+|---|---|---|---|
+| 1 | 32 | 2 | 2 |
+| 2 | 64 | 2 | 10 |
+| 3 | 128 | 6 | **59** |
+
+**Quasi metà dell'ultimo strato è morta durante l'addestramento.** È un difetto noto delle
+reti con ReLU senza normalizzazione: se un aggiornamento spinge un canale a dare valori
+negativi su tutti gli ingressi, la ReLU lo azzera, il gradiente che lo attraversa è zero
+e il canale non torna più in vita. Il ramo produce un embedding di 128 numeri di cui 59
+sono sempre zero.
+
+*Come ce ne siamo accorti, per correttezza*: il primo conteggio, esplorativo, l'abbiamo
+fatto sulle immagini di validation e dava 60 canali su 128. È una proprietà della rete che
+non usa etichette, ma per non far dipendere da validation la decisione successiva il
+conteggio registrato è quello sulle immagini di training, fatto dal codice committato.
+
+### Secondo tentativo: una sola modifica
+
+La correzione standard è una **BatchNorm** fra ogni convoluzione e la sua ReLU: tiene
+centrata e scalata la distribuzione dei valori in ingresso alla ReLU, e un canale non può
+più scivolare tutto sotto lo zero. La convoluzione perde il bias, che la BatchNorm rende
+ridondante. Nient'altro cambia: stesse coppie, stesso seed, stessa procedura di scelta
+dell'epoca.
+
+**La regola di adozione è stata fissata prima di vedere i numeri del secondo tentativo su
+validation**: si adotta se corregge il difetto misurato sul training, qualunque sia l'EER.
+Lo corregge: zero canali spenti in tutti e tre gli strati, all'inizio e dopo
+l'addestramento ([`fase5-canali-morti.csv`](fase5-canali-morti.csv)).
+
+*Una riserva che va detta*: abbiamo cercato un difetto **perché** il primo tentativo era
+andato male su validation. La diagnosi e la regola non usano validation, ma la decisione
+di guardare non è indipendente da validation. È una selezione debole, e la protegge il
+test della Fase 6, dove la CNN arriva con questa architettura fissata.
+
+L'addestramento A del secondo tentativo ha scelto l'**epoca 3**. Il segnale per sceglierla
+è rumoroso: la loss sui 7 firmatari tenuti fuori oscilla fra 0,470 e 0,544 senza una
+tendenza, mentre quella di training scende da 0,472 a 0,208, e il minimo all'epoca 3
+(0,46973) è sotto quello dell'epoca 1 (0,47020) di meno di un millesimo. Con 26 firmatari
+la rete impara presto quello che generalizza, poi comincia a memorizzare.
+
+![Curve del secondo tentativo](../media/fase5-curve.png)
+
+*A sinistra la scelta dell'epoca; a destra l'addestramento finale. La curva del primo
+tentativo è in [`../media/fase5-tentativo1-curve.png`](../media/fase5-tentativo1-curve.png).*
+
+Nell'addestramento B la loss di validation scende ancora alla terza e ultima epoca: 0,451,
+0,367, 0,347. **Non l'abbiamo usata**: scegliere più epoche guardando quella curva sarebbe
+proprio la selezione su validation che la procedura evita. Lo registriamo come limite: con
+7 firmatari la scelta dell'epoca può fermarsi presto.
+
+### Riproducibilità, e un incidente che la conferma
+
+- **Il pilota**, eseguito due volte con lo stesso seed, dà loss identiche in entrambi i
+  tentativi.
+- **Il primo tentativo è stato rieseguito per intero** dopo l'aggiunta dell'opzione
+  `--tentativo`: stessa epoca scelta, stesse loss a ogni epoca, stessi CSV di validation e
+  di bootstrap, **pesi identici bit per bit** al checkpoint del primo run.
+- **I tempi del primo run non sono rappresentativi.** Dall'epoca 5 della scelta le epoche
+  passano da circa 58 a circa 114 secondi. In quel momento una seconda sessione di lavoro,
+  avviata per errore sullo stesso ramo, stava addestrando la stessa rete sulla stessa GPU.
+  Quel run ha ridato lo stesso risultato: lo ha verificato la sessione che l'ha lanciato,
+  non un file del repository, quindi lo citiamo solo come conferma. A GPU libera
+  un'epoca da 8.000 coppie dura circa 60 secondi senza BatchNorm e circa 70 con.
+
+## Due piattaforme in parallelo: Mac e RTX 3070
+
+Decisione del 2026-12-05, dopo i risultati sopra: gli addestramenti della CNN si spostano
+su una **RTX 3070** (CUDA), più veloce, ma **la strada del Mac non si abbandona**. Le due
+vanno avanti in parallelo e si confrontano, perché la differenza fra macchine è essa
+stessa una misura.
+
+### Perché lo stesso codice, e non funzioni diverse per piattaforma
+
+Se le due macchine eseguissero logiche diverse, una differenza fra i loro numeri potrebbe
+venire dal codice o dalla macchina, e non si saprebbe quale. Con lo stesso codice cambia
+solo la piattaforma. Da quella dipendono soltanto tre cose:
+
+- **il dispositivo**: MPS sul Mac, CUDA sulla 3070;
+- **le impostazioni di ripetibilità**, attive solo su CUDA, vedi sotto;
+- **il batch di valutazione** (`--batch-valutazione`), che serve solo alla memoria: in
+  valutazione la rete non cambia stato, e il numero di coppie per passaggio non cambia i
+  risultati. Sulla 3070, con 8 GB, il valore di 128 non entra; 64 sì.
+
+I file del Mac tengono il prefisso `fase5-`, già pubblicato; quelli della 3070 hanno
+`fase5-cuda-`. Ogni esecuzione scrive anche `ambiente.csv` (macchina, GPU, versioni,
+commit del codice), `controlli.csv` e `punteggi.csv`, con i punteggi delle 737 decisioni.
+
+### La prima prova sulla 3070, e che cosa ha mostrato
+
+Il collega ha eseguito `--controlli` sulla 3070 **con il codice del primo tentativo**, il
+commit `init cnn`, senza BatchNorm, prima che il resto fosse pubblicato. *I numeri che
+seguono vengono dall'uscita del comando che ci ha mandato, non da un file del
+repository*: la prova va ripetuta con il codice nuovo, e il suo `fase5-cuda-controlli.csv`
+la sostituirà.
+
+| | Mac | 3070 |
+|---|---|---|
+| Secondi per epoca del pilota, 1.000 coppie | 6,6–6,8 | 2,1 |
+| Due esecuzioni con lo stesso seed: differenza di loss | 0 | 1,7·10⁻⁴ |
+| Overfitting di un batch: loss finale, accuratezza | 0,0049; 1,0 | 0,0113; 1,0 |
+| Simmetria | 0,0 | 0,0 |
+
+La 3070 è **circa tre volte più veloce**, ma due esecuzioni con lo stesso seed **non
+coincidevano**. Su CUDA alcune operazioni sommano in un ordine che cambia da
+un'esecuzione all'altra. Con quel codice la Fase 5 sulla 3070 non sarebbe stata
+riproducibile, e la regola 7 non lo permette.
+
+### La correzione, e perché non tocca i numeri del Mac
+
+- **La media globale al posto di `AdaptiveAvgPool2d(1)`.** Fanno lo stesso calcolo, ma su
+  CUDA il gradiente del secondo non è ripetibile. Verificato prima di cambiarlo: sul Mac
+  (MPS) e sulla CPU i due danno **gli stessi bit**, in avanti e all'indietro, e c'è un
+  test che lo controlla (`tests/test_cnn.py`). Nessuno dei due ha parametri, quindi i
+  checkpoint già salvati si caricano.
+- **Su CUDA**: cuDNN deterministico, `torch.use_deterministic_algorithms(True)` e la
+  variabile `CUBLAS_WORKSPACE_CONFIG`. La seconda fa una cosa utile: se un'operazione non
+  ha una versione ripetibile **solleva un errore** con il suo nome, invece di passare
+  inosservata.
+
+**Verificato sul Mac il 2026-12-05**: con il codice corretto, commit `773c2b1`, i due
+tentativi sono stati rieseguiti per intero. Validation, bootstrap e canali spenti sono
+**identici** ai file già pubblicati, e le curve anche, salvo la colonna dei secondi. I
+controlli danno differenza zero fra le due esecuzioni del pilota
+([`fase5-controlli.csv`](fase5-controlli.csv),
+[`fase5-tentativo1-controlli.csv`](fase5-tentativo1-controlli.csv)). A GPU libera il pilota
+dura 8,0 secondi per 1.000 coppie con BatchNorm e 6,8 senza.
+
+*Una nota sul campo `commit` di [`fase5-ambiente.csv`](fase5-ambiente.csv)*: dice
+`773c2b1+modifiche` perché durante il run c'erano documenti non committati; il codice in
+`src/` era quello del commit. Da allora il controllo guarda solo `src/`.
+
+### Il confronto, eseguito il 2026-12-09
+
+Documento completo: [`piattaforme-confronto.md`](piattaforme-confronto.md). In breve:
+
+- **Gli ingressi erano gli stessi**: la rete non addestrata dà sulle due macchine punteggi
+  uguali fino alla sesta cifra e EER identici.
+- **Ogni macchina ripete sé stessa**, ma le due addestrano **reti diverse**: epoca scelta 3
+  sul Mac e 2 sulla 3070, EER che si spostano fino a 4,5 punti in una cella, con il verso
+  che dipende dall'aggregazione. Un confronto su otto esclude lo zero, al limite.
+- **Le conclusioni di questo documento reggono su entrambe**: la CNN non batte mai la
+  Random Forest né il coseno di HOG ed è peggiore della Random Forest nella condizione
+  pulita. Il segno della piccola differenza col coseno di HOG invece cambia con la macchina.
+- **La conseguenza per la Fase 6**: il bootstrap sui firmatari non contiene la variabilità
+  dell'addestramento. La CNN va addestrata con più seed e riportata con la dispersione.
+
+I numeri di questo documento restano quelli del Mac; quelli della 3070 sono nei file
+`fase5-cuda-*`.
+
+### Istruzioni per la 3070
+
+1. Scaricare il ramo `fase5-cnn` aggiornato.
+2. Copiare dal Mac, nelle stesse cartelle: `data/processed/images_bin.npy`,
+   `data/processed/features.npz` e `results/models/rf_entrambe.joblib`. Gli ingressi devono
+   essere identici, altrimenti si confronterebbero due cose diverse; e senza il modello del
+   Mac il controllo di parità con la Fase 4 può fallire.
+3. Eseguire, nell'ordine:
+
+```bash
+python -m src.train --controlli --batch-valutazione 64
+```
+
+```bash
+python -m src.train --controlli --tentativo 1 --batch-valutazione 64
+```
+
+   La riga "differenza massima di loss" deve essere **0**. Se invece compare un errore che
+   nomina un'operazione "does not have a deterministic implementation", va riportato così
+   com'è: è l'operazione da sostituire.
+
+```bash
+python -m src.train --batch-valutazione 64
+```
+
+```bash
+python -m src.train --tentativo 1 --batch-valutazione 64
+```
+
+4. Committare sul ramo i file `results/fase5-cuda-*.csv` e `media/fase5-cuda-*.png`. I
+   checkpoint restano fuori da git.
+
+## Che cosa cambia per la Fase 6
+
+- **Va al test la CNN del secondo tentativo**, con questa architettura e questa procedura,
+  insieme alla Random Forest e alla SVM. Non si modifica più guardando validation.
+- **Il numero da leggere per primo è la condizione pulita**, ed è proprio quella in cui la
+  CNN è affermabilmente dietro la Random Forest.
+- **La domanda "che cosa aggiunge l'addestramento?" ha già un controllo pronto**: la
+  stessa rete non addestrata come distanza. Al test va riportata accanto alla CNN.
+- **Ogni numero della CNN dichiara la macchina su cui è stato misurato.** Le due strade
+  vanno avanti in parallelo, e nessuna tabella mette insieme numeri di Mac e 3070 senza
+  dirlo.
+
+## Limiti
+
+- **Un'architettura, un seed di split, un seed di addestramento.** Il piano chiede di
+  analizzarne una bene invece di provarne venti, e lo abbiamo rispettato, con
+  l'eccezione dichiarata della BatchNorm. Quanto varierebbe l'EER con un altro seed non lo
+  sappiamo: è E5.
+- **11 firmatari di validation**: gli intervalli sulle abili sono larghi 14 punti.
+- **La scelta dell'epoca su 7 firmatari è rumorosa**, vedi sopra.
+- **Il confronto fra rete addestrata e non addestrata non ha un bootstrap**: i punti
+  stimati sono vicini, ma non affermiamo né che l'addestramento aiuti né che non aiuti.
+- **Piattaforma**: i numeri di questo documento sono del Mac, arm64 con MPS. Quelli della
+  3070 non coincideranno, ed è il confronto fra le due strade a dire di quanto.
+
+## Riproduzione
+
+```bash
+conda run -n signature-verification python -m src.train --controlli
+```
+
+```bash
+conda run -n signature-verification python -m src.train
+```
+
+```bash
+conda run -n signature-verification python -m src.train --tentativo 1
+```
+
+I controlli durano circa due minuti; ciascun addestramento completo fra 14 e 17 minuti
+sul Mac a GPU libera. Richiedono `data/processed/images_bin.npy` e
+`data/processed/features.npz`; la valutazione richiede anche il modello della Fase 4,
+`results/models/rf_entrambe.joblib`, e verifica che ridia esattamente i numeri di
+`fase4-validation.csv` prima di usarlo nel bootstrap.

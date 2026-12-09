@@ -1,6 +1,6 @@
 # Contesto del progetto — stato, formulazione, decisioni
 
-Aggiornato al 2026-12-04, dopo la Fase 4.
+Aggiornato al 2026-12-09, dopo la Fase 5 e il confronto fra Mac e RTX 3070.
 
 Questo è il **punto d'ingresso** del repository. Se si legge un solo file, è questo.
 Risponde a tre domande: *che problema stiamo risolvendo e in che forma esatta*, *quali
@@ -146,6 +146,10 @@ con i numeri.
 | 12 | Al test vanno **due** modelli: Random Forest ed SVM, entrambi su entrambi i blocchi | la RF è migliore in tutte le condizioni; la SVM è il modello richiesto dal programma del corso | `results/fase4-svm.md` |
 | 13 | Lo **scheletro** resta un controllo, non la rappresentazione principale | spessore e pressione sono segnale vero sullo scrivente: ridurre tutto a 1 px butterebbe informazione | `results/fase3-diagnosi-forma.md` |
 | 14 | Le firme del gruppo si acquisiscono **tutte in una sola sessione** | è la condizione che elimina il confondimento di CEDAR e rende quel piccolo dataset capace di rispondere | `docs/piano-di-implementazione.md` Fase 7 |
+| 15 | La CNN vede la **maschera binaria centrata, 192×384**, la stessa immagine di HOG e della Fase 4, non l'uscita 128×256 della Fase 1 indicata nel piano | il confronto con la Random Forest deve cambiare il modello, non l'ingresso; il grigio porta ancora la sessione, lo scheletro butta lo spessore | `results/fase5-cnn.md` |
+| 16 | L'epoca della CNN si sceglie su **7 firmatari di training** tenuti fuori, poi si riaddestra su tutti i 33; **non** su validation come diceva il piano | se l'epoca si sceglie sugli 11 firmatari di validation, l'EER della CNN su quegli stessi firmatari è ottimistico e il confronto con la Fase 4, i cui iperparametri vengono dalla CV sul training, non è alla pari | `results/fase5-cnn.md` |
+| 17 | Il ramo della CNN ha una **BatchNorm** dopo ogni convoluzione, l'unica modifica alla rete del piano | senza, 59 canali su 128 dell'ultimo strato si spengono durante l'addestramento ("ReLU morte", misurato sulle immagini di training); la regola di adozione è stata fissata prima di vedere i numeri del secondo tentativo su validation | `results/fase5-cnn.md` |
+| 18 | La CNN si addestra su **due piattaforme in parallelo**, il Mac (MPS) e una RTX 3070 (CUDA), **con lo stesso codice**, e le due strade si confrontano | la 3070 è circa tre volte più veloce; tenere anche il Mac permette di misurare quanto si spostano i numeri cambiando solo la macchina. Funzioni diverse per piattaforma renderebbero impossibile attribuire una differenza; ogni numero della CNN dichiara la macchina | `results/fase5-cnn.md` |
 
 ### Una sola eccezione alla regola del test set
 
@@ -167,7 +171,7 @@ rimisura i comparatori senza apprendimento su validation.
 | 2 — Generazione delle coppie | **fatta** | 2026-11-25 | [`02-coppie.ipynb`](../notebooks/02-coppie.ipynb), [`conteggi-coppie.csv`](../results/conteggi-coppie.csv) |
 | 3 — Baseline a soglia | **fatta**, su test | 2026-11-25 | [`fase3-baseline.md`](../results/fase3-baseline.md) + [`fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md) |
 | 4 — Feature esplicite, SVM, Random Forest | **fatta**, su validation | 2026-11-27, rieseguita 2026-12-04 | [`fase4-svm.md`](../results/fase4-svm.md) |
-| 5 — CNN a due rami | da fare | — | piano, Fase 5 |
+| 5 — CNN a due rami | **fatta**, su validation | 2026-12-05 | [`fase5-cnn.md`](../results/fase5-cnn.md), [`04-cnn.ipynb`](../notebooks/04-cnn.ipynb) |
 | 6 — Esperimenti di metodo (apre il test) | da fare | — | piano, Fase 6 |
 | 7 — Acquisizione delle firme del gruppo | da fare | — | piano, Fase 7 |
 | 8 — Demo con interfaccia grafica | da fare | — | piano, Fase 8 |
@@ -178,8 +182,12 @@ rimisura i comparatori senza apprendimento su validation.
 Il meglio che abbiamo, misurato **su validation**, è una Random Forest sui due blocchi di
 feature con aggregazione per massimo: EER 0,086 combinata, 0,009 nella condizione pulita.
 Il margine sul miglior metodo *senza* apprendimento è di 2,3 punti e su 11 firmatari
-**non è statisticamente affermabile** tranne che nella condizione pulita. La prossima
-cosa che cambia qualcosa è la Fase 5 (la CNN), e il confronto vero avviene in Fase 6.
+**non è statisticamente affermabile** tranne che nella condizione pulita. La CNN a due
+rami della Fase 5 non la batte: 0,114 combinata e 0,044 pulita, affermabilmente peggiore
+nella condizione pulita, e non distinguibile dal coseno di HOG. La stessa rete addestrata
+su una RTX 3070 conferma queste conclusioni, ma sposta i singoli EER fino a 4,5 punti: per la
+CNN un addestramento solo non basta, servono più seed. Il confronto vero avviene in Fase 6,
+sul test.
 
 ---
 
