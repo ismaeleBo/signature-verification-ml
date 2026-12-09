@@ -1,0 +1,106 @@
+"""Rete siamese (a due rami con pesi condivisi) per la verifica di coppie.
+
+Ramo: tre blocchi convoluzionali 3x3 (32, 64, 128 canali), max pooling dopo i
+primi due, media globale -> 128 valori. Testa: |f_a - f_b| -> Linear -> ReLU
+-> Dropout(0,5) -> Linear -> un logit (alto = stessa mano). La rete e'
+simmetrica per costruzione. `batchnorm=False` e' la variante senza
+normalizzazione del primo tentativo.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import torch
+from torch import nn
+
+CHANNELS = (32, 64, 128)
+DROPOUT = 0.5
+
+# Prefissi dei checkpoint salvati prima del refactoring.
+_LEGACY_PREFIXES = {"ramo.strati.": "branch.layers.", "testa.": "head."}
+
+
+def _conv_block(c_in: int, c_out: int, batchnorm: bool) -> list[nn.Module]:
+    if batchnorm:
+        return [nn.Conv2d(c_in, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU()]
+    return [nn.Conv2d(c_in, c_out, 3, padding=1), nn.ReLU()]
+
+
+class GlobalAvgPool(nn.Module):
+    """Media su altezza e larghezza. Uguale ad AdaptiveAvgPool2d(1), ma con gradiente ripetibile su CUDA."""
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x.mean(dim=(2, 3))
+
+
+class Branch(nn.Module):
+    """Da una maschera (1, H, W) a un embedding di 128 valori."""
+
+    def __init__(self, batchnorm: bool = True) -> None:
+        super().__init__()
+        c1, c2, c3 = CHANNELS
+        self.layers = nn.Sequential(
+            *_conv_block(1, c1, batchnorm), nn.MaxPool2d(2),
+            *_conv_block(c1, c2, batchnorm), nn.MaxPool2d(2),
+            *_conv_block(c2, c3, batchnorm),
+            GlobalAvgPool(),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.layers(x)
+
+
+class SiameseNet(nn.Module):
+    def __init__(self, batchnorm: bool = True) -> None:
+        super().__init__()
+        self.branch = Branch(batchnorm)
+        width = CHANNELS[-1]
+        self.head = nn.Sequential(nn.Linear(width, width), nn.ReLU(), nn.Dropout(DROPOUT),
+                                  nn.Linear(width, 1))
+
+    def embedding(self, x: torch.Tensor) -> torch.Tensor:
+        return self.branch(x)
+
+    def forward(self, a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+        # un solo passaggio sulle 2B immagini: stesso calcolo per a e b, e
+        # statistiche di BatchNorm che non dipendono dall'ordine della coppia
+        features = self.branch(torch.cat([a, b]))
+        fa, fb = features.split(len(a))
+        return self.head((fa - fb).abs()).squeeze(1)
+
+
+def n_parameters(model: nn.Module) -> int:
+    return sum(p.numel() for p in model.parameters())
+
+
+def upgrade_state_dict(state: dict) -> dict:
+    """Rinomina le chiavi dei checkpoint con i nomi italiani dei moduli."""
+    out = {}
+    for key, value in state.items():
+        for old, new in _LEGACY_PREFIXES.items():
+            if key.startswith(old):
+                key = new + key[len(old):]
+                break
+        out[key] = value
+    return out
+
+
+def save_checkpoint(path: Path, model: SiameseNet, epochs: int, seed: int, batchnorm: bool,
+                    selection_signers: list[int]) -> None:
+    torch.save({"state": model.state_dict(), "epochs": epochs, "seed": seed,
+                "batchnorm": batchnorm, "selection_signers": selection_signers}, path)
+
+
+def load_checkpoint(path: Path, device: torch.device | str = "cpu") -> tuple[SiameseNet, dict]:
+    """Rete e metadati; accetta anche i checkpoint salvati con chiavi italiane."""
+    checkpoint = torch.load(path, map_location="cpu")
+    if "stato" in checkpoint:
+        state = checkpoint["stato"]
+        checkpoint = {"state": state, "epochs": checkpoint["epoche"], "seed": checkpoint["seed"],
+                      # i primissimi checkpoint non salvavano il flag: lo dice la presenza di BatchNorm
+                      "batchnorm": checkpoint.get("batchnorm",
+                                                  any("running_mean" in k for k in state)),
+                      "selection_signers": checkpoint["firmatari_selezione"]}
+    model = SiameseNet(checkpoint["batchnorm"])
+    model.load_state_dict(upgrade_state_dict(checkpoint["state"]))
+    return model.to(device), {k: v for k, v in checkpoint.items() if k != "state"}
