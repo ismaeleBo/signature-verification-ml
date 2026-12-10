@@ -8,43 +8,45 @@ from src.evaluation.metrics import eer
 NOT_SIGNIFICANT = "not significant"
 
 
-def bootstrap_eer_diff(scores_a: np.ndarray, scores_b: np.ndarray, labels: np.ndarray,
+def bootstrap_eer_diff(scores: np.ndarray, reference_scores: np.ndarray, labels: np.ndarray,
                        groups: np.ndarray, mask: np.ndarray | None = None,
                        n_boot: int = 2000, seed: int = 42) -> dict:
-    """EER of A with a 95% interval, and the difference A - B with its interval.
+    """EER of `scores` with a 95% interval, and the difference from `reference_scores` with its interval.
 
-    Groups (the claimed signer) are resampled, not decisions, and A and B are
-    evaluated on the same replicates. Replicates with a single class are dropped.
+    Groups (the claimed signer) are resampled, not decisions, and both systems
+    are evaluated on the same replicates. Replicates with a single class are dropped.
     """
     if mask is not None:
-        scores_a, scores_b, labels, groups = (x[mask] for x in (scores_a, scores_b, labels, groups))
+        scores, reference_scores, labels, groups = (
+            values[mask] for values in (scores, reference_scores, labels, groups))
     rng = np.random.default_rng(seed)
     unique_groups = np.unique(groups)
-    members = {g: np.flatnonzero(groups == g) for g in unique_groups}
-    eer_a, diffs = [], []
+    members = {group: np.flatnonzero(groups == group) for group in unique_groups}
+    replicate_eers, diffs = [], []
     for _ in range(n_boot):
-        picked = np.concatenate([members[g] for g in rng.choice(unique_groups, size=len(unique_groups),
-                                                                replace=True)])
-        y = labels[picked]
-        if y.min() == y.max():
+        drawn = rng.choice(unique_groups, size=len(unique_groups), replace=True)
+        picked = np.concatenate([members[group] for group in drawn])
+        replicate_labels = labels[picked]
+        if replicate_labels.min() == replicate_labels.max():
             continue
-        a, b = eer(scores_a[picked], y)[0], eer(scores_b[picked], y)[0]
-        eer_a.append(a)
-        diffs.append(a - b)
-    eer_a, diffs = np.array(eer_a), np.array(diffs)
-    return {"EER": round(eer(scores_a, labels)[0], 4),
-            "EER_ic95": [round(float(np.quantile(eer_a, .025)), 4),
-                         round(float(np.quantile(eer_a, .975)), 4)],
-            "diff": round(eer(scores_a, labels)[0] - eer(scores_b, labels)[0], 4),
-            "diff_ic95": [round(float(np.quantile(diffs, .025)), 4),
+        system_eer = eer(scores[picked], replicate_labels)[0]
+        reference_eer = eer(reference_scores[picked], replicate_labels)[0]
+        replicate_eers.append(system_eer)
+        diffs.append(system_eer - reference_eer)
+    replicate_eers, diffs = np.array(replicate_eers), np.array(diffs)
+    return {"EER": round(eer(scores, labels)[0], 4),
+            "EER_ci95": [round(float(np.quantile(replicate_eers, .025)), 4),
+                         round(float(np.quantile(replicate_eers, .975)), 4)],
+            "diff": round(eer(scores, labels)[0] - eer(reference_scores, labels)[0], 4),
+            "diff_ci95": [round(float(np.quantile(diffs, .025)), 4),
                           round(float(np.quantile(diffs, .975)), 4)],
             "p_not_better": round(float((diffs >= 0).mean()), 4)}
 
 
-def outcome(ci: list[float], a_lower: str, b_lower: str) -> str:
-    """Label of an interval on A - B: which system has the lower EER, if the interval says so."""
+def outcome(ci: list[float], system_lower: str, reference_lower: str) -> str:
+    """Label of an interval on system - reference: which has the lower EER, if the interval says so."""
     if ci[1] < 0:
-        return a_lower
+        return system_lower
     if ci[0] > 0:
-        return b_lower
+        return reference_lower
     return NOT_SIGNIFICANT

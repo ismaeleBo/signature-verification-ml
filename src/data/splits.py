@@ -105,18 +105,18 @@ def report(split: dict) -> None:
         print(f"  {name:5s} {len(signers[name]):3d} signers: {signers[name]}")
 
     n_images = sum(len(d["genuine"]) + len(d["forged"]) for d in split["train_images"].values())
-    n = len(signers["train"])
+    n_signers = len(signers["train"])
     print(f"\ntraining images: {n_images}")
     print("pairs available in training:")
-    print(f"  positive (genuine-genuine, same signer)   {n * (24 * 23 // 2):>9,}")
-    print(f"  skilled negative (genuine-forged)         {n * 24 * 24:>9,}")
-    print(f"  random negative (genuine-genuine, others) {(n * (n - 1) // 2) * 24 * 24:>9,}")
+    print(f"  positive (genuine-genuine, same signer)   {n_signers * (24 * 23 // 2):>9,}")
+    print(f"  skilled negative (genuine-forged)         {n_signers * 24 * 24:>9,}")
+    print(f"  random negative (genuine-genuine, others) {(n_signers * (n_signers - 1) // 2) * 24 * 24:>9,}")
 
     for key, name in (("val_enrollment", "val"), ("test_enrollment", "test")):
         enrollment = split[key]
-        refs = sum(len(v["references"]) for v in enrollment.values())
-        genuine = sum(len(v["queries_genuine"]) for v in enrollment.values())
-        forged = sum(len(v["queries_forged"]) for v in enrollment.values())
+        refs = sum(len(record["references"]) for record in enrollment.values())
+        genuine = sum(len(record["queries_genuine"]) for record in enrollment.values())
+        forged = sum(len(record["queries_forged"]) for record in enrollment.values())
         print(f"\n{name}: {refs} references, {genuine} genuine queries, {forged} forged queries"
               f" -> {genuine + forged} decisions, "
               f"{(genuine + forged) * split['n_references_per_signer']} pair comparisons")
@@ -124,19 +124,21 @@ def report(split: dict) -> None:
 
 def train_images(split: dict) -> list[int]:
     """Sorted indices of every image of the training signers."""
-    return sorted(i for s in split["train_images"].values()
-                  for k in ("genuine", "forged") for i in s[k])
+    return sorted(i for record in split["train_images"].values()
+                  for kind in ("genuine", "forged") for i in record[kind])
 
 
 def restrict_to_signers(split: dict, signers: list[int]) -> dict:
     """The split restricted to some training signers; enough to generate pairs."""
     kept = {str(s) for s in signers}
     assert kept <= set(split["train_images"]), "training signers only"
-    return {"train_images": {s: v for s, v in split["train_images"].items() if s in kept}}
+    return {"train_images": {signer: record for signer, record in split["train_images"].items()
+                             if signer in kept}}
 
 
-def hold_out_signers(split: dict, n: int, seed: int) -> tuple[list[int], list[int]]:
+def hold_out_signers(split: dict, n_held_out: int, seed: int) -> tuple[list[int], list[int]]:
     """Split the training signers into (kept, held out)."""
     signers = sorted(int(s) for s in split["train_images"])
-    held_out = sorted(int(s) for s in np.random.default_rng(seed).choice(signers, size=n, replace=False))
+    drawn = np.random.default_rng(seed).choice(signers, size=n_held_out, replace=False)
+    held_out = sorted(int(s) for s in drawn)
     return [s for s in signers if s not in held_out], held_out

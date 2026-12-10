@@ -10,7 +10,7 @@ dati e vincoli tecnici. Le convenzioni di scrittura sono in [`../CLAUDE.md`](../
 
 ```
 src/
-├── config.py          percorsi e seed condivisi
+├── config.py          percorsi, seed e prefisso dei file della rete siamese
 ├── tables.py          lettura, scrittura e stampa dei CSV
 ├── environment.py     macchina, versioni, commit e impronta degli ingressi di un run
 ├── legacy.py          nomi in uso prima della traduzione in inglese (file, colonne, valori, feature)
@@ -24,7 +24,7 @@ src/
 ├── features/          descrittori
 │   ├── alignment.py       centraggio sul centroide su tela 192 x 384
 │   ├── handcrafted.py     feature esplicite in due blocchi, cache, PCA di HOG
-│   ├── pair_features.py   vettore di coppia |f_a - f_b| e somiglianze dirette
+│   ├── pair_features.py   vettore di coppia |f(left) - f(right)| e somiglianze dirette
 │   └── resnet.py          embedding di una ResNet-18 congelata
 ├── evaluation/        metriche
 │   ├── metrics.py         punteggi per decisione, condizioni, soglie, FAR/FRR/EER, AUC
@@ -58,8 +58,9 @@ src/
 
 Le dipendenze vanno in una sola direzione: `experiments` e `pipeline` usano gli
 altri pacchetti, mai il contrario. Un esperimento non importa un altro
-esperimento, con un'eccezione: `platform_comparison` riusa il nome dei file di
-`siamese_cnn` (`file_prefix`).
+esperimento. Fino al 2026-12-10 c'era un'eccezione: `platform_comparison`
+importava da `siamese_cnn` il prefisso dei file, e con esso PyTorch, anche se
+legge solo CSV. Ora il prefisso è `siamese_prefix` in `config.py` (§9).
 
 ## 2. Lingua: che cosa è in inglese e che cosa in italiano
 
@@ -186,7 +187,7 @@ Per ogni area, il vincolo che il codice rispetta e dove è motivato per esteso.
   [`../results/phase5-cnn.md`](../results/phase5-cnn.md).
 - **Media globale** al posto di `AdaptiveAvgPool2d(1)`: stesso calcolo, ma il
   gradiente del secondo non è ripetibile su CUDA.
-- Le due immagini passano insieme nel ramo: stesso calcolo per a e b, e
+- Le due immagini passano insieme nel ramo: stesso calcolo per i due lati, e
   statistiche di BatchNorm che non dipendono dall'ordine della coppia.
 - **L'epoca si sceglie su 7 firmatari di training tenuti fuori**, non su
   validation, per non dare alla rete un vantaggio di selezione rispetto alla
@@ -228,7 +229,9 @@ Per leggere i documenti scritti prima del 2026-12-09.
 | `models_classic.fold_hog` | `models.classic.fold_hog_embedding` |
 | `dataset.maschere_centrate`, `sottoinsieme`, `firmatari_interni`, `indici` | `data.masks.centered_masks`, `data.splits.restrict_to_signers`, `hold_out_signers`, `data.pairs.pair_arrays` |
 | `model_cnn.ReteDueRami`, `Ramo`, `MediaGlobale` | `models.siamese.SiameseNet`, `Branch`, `GlobalAvgPool` |
-| `train.selezione`, `finale`, `valuta`, `riferimenti_fase4` | `training.siamese.select_epoch`, `train_final`; `experiments.siamese_cnn.evaluate`, `phase4_references` |
+| `train.selezione`, `finale`, `valuta`, `riferimenti_fase4` | `training.siamese.select_epoch`, `train_final`; `experiments.siamese_cnn.evaluate`, `reference_model_scores` (fino al 2026-12-10 `phase4_references`) |
+| prefisso dei file in `train.py` | `config.siamese_prefix` (fino al 2026-12-10 `experiments.siamese_cnn.file_prefix`) |
+| campi `a`, `b`, `signer_a`, `signer_b` delle coppie | `left`, `right`, `left_signer`, `right_signer`; in `PairData` `train_left`, `val_left`, `train_left_signer` e così via (dal 2026-12-10, §9) |
 | `train.canali_morti`, `coseno_embedding`, `ambiente`, `impronta` | `training.siamese.dead_channels`, `embedding_cosine`; `environment.environment_rows`, `fingerprint` |
 | `resnet_check.con_embedding`, `pavimenti`, `addestrati`, `sessione`, `verifica_riferimento_hog` | `experiments.resnet_comparison.with_embedding`, `cosine_rows`, `trained_rows`, `single_signature_accuracy`, `check_hog_reference` |
 | `hog_check.istogramma_angoli` | `experiments.hog_orientations.angle_histogram` |
@@ -482,3 +485,161 @@ Un'incoerenza segnalata qui il 2026-12-09, e risolta dalla traduzione: la
 stessa condizione si chiamava `solo_casuali` nella baseline della Fase 3,
 `pulita (pos vs casuali)` nella diagnosi di forma e `pulita` dalla Fase 4 in poi.
 Ora ha un nome solo, `clean` (§2).
+
+## 9. Revisione del collega e correzioni (2026-12-10)
+
+Dopo l'apertura della pull request un collega ha rivisto il codice. Ha
+confrontato in modo indipendente 50 CSV tradotti con quelli del branch `main`,
+usando la tabella di `src/legacy.py`, e ha trovato le stesse righe. Ha anche
+controllato i link relativi e compilato tutto con `compileall`. Non ha potuto
+eseguire i test perché nel suo ambiente mancavano PyTorch e scikit-image. Ha
+fatto tre osservazioni; le abbiamo verificate qui e accolte tutte.
+
+### Che cosa ha segnalato e che cosa ha trovato la verifica
+
+1. **Nomi generici.** *Segnalato*: `augment(x)` e `a`/`b` per i due lati della
+   coppia, contro la regola di `CLAUDE.md` che cita `x` e `y` fra i nomi da
+   evitare. *Verificato*: la regola era violata ben oltre l'esempio. `a`/`b`
+   comparivano in circa 170 righe di `src/`, compresi i campi di `Pair` e di
+   `PairData` (`train_a`, `val_a`, `train_signer_a`); `X` per le matrici di
+   vettori in sei file; `x` e `y` in diversi moduli. *Deciso*: rinominare
+   tutto, `X` compreso. Si era valutato di tenere `X` e `forward(self, x)` come
+   convenzioni di scikit-learn e PyTorch; si è scelta la regola senza
+   eccezioni. Nomi usati:
+   - `left`/`right` per i due lati. Sono indici di immagini, non immagini: il
+     nome proposto nella revisione, `left_images`, sarebbe stato fuorviante.
+   - `train_vectors`/`val_vectors` per le matrici dei vettori di coppia;
+     `image_vectors` per le statistiche di una singola immagine.
+   - `labels` per le etichette e `n_components` per il numero di componenti
+     della PCA.
+
+   In `CLAUDE.md` la regola ora dice anche che cosa può restare di una
+   lettera: gli indici e la variabile di un ciclo breve su una collezione dal
+   nome chiaro.
+2. **Docstring con contesto storico.** *Segnalato*: la docstring di
+   `phase4_references`. *Verificato*: lo stesso accadeva in altri quattro
+   punti:
+   - `resnet_comparison`, nell'intestazione e in `check_hog_reference`;
+   - `models/siamese.py`: "used in the first attempt";
+   - `features/resnet.py`: "the published embeddings";
+   - `hog_ablations`: "configurations fixed before the run".
+
+   *Corretto*: le docstring dicono che cosa fa la funzione e che cosa
+   controlla. Il nome del file che la funzione legge resta, perché è
+   comportamento. `phase4_references` è diventata `reference_model_scores`.
+   *Non cambiati, di proposito*: le etichette scritte nei CSV
+   (`rf phase 4 (both, max)`, `hog (phase 4)`, la chiave `rf_phase4`
+   nell'ambiente) e l'opzione `--attempt`. Cambiarli avrebbe cambiato
+   risultati pubblicati o nomi di file.
+3. **Un esperimento ne importava un altro.** `platform_comparison` importava
+   `file_prefix` da `siamese_cnn` e quindi caricava PyTorch, anche se legge
+   solo CSV. Era l'eccezione dichiarata in §1. Ora la funzione si chiama
+   `siamese_prefix` e sta in `config.py`. La regola è in `CLAUDE.md`.
+
+### Trovato in più durante la correzione
+
+- **Chiavi del bootstrap ancora in italiano.** `bootstrap_eer_diff` restituiva
+  `EER_ic95` e `diff_ic95` ("intervallo di confidenza"). Alla traduzione erano
+  sfuggite perché non arrivano nei CSV con quel nome: ogni chiamante le copia
+  in una colonna `..._ci95`. Ora sono `EER_ci95` e `diff_ci95`. I parametri
+  `scores_a`, `scores_b` sono diventati `scores`, `reference_scores`.
+- **Due rimandi sbagliati** in `docs/project-context.md`: i problemi (a) ed (e)
+  rimandavano al §6, ma sono nel §7. Lo sfasamento risale a quando la
+  traduzione ha aggiunto il §6.
+
+### Seconda passata sui nomi
+
+Dopo la prima riesecuzione completa, con tutti i risultati identici (sotto),
+il notebook `02-pairs.ipynb` si è fermato con `NameError: name 'imgs_of' is not
+defined`. La prima passata aveva rinominato `imgs_of` in `images_in` nella
+cella che la definisce, ma non in quella, più avanti, che la usa; il notebook
+non era ancora stato rieseguito. L'errore mostrava che cercare i nomi per
+elenchi di casi noti poteva lasciarne indietro altri.
+
+Abbiamo quindi elencato in modo sistematico, con il modulo `ast` di Python,
+ogni nome di al massimo tre caratteri assegnato in `src/`, nei test e nelle
+celle di codice dei notebook. Erano ancora generici, e sono stati rinominati:
+
+- `c1`, `c2`, `c3` per i canali della rete siamese (`channels_1`, ...);
+- `n` usato come conteggio in otto punti (`n_signers`, `n_images`,
+  `n_components`, `n_held_out`, `n_distinct_angles`, `n_angles`);
+- `got`/`exp` (`enumerated`/`formula`), `agg` (`aggregator`), `nu`
+  (`normalized`), `ys`/`xs` (`stroke_rows`/`stroke_columns`), `im` (`opened`),
+  e `g`, `m`, `o` fuori da un ciclo breve;
+- nei notebook: `ltr`/`lte` (`leaky_train`/`leaky_test`); `g_p`/`g_c`, che non
+  dicevano quale griglia fosse quale (`full_grid`/`compressed_grid`); `m, t`
+  in un ciclo; `col` e `cols`; `ax` usato per un array di assi, mentre `src/`
+  usa `ax` per un asse solo e `axes` per un array;
+- la docstring di `score_decisions`, che diceva ancora `pair_score(a, b)`.
+
+*Restano, di proposito*: le abbreviazioni tecniche con un significato preciso
+(`eer`, `far`, `frr`, `tp`, `iou`, `pca`, `dx`/`dy`, `cx`/`cy`, `rng`, `fig`,
+`ax` per un asse solo) e il campo `n` di `Metrics`, che corrisponde alla
+colonna `n` dei CSV.
+
+Anche questa passata ha avuto un errore: il terzo blocco convolutivo di
+`SiameseNet` era rimasto con `c2, c3`. Lo hanno trovato subito quattro test
+della rete (`NameError`), prima di qualunque riesecuzione.
+
+### Il vincolo: gli stessi numeri
+
+Rinominare può cambiare un risultato in due modi, e li abbiamo controllati
+entrambi:
+
+- **L'ordine in cui si consumano i numeri casuali.** `augment` si applica
+  ancora prima al lato sinistro e poi al destro. Nel bootstrap l'estrazione dei
+  gruppi è stata spostata in una variabile, ma è la stessa chiamata con gli
+  stessi argomenti.
+- **Le chiavi che finiscono nei CSV.** Non ne è stata rinominata nessuna.
+- **Due punti della seconda passata.** In `hold_out_signers` anche l'estrazione
+  dei firmatari è stata spostata in una variabile, con la stessa chiamata: i
+  firmatari tenuti da parte per scegliere l'epoca sono ancora
+  `[8, 27, 33, 40, 48, 52, 55]`, gli stessi salvati nei due checkpoint. In
+  `_moments` i sette momenti si leggono da una tupla di ordini, nello stesso
+  ordine di prima.
+
+### Come è stato verificato
+
+Il riferimento sono i file pubblicati nel commit `f18e72d`. Due riesecuzioni
+complete sul Mac (MPS), con `caffeinate`, dal preprocessing all'estrazione
+degli embedding ResNet, compreso `classic_models --hog full`: 20 passi.
+
+**Prima riesecuzione**, dopo la prima passata sui nomi: 20 passi con codice di
+uscita 0, 4.746 secondi in tutto (79 minuti).
+
+- **Diversi solo in tempo e ambiente**, e rimessi alla versione pubblicata: 8
+  file. Sono `fit_time_s` nelle due griglie della Fase 4, `seconds` nelle
+  curve, il tempo del pilota nei controlli e commit e impronte nei due file
+  d'ambiente della Fase 5. Nessun'altra colonna e nessuna figura differiscono.
+- **Identici** alle copie prese prima della riesecuzione: immagini
+  preprocessate, manifest, maschere centrate, `features.npz` e `resnet.npz`
+  (array per array), i nove modelli `.joblib` (byte per byte) e i due
+  checkpoint della rete siamese (pesi e metadati).
+- `phase4-full-hog-bootstrap.csv` e `phase4-full-hog-controlled-cv.csv`, non
+  versionati (§6), sono identici a quelli prodotti dalla riesecuzione della
+  traduzione.
+- Notebook: `03` e `04` rieseguiti senza errori; `02` fermo sul `NameError`
+  descritto sopra, da cui la seconda passata.
+
+**Seconda riesecuzione**, sul codice finale, dopo la seconda passata: 20 passi
+con codice di uscita 0, 4.620 secondi (77 minuti). Stesso esito della prima:
+gli stessi 8 file diversi solo in tempo e ambiente, rimessi alla versione
+pubblicata; immagini, manifest, maschere, feature, embedding, modelli e
+checkpoint identici; i due CSV non versionati identici.
+
+- **Notebook**: i tre notebook rieseguiti senza errori (8, 14 e 9 celle di
+  codice). Le loro asserzioni passano: controllo indipendente dello split,
+  modelli salvati e checkpoint che riproducono i CSV di validation.
+  `media/pair-examples.png`, che il notebook `02` riscrive, è identica. Le
+  uscite di testo coincidono con quelle pubblicate salvo due punti: l'etichetta
+  `|f(left) - f(right)|` al posto di `|f_a - f_b|`, voluta, e i secondi per
+  epoca del pilota.
+- **Test**: i 23 test passano nell'ambiente del progetto, con PyTorch e
+  scikit-image, che al collega mancavano.
+
+*Osservato sui tempi, di nuovo.* La prima esecuzione dei notebook dopo la
+seconda passata è stata lanciata senza `caffeinate`: un'epoca del pilota nel
+notebook `04` ha impiegato 943,9 secondi invece dei soliti 7, con la stessa
+loss fino alla quinta cifra. È compatibile con lo stop del Mac già descritto
+nel §6. Il notebook `04` è stato rieseguito con `caffeinate`: 122 secondi in
+tutto, epoche fra 7,2 e 7,5 secondi contro 7,4–7,7 nella versione pubblicata.

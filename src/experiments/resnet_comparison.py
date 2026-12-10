@@ -6,7 +6,7 @@ Four levels, on validation except the fourth:
   3. paired bootstrap of ResNet against HOG at the same level and classifier;
   4. label prediction from a single signature, at 512, 32 and 6 dimensions,
      on the training and validation signers (test excluded).
-The recomputed HOG rows must match phase4-validation.csv.
+The recomputed HOG rows are checked against phase4-validation.csv.
 
     python -m src.experiments.resnet_comparison
     python -m src.experiments.resnet_comparison --level4-only
@@ -50,7 +50,7 @@ def with_embedding(features: dict, embedding: np.ndarray) -> dict:
 
 def cosine_rows(features: dict, data: PairData, label: str) -> list[dict]:
     """Level 1: the cosine alone; chamfer and IoU do not depend on the descriptor."""
-    similarities = pair_similarities(features, data.val_a, data.val_b)
+    similarities = pair_similarities(features, data.val_left, data.val_right)
     cosine = similarities[:, PAIR_NAMES.index("hog_cosine")]
     return [{"descriptor": label, "model": "cosine threshold", "aggregation": aggregate,
              "AUC_pairs": round(float(roc_auc_score(data.val_pair_labels, cosine)), 4),
@@ -63,24 +63,26 @@ def trained_rows(raw_features: dict, data: PairData, folds, label: str,
                  train_ids: list[int]) -> tuple[list[dict], dict]:
     """Level 2: SVM and Random Forest on the `both` block, PCA inside the folds."""
     features = compress_hog(raw_features, train_ids)
-    X, names = pair_matrix(features, data.train_a, data.train_b, "both")
-    X_val, _ = pair_matrix(features, data.val_a, data.val_b, "both")
-    embeddings = [fold_hog_embedding(raw_features, data.train_a, data.train_b, train) for train, _ in folds]
+    train_vectors, names = pair_matrix(features, data.train_left, data.train_right, "both")
+    val_vectors, _ = pair_matrix(features, data.val_left, data.val_right, "both")
+    embeddings = [fold_hog_embedding(raw_features, data.train_left, data.train_right, train)
+                  for train, _ in folds]
     rows, fitted = [], {}
     for name, estimator, grid in (("svm", svm_pipeline(), SVM_GRID), ("rf", rf_model(), RF_GRID)):
-        model, best, _ = grid_search(estimator, grid, X, names, data, folds, embeddings, f"{label}/{name}")
-        fitted[name] = (model, X_val)
+        model, best, _ = grid_search(estimator, grid, train_vectors, names, data, folds, embeddings,
+                                     f"{label}/{name}")
+        fitted[name] = (model, val_vectors)
         params = json.dumps({k.replace("svc__", ""): v for k, v in best.items()})
         rows += [{"descriptor": label, **r}
-                 for r in validation_rows(name, "both", model, X_val, data, params)]
+                 for r in validation_rows(name, "both", model, val_vectors, data, params)]
     return rows, fitted
 
 
 def check_hog_reference(rows: list[dict], path: Path) -> None:
-    """The six recomputed HOG rows must equal phase4-validation.csv to the CSV's precision."""
+    """The six recomputed HOG rows must equal the rows in `path` to the CSV's precision."""
     models = {"cosine threshold": "threshold on hog_cosine", "svm": "svm_both", "rf": "rf_both"}
     reference = {(r["model"], r["aggregation"]): r for r in read_csv(path)}
-    expected = {(name, agg) for name in models for agg in ("mean", "max")}
+    expected = {(name, aggregation) for name in models for aggregation in ("mean", "max")}
     if {(r["model"], r["aggregation"]) for r in rows} != expected or len(rows) != len(expected):
         raise ValueError("the check needs six distinct HOG configurations")
     for row in rows:
@@ -100,12 +102,12 @@ def trained_bootstrap(data: PairData, reference: dict, others: dict[str, dict]) 
                 scores = decision_scores(*fitted[name], data.n_references, aggregate)
                 baseline = decision_scores(*reference[name], data.n_references, aggregate)
                 for condition, mask in masks.items():
-                    r = bootstrap_eer_diff(scores, baseline, data.val_labels, data.val_groups, mask)
+                    result = bootstrap_eer_diff(scores, baseline, data.val_labels, data.val_groups, mask)
                     rows.append({"level": "trained", "descriptor": label, "model": name,
                                  "aggregation": aggregate, "condition": condition,
-                                 "EER_resnet": r["EER"], "diff_vs_hog": r["diff"],
-                                 "diff_ci95": json.dumps(r["diff_ic95"]),
-                                 "outcome": outcome(r["diff_ic95"], "resnet better", "hog better")})
+                                 "EER_resnet": result["EER"], "diff_vs_hog": result["diff"],
+                                 "diff_ci95": json.dumps(result["diff_ci95"]),
+                                 "outcome": outcome(result["diff_ci95"], "resnet better", "hog better")})
     return rows
 
 
@@ -113,28 +115,29 @@ def cosine_bootstrap(data: PairData, raw_features: dict, variants: dict[str, dic
     """Level 3, cosines: ResNet against HOG with the same aggregation."""
     j = PAIR_NAMES.index("hog_cosine")
     masks = condition_masks(data.val_kinds, data.ink_gap)
-    hog_cosine = pair_similarities(raw_features, data.val_a, data.val_b)[:, j]
+    hog_cosine = pair_similarities(raw_features, data.val_left, data.val_right)[:, j]
     rows = []
     for variant, features in variants.items():
-        resnet_cosine = pair_similarities(features, data.val_a, data.val_b)[:, j]
+        resnet_cosine = pair_similarities(features, data.val_left, data.val_right)[:, j]
         for aggregate in ("mean", "max"):
             scores = aggregate_rows(resnet_cosine, data.n_references, aggregate)
             baseline = aggregate_rows(hog_cosine, data.n_references, aggregate)
             for condition, mask in masks.items():
-                r = bootstrap_eer_diff(scores, baseline, data.val_labels, data.val_groups, mask)
+                result = bootstrap_eer_diff(scores, baseline, data.val_labels, data.val_groups, mask)
                 rows.append({"level": "no learning", "descriptor": f"resnet {variant}",
                              "model": "cosine threshold", "aggregation": aggregate,
-                             "condition": condition, "EER_resnet": r["EER"], "diff_vs_hog": r["diff"],
-                             "diff_ci95": json.dumps(r["diff_ic95"]),
-                             "outcome": outcome(r["diff_ic95"], "resnet better", "hog better")})
+                             "condition": condition, "EER_resnet": result["EER"],
+                             "diff_vs_hog": result["diff"],
+                             "diff_ci95": json.dumps(result["diff_ci95"]),
+                             "outcome": outcome(result["diff_ci95"], "resnet better", "hog better")})
     return rows
 
 
-def single_signature_accuracy(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
-                              k: int | None) -> tuple[float, float]:
+def single_signature_accuracy(image_vectors: np.ndarray, labels: np.ndarray, groups: np.ndarray,
+                              n_components: int | None) -> tuple[float, float]:
     """Accuracy and AUC predicting the label from one signature, Random Forest with GroupKFold.
 
-    Constant-column filter, scaler and `k`-component PCA live inside the pipeline.
+    Constant-column filter, scaler and `n_components`-component PCA live inside the pipeline.
     """
     from sklearn.decomposition import PCA
     from sklearn.ensemble import RandomForestClassifier
@@ -145,12 +148,12 @@ def single_signature_accuracy(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
     from sklearn.preprocessing import StandardScaler
 
     steps = [("variance", VarianceThreshold())]
-    if k is not None:
-        steps.extend([("scaler", StandardScaler()), ("pca", PCA(k, random_state=0))])
+    if n_components is not None:
+        steps.extend([("scaler", StandardScaler()), ("pca", PCA(n_components, random_state=0))])
     steps.append(("rf", RandomForestClassifier(n_estimators=300, random_state=0, n_jobs=-1)))
-    probability = cross_val_predict(Pipeline(steps), X, y, groups=groups, cv=GroupKFold(n_splits=5),
-                                    method="predict_proba", n_jobs=1)[:, 1]
-    return accuracy_score(y, (probability >= 0.5).astype(int)), roc_auc_score(y, probability)
+    probability = cross_val_predict(Pipeline(steps), image_vectors, labels, groups=groups,
+                                    cv=GroupKFold(n_splits=5), method="predict_proba", n_jobs=1)[:, 1]
+    return accuracy_score(labels, (probability >= 0.5).astype(int)), roc_auc_score(labels, probability)
 
 
 def label_prediction(embeddings, raw_features: dict, split: dict) -> list[dict]:
@@ -159,9 +162,9 @@ def label_prediction(embeddings, raw_features: dict, split: dict) -> list[dict]:
     from sklearn.model_selection import GroupKFold
 
     manifest = load_manifest()
-    test = {int(t) for t in split["signers"]["test"]}
+    test = {int(signer) for signer in split["signers"]["test"]}
     keep = np.array([int(r["signer"]) not in test for r in manifest])
-    y = np.array([1 if r["label"] == "forged" else 0 for r in manifest])[keep]
+    labels = np.array([1 if r["label"] == "forged" else 0 for r in manifest])[keep]
     groups = np.array([int(r["signer"]) for r in manifest])[keep]
 
     names = [str(n) for n in raw_features["shape_names"]]
@@ -170,25 +173,25 @@ def label_prediction(embeddings, raw_features: dict, split: dict) -> list[dict]:
     descriptors = [("ours: hog", raw_features["shape"][:, hog_cols]),
                    ("ours: geometry", raw_features["shape"][:, geometry_cols]),
                    ("ours: thickness_pressure", raw_features["ink"])]
-    descriptors += [(f"resnet {v}", embedding) for v, embedding in embeddings.items()]
+    descriptors += [(f"resnet {variant}", embedding) for variant, embedding in embeddings.items()]
 
     out = []
-    for label, X in descriptors:
-        X = np.asarray(X, dtype=np.float64)[keep]
-        non_constant = int(np.count_nonzero(np.ptp(X, axis=0)))
-        fold_sizes = [int(np.count_nonzero(np.ptp(X[train], axis=0)))
-                      for train, _ in GroupKFold(5).split(X, groups=groups)]
+    for label, values in descriptors:
+        image_vectors = np.asarray(values, dtype=np.float64)[keep]
+        non_constant = int(np.count_nonzero(np.ptp(image_vectors, axis=0)))
+        fold_sizes = [int(np.count_nonzero(np.ptp(image_vectors[train], axis=0)))
+                      for train, _ in GroupKFold(5).split(image_vectors, groups=groups)]
         smallest, largest = min(fold_sizes), max(fold_sizes)
-        for k in (None, 32, 6):
-            if k is not None and (k >= non_constant or k > smallest):
+        for n_components in (None, 32, 6):
+            if n_components is not None and (n_components >= non_constant or n_components > smallest):
                 continue                      # cannot reduce to more dimensions than there are
-            accuracy, auc = single_signature_accuracy(X, y, groups, k)
+            accuracy, auc = single_signature_accuracy(image_vectors, labels, groups, n_components)
             out.append({"descriptor": label,
-                        "original_dims": X.shape[1],
+                        "original_dims": image_vectors.shape[1],
                         "non_constant_dims": non_constant,
-                        "used_dims_min": smallest if k is None else k,
-                        "used_dims_max": largest if k is None else k,
-                        "reduction": "none" if k is None else f"PCA {k}",
+                        "used_dims_min": smallest if n_components is None else n_components,
+                        "used_dims_max": largest if n_components is None else n_components,
+                        "reduction": "none" if n_components is None else f"PCA {n_components}",
                         "accuracy": round(accuracy, 4), "auc": round(auc, 4),
                         "signers": len(set(groups)), "images": int(keep.sum())})
     return out
@@ -210,16 +213,16 @@ def main(level4_only: bool = False) -> None:
     train_ids = train_images(split)
     raw_features = add_pair_maps(load_features())
     data = load_pair_data(split, raw_features["ink"][:, 0])
-    folds = signer_folds(data.train_signers, data.train_signer_a, data.train_signer_b)
+    folds = signer_folds(data.train_signers, data.train_left_signer, data.train_right_signer)
     embeddings = load_embeddings()
     variants = list(embeddings)
     print(f"validation decisions: {len(data.val_decisions)}   variants: {', '.join(variants)}\n")
 
     print("level 1: pair cosine as the only score")
     cosine_table = cosine_rows(raw_features, data, HOG_LABEL)
-    variant_features = {v: with_embedding(raw_features, embeddings[v]) for v in variants}
-    for v in variants:
-        cosine_table += cosine_rows(variant_features[v], data, f"resnet {v}")
+    variant_features = {variant: with_embedding(raw_features, embeddings[variant]) for variant in variants}
+    for variant in variants:
+        cosine_table += cosine_rows(variant_features[variant], data, f"resnet {variant}")
     print_rows(cosine_table, ("descriptor", "aggregation", "EER_combined", "EER_clean",
                               "EER_skilled", "EER_density_matched", "AUC_combined"))
 

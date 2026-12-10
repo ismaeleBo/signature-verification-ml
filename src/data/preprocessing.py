@@ -43,8 +43,8 @@ class ImageRecord:
 
 def to_gray(path: Path) -> np.ndarray:
     """Grayscale, palette or RGBA PNG -> 2D uint8 (CEDAR's alpha is always 255)."""
-    with Image.open(path) as im:
-        return np.asarray(im.convert("L"), dtype=np.uint8)
+    with Image.open(path) as opened:
+        return np.asarray(opened.convert("L"), dtype=np.uint8)
 
 
 def ink_mask(gray: np.ndarray) -> tuple[np.ndarray, float]:
@@ -58,16 +58,17 @@ def ink_mask(gray: np.ndarray) -> tuple[np.ndarray, float]:
 def drop_edge_lines(mask: np.ndarray) -> tuple[np.ndarray, int]:
     """Remove scanner lines: components on the border, <= 5 px thick, >= 80% of the side long."""
     height, width = mask.shape
-    labels, n = ndimage.label(mask)
-    if n == 0:
+    labels, n_components = ndimage.label(mask)
+    if n_components == 0:
         return mask, 0
     out = mask.copy()
     removed = 0
     for i, (rows, cols) in enumerate(ndimage.find_objects(labels), start=1):
-        h, w = rows.stop - rows.start, cols.stop - cols.start
+        extent_y, extent_x = rows.stop - rows.start, cols.stop - cols.start
         touches = (rows.start <= 2 or cols.start <= 2
                    or rows.stop >= height - 2 or cols.stop >= width - 2)
-        if touches and ((h >= 0.8 * height and w <= 5) or (w >= 0.8 * width and h <= 5)):
+        if touches and ((extent_y >= 0.8 * height and extent_x <= 5)
+                        or (extent_x >= 0.8 * width and extent_y <= 5)):
             out[labels == i] = False
             removed += 1
     return (out, removed) if out.any() else (mask, 0)
@@ -94,18 +95,19 @@ def normalize_crop(crop: np.ndarray, mask: np.ndarray) -> np.ndarray:
     return np.clip(out, 0.0, 1.0)
 
 
-def fit_pad(img: np.ndarray, h: int = TARGET_H, w: int = TARGET_W) -> np.ndarray:
-    """Resize keeping the aspect ratio and center on an h x w canvas with background 0."""
-    ih, iw = img.shape
-    scale = min(h / ih, w / iw)
-    nh, nw = max(1, int(round(ih * scale))), max(1, int(round(iw * scale)))
+def fit_pad(image: np.ndarray, height: int = TARGET_H, width: int = TARGET_W) -> np.ndarray:
+    """Resize keeping the aspect ratio and center on a height x width canvas with background 0."""
+    image_height, image_width = image.shape
+    scale = min(height / image_height, width / image_width)
+    new_height = max(1, int(round(image_height * scale)))
+    new_width = max(1, int(round(image_width * scale)))
     small = np.asarray(
-        Image.fromarray((img * 255).astype(np.uint8)).resize((nw, nh), Image.LANCZOS),
+        Image.fromarray((image * 255).astype(np.uint8)).resize((new_width, new_height), Image.LANCZOS),
         dtype=np.float32,
     ) / 255.0
-    canvas = np.zeros((h, w), dtype=np.float32)
-    top, left = (h - nh) // 2, (w - nw) // 2
-    canvas[top:top + nh, left:left + nw] = small
+    canvas = np.zeros((height, width), dtype=np.float32)
+    top, left = (height - new_height) // 2, (width - new_width) // 2
+    canvas[top:top + new_height, left:left + new_width] = small
     return canvas
 
 
@@ -172,12 +174,12 @@ def discover(raw_root: Path) -> list[tuple[Path, int, str]]:
 def run(raw_root: Path, out_dir: Path) -> None:
     """Write images_{gray,bin,skel}.npy and manifest.csv to `out_dir`."""
     items = discover(raw_root)
-    n = len(items)
-    print(f"images found: {n}")
+    n_images = len(items)
+    print(f"images found: {n_images}")
 
-    gray_all = np.zeros((n, TARGET_H, TARGET_W), dtype=np.uint8)
-    binary_all = np.zeros((n, TARGET_H, TARGET_W), dtype=np.uint8)
-    skeleton_all = np.zeros((n, TARGET_H, TARGET_W), dtype=np.uint8)
+    gray_all = np.zeros((n_images, TARGET_H, TARGET_W), dtype=np.uint8)
+    binary_all = np.zeros((n_images, TARGET_H, TARGET_W), dtype=np.uint8)
+    skeleton_all = np.zeros((n_images, TARGET_H, TARGET_W), dtype=np.uint8)
     records: list[ImageRecord] = []
 
     for i, (path, signer, label) in enumerate(items):
@@ -185,12 +187,12 @@ def run(raw_root: Path, out_dir: Path) -> None:
         gray_all[i] = np.round(gray * 255).astype(np.uint8)
         binary_all[i] = (binary > 0.5).astype(np.uint8) * 255
         skeleton_all[i] = (skeleton > 0.5).astype(np.uint8) * 255
-        with Image.open(path) as im:
-            width, height = im.size
+        with Image.open(path) as opened:
+            width, height = opened.size
         records.append(ImageRecord(index=i, path=str(path.relative_to(raw_root)), signer=signer,
                                    label=label, orig_w=width, orig_h=height, **info))
         if (i + 1) % 400 == 0:
-            print(f"  {i + 1}/{n}")
+            print(f"  {i + 1}/{n_images}")
 
     out_dir.mkdir(parents=True, exist_ok=True)
     np.save(out_dir / "images_gray.npy", gray_all)

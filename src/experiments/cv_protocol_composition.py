@@ -31,11 +31,11 @@ def main() -> None:
     split = load_split()
     pairs = sample_training_pairs(split, seed=SEED)
     kinds = np.array([p.kind for p in pairs])
-    signer_a = np.array([p.signer_a for p in pairs])
-    signer_b = np.array([p.signer_b for p in pairs])
+    left_signers = np.array([p.left_signer for p in pairs])
+    right_signers = np.array([p.right_signer for p in pairs])
     signers = sorted({int(s) for s in split["signers"]["train"]})
 
-    protocols = {"signers": signer_folds(signers, signer_a, signer_b),
+    protocols = {"signers": signer_folds(signers, left_signers, right_signers),
                  "pairs": list(KFold(N_FOLDS, shuffle=True, random_state=SEED).split(np.arange(len(pairs))))}
     rows = []
     for protocol, folds in protocols.items():

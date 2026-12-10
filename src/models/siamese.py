@@ -1,10 +1,10 @@
 """Siamese network (two branches with shared weights) for pair verification.
 
 Branch: three 3x3 convolutional blocks (32, 64, 128 channels), max pooling after
-the first two, global average -> 128 values. Head: |f_a - f_b| -> Linear ->
-ReLU -> Dropout(0.5) -> Linear -> one logit (high = same hand). The network is
-symmetric by construction. `batchnorm=False` is the variant without
-normalization used in the first attempt.
+the first two, global average -> 128 values. Head: |f(left) - f(right)| ->
+Linear -> ReLU -> Dropout(0.5) -> Linear -> one logit (high = same hand). The
+network is symmetric by construction. `batchnorm=False` builds the variant
+without normalization.
 """
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ def _conv_block(c_in: int, c_out: int, batchnorm: bool) -> list[nn.Module]:
 class GlobalAvgPool(nn.Module):
     """Mean over height and width. Same as AdaptiveAvgPool2d(1), with a reproducible gradient on CUDA."""
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return x.mean(dim=(2, 3))
+    def forward(self, feature_maps: torch.Tensor) -> torch.Tensor:
+        return feature_maps.mean(dim=(2, 3))
 
 
 class Branch(nn.Module):
@@ -38,16 +38,16 @@ class Branch(nn.Module):
 
     def __init__(self, batchnorm: bool = True) -> None:
         super().__init__()
-        c1, c2, c3 = CHANNELS
+        channels_1, channels_2, channels_3 = CHANNELS
         self.layers = nn.Sequential(
-            *_conv_block(1, c1, batchnorm), nn.MaxPool2d(2),
-            *_conv_block(c1, c2, batchnorm), nn.MaxPool2d(2),
-            *_conv_block(c2, c3, batchnorm),
+            *_conv_block(1, channels_1, batchnorm), nn.MaxPool2d(2),
+            *_conv_block(channels_1, channels_2, batchnorm), nn.MaxPool2d(2),
+            *_conv_block(channels_2, channels_3, batchnorm),
             GlobalAvgPool(),
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.layers(x)
+    def forward(self, masks: torch.Tensor) -> torch.Tensor:
+        return self.layers(masks)
 
 
 class SiameseNet(nn.Module):
@@ -58,15 +58,15 @@ class SiameseNet(nn.Module):
         self.head = nn.Sequential(nn.Linear(width, width), nn.ReLU(), nn.Dropout(DROPOUT),
                                   nn.Linear(width, 1))
 
-    def embedding(self, x: torch.Tensor) -> torch.Tensor:
-        return self.branch(x)
+    def embedding(self, masks: torch.Tensor) -> torch.Tensor:
+        return self.branch(masks)
 
-    def forward(self, a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
-        # one pass over the 2B images: the same computation for a and b, and
+    def forward(self, left: torch.Tensor, right: torch.Tensor) -> torch.Tensor:
+        # one pass over the 2B images: the same computation for both sides, and
         # BatchNorm statistics that do not depend on the pair order
-        features = self.branch(torch.cat([a, b]))
-        fa, fb = features.split(len(a))
-        return self.head((fa - fb).abs()).squeeze(1)
+        features = self.branch(torch.cat([left, right]))
+        left_features, right_features = features.split(len(left))
+        return self.head((left_features - right_features).abs()).squeeze(1)
 
 
 def n_parameters(model: nn.Module) -> int:

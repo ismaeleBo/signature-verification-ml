@@ -12,10 +12,9 @@ import sys
 
 import numpy as np
 
-from src.config import RESULTS_DIR
+from src.config import RESULTS_DIR, siamese_prefix
 from src.evaluation.bootstrap import bootstrap_eer_diff, outcome
 from src.evaluation.metrics import condition_masks, eer
-from src.experiments.siamese_cnn import file_prefix
 from src.tables import read_csv, write_csv
 
 PLATFORMS = {"mac": "mps", "3070": "cuda"}
@@ -23,13 +22,14 @@ SCORE_COLUMNS = ("cnn_mean", "cnn_max", "initial_mean", "initial_max")
 
 
 def file_name(platform_name: str, attempt: int, kind: str) -> str:
-    return f"{file_prefix(PLATFORMS[platform_name], attempt)}{kind}.csv"
+    return f"{siamese_prefix(PLATFORMS[platform_name], attempt)}{kind}.csv"
 
 
 def missing_files(kinds=("curves", "scores", "dead-channels")) -> list[str]:
     """Files the comparison needs; checks and environment are informative only."""
-    expected = [file_name(p, t, k) for p in PLATFORMS for t in (1, 2) for k in kinds]
-    return [f for f in expected if not (RESULTS_DIR / f).exists()]
+    expected = [file_name(platform_name, attempt, kind)
+                for platform_name in PLATFORMS for attempt in (1, 2) for kind in kinds]
+    return [name for name in expected if not (RESULTS_DIR / name).exists()]
 
 
 def read_if_present(name: str) -> list[dict]:
@@ -41,10 +41,10 @@ def read_if_present(name: str) -> list[dict]:
 def check_alignment(mac: list[dict], cuda: list[dict]) -> None:
     """Both machines must have evaluated the same decisions, with the same features."""
     keys = ("decision", "query", "claimed_signer", "kind", "label")
-    if len(mac) != len(cuda) or any(tuple(a[k] for k in keys) != tuple(b[k] for k in keys)
-                                    for a, b in zip(mac, cuda)):
+    if len(mac) != len(cuda) or any(tuple(mac_row[k] for k in keys) != tuple(cuda_row[k] for k in keys)
+                                    for mac_row, cuda_row in zip(mac, cuda)):
         raise ValueError("the two platforms did not evaluate the same decisions")
-    if any(a["ink_gap"] != b["ink_gap"] for a, b in zip(mac, cuda)):
+    if any(mac_row["ink_gap"] != cuda_row["ink_gap"] for mac_row, cuda_row in zip(mac, cuda)):
         raise ValueError("different ink gap: features differ between machines; copy features.npz from the Mac")
 
 
@@ -62,12 +62,13 @@ def compare_scores(mac: list[dict], cuda: list[dict], attempt: int) -> list[dict
         rank_correlation = float(np.corrcoef(np.argsort(np.argsort(mac_scores)),
                                              np.argsort(np.argsort(cuda_scores)))[0, 1])
         for condition, mask in condition_masks(kinds, gap).items():
-            b = bootstrap_eer_diff(cuda_scores, mac_scores, labels, groups, mask)
+            result = bootstrap_eer_diff(cuda_scores, mac_scores, labels, groups, mask)
             rows.append({
                 "attempt": attempt, "score": column, "condition": condition,
-                "EER_mac": round(eer(mac_scores[mask], labels[mask])[0], 4), "EER_3070": b["EER"],
-                "diff_3070_minus_mac": b["diff"], "ci95_low": b["diff_ic95"][0], "ci95_high": b["diff_ic95"][1],
-                "outcome": outcome(b["diff_ic95"], "3070 lower", "mac lower"),
+                "EER_mac": round(eer(mac_scores[mask], labels[mask])[0], 4), "EER_3070": result["EER"],
+                "diff_3070_minus_mac": result["diff"],
+                "ci95_low": result["diff_ci95"][0], "ci95_high": result["diff_ci95"][1],
+                "outcome": outcome(result["diff_ci95"], "3070 lower", "mac lower"),
                 "identical_scores": bool(np.array_equal(mac_scores, cuda_scores)),
                 "max_score_difference": float(f"{max_difference:.3g}"),
                 "rank_correlation": round(rank_correlation, 4),
@@ -84,22 +85,22 @@ def print_side_by_side(title: str, mac: list[dict], cuda: list[dict], key: str, 
     print(f"\n{title}")
     mac_values = {r[key]: r[value] for r in mac}
     cuda_values = {r[key]: r[value] for r in cuda}
-    for k in dict.fromkeys(list(mac_values) + list(cuda_values)):
-        print(f"  {k[:62]:62s} {str(mac_values.get(k, '—'))[:24]:>24s}  "
-              f"{str(cuda_values.get(k, '—'))[:24]:>24s}")
+    for name in dict.fromkeys(list(mac_values) + list(cuda_values)):
+        print(f"  {name[:62]:62s} {str(mac_values.get(name, '—'))[:24]:>24s}  "
+              f"{str(cuda_values.get(name, '—'))[:24]:>24s}")
 
 
 def main() -> None:
     missing = missing_files()
     if missing:
         print("Missing files from one of the platforms:")
-        for f in missing:
-            print(f"  results/{f}")
+        for name in missing:
+            print(f"  results/{name}")
         print("Each machine writes them with `python -m src.experiments.siamese_cnn --checks` and "
               "`python -m src.experiments.siamese_cnn`, with and without `--attempt 1`.")
         sys.exit(1)
-    for f in missing_files(("checks", "environment")):
-        print(f"WARNING: results/{f} is missing; the comparison of the numbers still runs")
+    for name in missing_files(("checks", "environment")):
+        print(f"WARNING: results/{name} is missing; the comparison of the numbers still runs")
 
     rows = []
     for attempt in (2, 1):
@@ -116,7 +117,8 @@ def main() -> None:
         cuda_dead = {(r["network"], r["layer"]): r["never_active"]
                      for r in read_csv(RESULTS_DIR / file_name("3070", attempt, "dead-channels"))}
         print("  never-active channels (net, layer): " + "; ".join(
-            f"{k[0]} {k[1]}: {mac_dead[k]} vs {cuda_dead.get(k, '—')}" for k in mac_dead))
+            f"{network} {layer}: {mac_dead[network, layer]} vs {cuda_dead.get((network, layer), '—')}"
+            for network, layer in mac_dead))
         attempt_rows = compare_scores(read_csv(RESULTS_DIR / file_name("mac", attempt, "scores")),
                                       read_csv(RESULTS_DIR / file_name("3070", attempt, "scores")), attempt)
         attempt_rows = [{**r, "epoch_mac": chosen_epoch(mac_curve), "epoch_3070": chosen_epoch(cuda_curve)}

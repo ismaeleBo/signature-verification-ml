@@ -18,17 +18,17 @@ from src.data.manifest import load_manifest  # noqa: E402
 
 def figure_before_after(rows: list[dict], gray: np.ndarray) -> None:
     """Six signers, genuine and forged: original on top, preprocessed below."""
-    sel = []
+    selected = []
     for signer in (1, 7, 23, 29, 41, 55):       # 29 is one of the signers with RGBA PNGs
         for label in ("genuine", "forged"):
-            r = next(x for x in rows if int(x["signer"]) == signer and x["label"] == label)
-            sel.append(r)
+            selected.append(next(row for row in rows
+                                 if int(row["signer"]) == signer and row["label"] == label))
 
-    n = len(sel)
-    fig, axes = plt.subplots(2, n, figsize=(2.0 * n, 4.6))
-    for j, r in enumerate(sel):
-        orig = np.asarray(Image.open(RAW / r["path"]).convert("L"), dtype=np.uint8)
-        axes[0, j].imshow(orig, cmap="gray", vmin=0, vmax=255)
+    n_columns = len(selected)
+    fig, axes = plt.subplots(2, n_columns, figsize=(2.0 * n_columns, 4.6))
+    for j, r in enumerate(selected):
+        original = np.asarray(Image.open(RAW / r["path"]).convert("L"), dtype=np.uint8)
+        axes[0, j].imshow(original, cmap="gray", vmin=0, vmax=255)
         axes[0, j].set_title(f"f.{r['signer']} {'aut' if r['label']=='genuine' else 'fals'}\n"
                              f"{r['orig_w']}x{r['orig_h']}", fontsize=8)
         axes[1, j].imshow(gray[int(r["index"])], cmap="gray_r", vmin=0, vmax=255)
@@ -45,28 +45,28 @@ def figure_before_after(rows: list[dict], gray: np.ndarray) -> None:
 
 def figure_histograms(rows: list[dict], gray: np.ndarray) -> None:
     """Intensity histograms per class on 250 + 250 images: original and preprocessed."""
-    idx_g = [int(r["index"]) for r in rows if r["label"] == "genuine"]
-    idx_f = [int(r["index"]) for r in rows if r["label"] == "forged"]
+    genuine_indices = [int(r["index"]) for r in rows if r["label"] == "genuine"]
+    forged_indices = [int(r["index"]) for r in rows if r["label"] == "forged"]
     rng = np.random.default_rng(0)
-    sub_g = rng.choice(idx_g, 250, replace=False)
-    sub_f = rng.choice(idx_f, 250, replace=False)
-    by_i = {int(r["index"]): r for r in rows}
+    genuine_sample = rng.choice(genuine_indices, 250, replace=False)
+    forged_sample = rng.choice(forged_indices, 250, replace=False)
+    row_by_index = {int(r["index"]): r for r in rows}
 
-    def raw_levels(idxs):
+    def raw_levels(indices):
         out = []
-        for i in idxs:
-            a = np.asarray(Image.open(RAW / by_i[i]["path"]).convert("L"), dtype=np.uint8)
-            out.append(a.ravel())
+        for i in indices:
+            image = np.asarray(Image.open(RAW / row_by_index[i]["path"]).convert("L"), dtype=np.uint8)
+            out.append(image.ravel())
         return np.concatenate(out)
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
     bins = np.arange(0, 257, 4)
 
-    for idxs, label, color in ((sub_g, "autentiche (dic 2003)", "#1f77b4"),
-                               (sub_f, "falsificate (gen 2004)", "#d62728")):
-        axes[0].hist(raw_levels(idxs), bins=bins, density=True, histtype="step",
+    for indices, label, color in ((genuine_sample, "autentiche (dic 2003)", "#1f77b4"),
+                                  (forged_sample, "falsificate (gen 2004)", "#d62728")):
+        axes[0].hist(raw_levels(indices), bins=bins, density=True, histtype="step",
                      linewidth=1.8, label=label, color=color)
-        axes[1].hist(gray[idxs].ravel(), bins=bins, density=True, histtype="step",
+        axes[1].hist(gray[indices].ravel(), bins=bins, density=True, histtype="step",
                      linewidth=1.8, label=label, color=color)
 
     axes[0].set_title("Originali: intensita' assoluta")
@@ -83,15 +83,16 @@ def figure_histograms(rows: list[dict], gray: np.ndarray) -> None:
 
 
 def figure_sizes(rows: list[dict]) -> None:
-    w = np.array([int(r["orig_w"]) for r in rows])
-    h = np.array([int(r["orig_h"]) for r in rows])
-    lab = np.array([r["label"] for r in rows])
+    widths = np.array([int(r["orig_w"]) for r in rows])
+    heights = np.array([int(r["orig_h"]) for r in rows])
+    labels = np.array([r["label"] for r in rows])
     fig, ax = plt.subplots(figsize=(6, 4.5))
-    for l, c, n in (("genuine", "#1f77b4", "autentiche"), ("forged", "#d62728", "falsificate")):
-        m = lab == l
-        ax.scatter(w[m], h[m], s=6, alpha=0.35, c=c, label=n)
+    for label, color, legend in (("genuine", "#1f77b4", "autentiche"), ("forged", "#d62728", "falsificate")):
+        mask = labels == label
+        ax.scatter(widths[mask], heights[mask], s=6, alpha=0.35, c=color, label=legend)
     ax.set_xlabel("larghezza originale (px)"); ax.set_ylabel("altezza originale (px)")
-    ax.set_title(f"Dimensioni originali: {len(set(zip(w, h)))} formati distinti su {len(rows)} immagini")
+    n_sizes = len(set(zip(widths, heights)))
+    ax.set_title(f"Dimensioni originali: {n_sizes} formati distinti su {len(rows)} immagini")
     ax.legend()
     fig.tight_layout()
     fig.savefig(MEDIA / "original-sizes.png", dpi=140, bbox_inches="tight")

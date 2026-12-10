@@ -40,17 +40,18 @@ def _profile(mask: np.ndarray, axis: int, bins: int) -> np.ndarray:
 
 def _moments(mask: np.ndarray) -> np.ndarray:
     """Normalized central moments of order 2 and 3: 7 values."""
-    nu = moments_normalized(moments_central(mask.astype(np.float64), order=3), order=3)
-    return np.array([nu[2, 0], nu[1, 1], nu[0, 2], nu[3, 0], nu[2, 1], nu[1, 2], nu[0, 3]])
+    normalized = moments_normalized(moments_central(mask.astype(np.float64), order=3), order=3)
+    orders = ((2, 0), (1, 1), (0, 2), (3, 0), (2, 1), (1, 2), (0, 3))
+    return np.array([normalized[order] for order in orders])
 
 
 def shape_vector(centered: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, list[str]]:
     """Shape block: HOG, profiles and moments on the centered mask, geometry on the original one."""
     names, parts = [], []
 
-    h = hog(centered.astype(np.float32), **HOG_COARSE)
-    parts.append(h)
-    names += [f"hog_{i}" for i in range(h.size)]
+    coarse_hog = hog(centered.astype(np.float32), **HOG_COARSE)
+    parts.append(coarse_hog)
+    names += [f"hog_{i}" for i in range(coarse_hog.size)]
 
     rows = _profile(centered, axis=1, bins=N_ROW_BINS)
     cols = _profile(centered, axis=0, bins=N_COL_BINS)
@@ -61,13 +62,14 @@ def shape_vector(centered: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, li
     parts.append(_moments(centered))
     names += ["nu20", "nu11", "nu02", "nu30", "nu21", "nu12", "nu03"]
 
-    ys, xs = np.nonzero(mask)
-    if ys.size:
-        box_h, box_w = ys.max() - ys.min() + 1, xs.max() - xs.min() + 1
+    stroke_rows, stroke_columns = np.nonzero(mask)
+    if stroke_rows.size:
+        box_height = stroke_rows.max() - stroke_rows.min() + 1
+        box_width = stroke_columns.max() - stroke_columns.min() + 1
         cy, cx = ndimage.center_of_mass(mask)
-        geometry = np.array([box_w / box_h,              # aspect ratio
-                             (cy - ys.min()) / box_h,    # centroid inside the box
-                             (cx - xs.min()) / box_w])
+        geometry = np.array([box_width / box_height,                     # aspect ratio
+                             (cy - stroke_rows.min()) / box_height,      # centroid inside the box
+                             (cx - stroke_columns.min()) / box_width])
     else:
         geometry = np.array([0.0, 0.5, 0.5])
     parts.append(geometry)
@@ -98,11 +100,11 @@ def compute_all(verbose: bool = True) -> dict:
     gray = np.load(PROCESSED_DIR / "images_gray.npy")
     binary = np.load(PROCESSED_DIR / "images_bin.npy")
     skeleton = np.load(PROCESSED_DIR / "images_skel.npy")
-    n = len(binary)
+    n_images = len(binary)
 
     shape_rows, ink_rows, hog_fine, centered_all, shifts = [], [], [], [], []
     shape_names = ink_names = None
-    for i in range(n):
+    for i in range(n_images):
         mask = binary[i] > 127
         skel = skeleton[i] > 127
         centered, shift = center_on_centroid(mask)
@@ -114,7 +116,7 @@ def compute_all(verbose: bool = True) -> dict:
         hog_fine.append(hog(centered.astype(np.float32), **HOG_FINE).astype(np.float32))
         centered_all.append(centered)
         if verbose and (i + 1) % 500 == 0:
-            print(f"  {i + 1}/{n}")
+            print(f"  {i + 1}/{n_images}")
 
     centered_all = np.stack(centered_all)
     lost = (binary > 127).sum(axis=(1, 2)) - centered_all.sum(axis=(1, 2))
@@ -152,9 +154,9 @@ def add_pair_maps(features: dict) -> dict:
         return features
     if "masks_c" not in features:
         binary = np.load(PROCESSED_DIR / "images_bin.npy")
-        features["masks_c"] = np.stack([center_on_centroid(b > 127)[0] for b in binary])
-    features["edt"] = np.stack([ndimage.distance_transform_edt(~m).astype(np.float32)
-                                for m in features["masks_c"]])
+        features["masks_c"] = np.stack([center_on_centroid(image > 127)[0] for image in binary])
+    features["edt"] = np.stack([ndimage.distance_transform_edt(~mask).astype(np.float32)
+                                for mask in features["masks_c"]])
     return features
 
 

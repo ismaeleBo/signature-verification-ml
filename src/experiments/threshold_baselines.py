@@ -28,16 +28,16 @@ def make_scorers(images: np.ndarray) -> dict:
     flat = images.reshape(len(images), -1)
     ink = flat.mean(axis=1)
 
-    def mad(a: int, b: int) -> float:
-        return -float(np.abs(flat[a] - flat[b]).mean())
+    def mad(left: int, right: int) -> float:
+        return -float(np.abs(flat[left] - flat[right]).mean())
 
-    def iou(a: int, b: int) -> float:
-        x, y = flat[a] > 0.5, flat[b] > 0.5
-        union = np.logical_or(x, y).sum()
-        return float(np.logical_and(x, y).sum() / union) if union else 0.0
+    def iou(left: int, right: int) -> float:
+        left_mask, right_mask = flat[left] > 0.5, flat[right] > 0.5
+        union = np.logical_or(left_mask, right_mask).sum()
+        return float(np.logical_and(left_mask, right_mask).sum() / union) if union else 0.0
 
-    def ink_gap(a: int, b: int) -> float:
-        return -float(abs(ink[a] - ink[b]))
+    def ink_gap(left: int, right: int) -> float:
+        return -float(abs(ink[left] - ink[right]))
 
     return {"mad": mad, "iou": iou, "ink": ink_gap}
 
@@ -66,9 +66,9 @@ def main() -> None:
                                           test_kinds, aggregate=aggregate, test_density_gap=test_gap)
                 rows.append({"model": f"{distance}_{variant}", "aggregation": aggregate,
                              "threshold": report["threshold"],
-                             **{f"{k}_{c}": report["conditions"][c][k]
-                                for c in ("combined", "skilled", "clean", "density_matched")
-                                for k in ("accuracy", "f1", "FAR", "FRR", "EER", "AUC")}})
+                             **{f"{metric}_{condition}": report["conditions"][condition][metric]
+                                for condition in ("combined", "skilled", "clean", "density_matched")
+                                for metric in ("accuracy", "f1", "FAR", "FRR", "EER", "AUC")}})
                 combined = report["conditions"]["combined"]["EER"]
                 if best is None or combined < best[0]:
                     best = (combined, name, report, val_scores, test_scores)
@@ -78,7 +78,7 @@ def main() -> None:
 
     print(f"\n{'model':16s} {'agg':6s} {'EER comb':>9s} {'EER skill':>10s} "
           f"{'EER random':>12s} {'AUC comb':>9s} {'EER dens.m':>14s}")
-    for r in sorted(rows, key=lambda x: x["EER_combined"]):
+    for r in sorted(rows, key=lambda row: row["EER_combined"]):
         print(f"{r['model']:16s} {r['aggregation']:6s} {r['EER_combined']:9.3f} "
               f"{r['EER_skilled']:10.3f} {r['EER_clean']:12.3f} "
               f"{r['AUC_combined']:9.3f} {r['EER_density_matched']:14.3f}")

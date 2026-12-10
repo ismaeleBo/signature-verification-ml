@@ -37,18 +37,18 @@ def print_validation_table(rows: list[dict]) -> None:
 def print_rows(rows: list[dict], keys: tuple[str, ...]) -> None:
     """Fixed-width table: first column left-aligned, the others right-aligned."""
     widths = [30] + [11] * (len(keys) - 1)
-    header = " ".join(f"{k[:w]:>{w}s}" if i else f"{k:<{w}s}"
-                      for i, (k, w) in enumerate(zip(keys, widths)))
+    header = " ".join(f"{key[:width]:>{width}s}" if i else f"{key:<{width}s}"
+                      for i, (key, width) in enumerate(zip(keys, widths)))
     print(header)
     print("-" * len(header))
     for r in rows:
         cells = []
-        for i, (k, w) in enumerate(zip(keys, widths)):
-            value = r.get(k, "")
+        for i, (key, width) in enumerate(zip(keys, widths)):
+            value = r.get(key, "")
             if i == 0:
-                cells.append(f"{str(value):<{w}s}")
+                cells.append(f"{str(value):<{width}s}")
             elif isinstance(value, float):
-                cells.append(f"{value:>{w}.4f}")
+                cells.append(f"{value:>{width}.4f}")
             else:
-                cells.append(f"{str(value):>{w}s}")
+                cells.append(f"{str(value):>{width}s}")
         print(" ".join(cells))

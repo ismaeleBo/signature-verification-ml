@@ -41,7 +41,7 @@ KIND_ORDER = (SKILLED, RANDOM, POSITIVE)
 
 def untrained_baselines(features: dict, data: PairData) -> list[dict]:
     """Threshold on chamfer, IoU and HOG cosine, on the same centered images."""
-    similarities = pair_similarities(features, data.val_a, data.val_b)
+    similarities = pair_similarities(features, data.val_left, data.val_right)
     rows = []
     for j, name in enumerate(PAIR_NAMES):
         for aggregate in ("mean", "max"):
@@ -54,7 +54,7 @@ def untrained_baselines(features: dict, data: PairData) -> list[dict]:
     return rows
 
 
-def compare_cv_protocols(raw_features, X, names, data: PairData, folds, embeddings, params):
+def compare_cv_protocols(raw_features, train_vectors, names, data: PairData, folds, embeddings, params):
     """Same evaluation folds; signer-level training against training sampled among the pairs.
 
     The sampled training set has the same counts per pair kind as the signer
@@ -64,7 +64,7 @@ def compare_cv_protocols(raw_features, X, names, data: PairData, folds, embeddin
     rows = []
     rng = np.random.default_rng(SEED)
     for k, ((train, held_out), embedding) in enumerate(zip(folds, embeddings, strict=True)):
-        available = np.setdiff1d(np.arange(len(X)), held_out)
+        available = np.setdiff1d(np.arange(len(train_vectors)), held_out)
         counts = {kind: int(np.sum(data.train_kinds[train] == kind)) for kind in KIND_ORDER}
         counts = {kind: count for kind, count in counts.items() if count}
         sampled = np.concatenate([
@@ -75,14 +75,16 @@ def compare_cv_protocols(raw_features, X, names, data: PairData, folds, embeddin
         for protocol, training in (("signers", train), ("pairs", sampled)):
             fold_embedding = embedding
             if protocol == "pairs" and hog_cols:
-                fold_embedding = fold_hog_embedding(raw_features, data.train_a, data.train_b, training)
+                fold_embedding = fold_hog_embedding(raw_features, data.train_left, data.train_right,
+                                                    training)
             model = svm_pipeline().set_params(**params)
-            model.fit(fold_matrix(X, training, data.train_a, data.train_b, hog_cols, fold_embedding),
+            model.fit(fold_matrix(train_vectors, training, data.train_left, data.train_right,
+                                  hog_cols, fold_embedding),
                       data.train_labels[training])
-            scores = pair_scores(model, fold_matrix(X, held_out, data.train_a, data.train_b,
-                                                    hog_cols, fold_embedding))
-            train_ids = np.union1d(data.train_a[training], data.train_b[training])
-            eval_ids = np.union1d(data.train_a[held_out], data.train_b[held_out])
+            scores = pair_scores(model, fold_matrix(train_vectors, held_out, data.train_left,
+                                                    data.train_right, hog_cols, fold_embedding))
+            train_ids = np.union1d(data.train_left[training], data.train_right[training])
+            eval_ids = np.union1d(data.train_left[held_out], data.train_right[held_out])
             row = {"fold": k, "protocol": protocol, "n_train": len(training),
                    "shared_images": len(np.intersect1d(train_ids, eval_ids))}
             for kind, count in counts.items():
@@ -95,18 +97,19 @@ def compare_cv_protocols(raw_features, X, names, data: PairData, folds, embeddin
     return rows
 
 
-def group_permutation(model, X_val, val_labels, names, n_repeats: int = 5, seed: int = SEED) -> list[dict]:
+def group_permutation(model, val_vectors, val_labels, names, n_repeats: int = 5,
+                      seed: int = SEED) -> list[dict]:
     """AUC drop on validation when all the columns of a group are permuted together."""
     rng = np.random.default_rng(seed)
-    baseline = roc_auc_score(val_labels, pair_scores(model, X_val))
+    baseline = roc_auc_score(val_labels, pair_scores(model, val_vectors))
     out = []
     present = {group_of(n) for n in names}
     for group in (g for g in GROUPS if g in present):     # fixed order: the permutations depend on it
         cols = [i for i, n in enumerate(names) if group_of(n) == group]
         drops = []
         for _ in range(n_repeats):
-            permuted = X_val.copy()
-            permuted[:, cols] = X_val[rng.permutation(len(X_val))][:, cols]
+            permuted = val_vectors.copy()
+            permuted[:, cols] = val_vectors[rng.permutation(len(val_vectors))][:, cols]
             drops.append(baseline - roc_auc_score(val_labels, pair_scores(model, permuted)))
         out.append({"group": group, "n_columns": len(cols),
                     "AUC_drop": round(float(np.mean(drops)), 4),
@@ -116,19 +119,20 @@ def group_permutation(model, X_val, val_labels, names, n_repeats: int = 5, seed:
 
 def bootstrap_against_cosine(features: dict, data: PairData, models: dict) -> list[dict]:
     """Each model against the threshold on the HOG cosine with max aggregation."""
-    similarities = pair_similarities(features, data.val_a, data.val_b)
+    similarities = pair_similarities(features, data.val_left, data.val_right)
     baseline = aggregate_rows(similarities[:, PAIR_NAMES.index("hog_cosine")], data.n_references, "max")
     masks = condition_masks(data.val_kinds, data.ink_gap)
     rows = []
-    for name, (model, X_val) in models.items():
+    for name, (model, val_vectors) in models.items():
         for aggregate in ("mean", "max"):
-            scores = decision_scores(model, X_val, data.n_references, aggregate)
+            scores = decision_scores(model, val_vectors, data.n_references, aggregate)
             for condition, mask in masks.items():
-                r = bootstrap_eer_diff(scores, baseline, data.val_labels, data.val_groups, mask)
+                result = bootstrap_eer_diff(scores, baseline, data.val_labels, data.val_groups, mask)
                 rows.append({"model": name, "aggregation": aggregate, "condition": condition,
-                             "EER": r["EER"], "EER_ci95": json.dumps(r["EER_ic95"]),
-                             "diff_vs_baseline": r["diff"], "diff_ci95": json.dumps(r["diff_ic95"]),
-                             "share_not_better": r["p_not_better"]})
+                             "EER": result["EER"], "EER_ci95": json.dumps(result["EER_ci95"]),
+                             "diff_vs_baseline": result["diff"],
+                             "diff_ci95": json.dumps(result["diff_ci95"]),
+                             "share_not_better": result["p_not_better"]})
     return rows
 
 
@@ -143,8 +147,8 @@ def main(hog: str = "pca") -> None:
         print(f"HOG reduced to {HOG_PCA_COMPONENTS} components, explained variance "
               f"{features['hog_pca_explained_variance']:.3f} "
               f"(fitted on {len(train_images(split))} training images)")
-    folds = signer_folds(data.train_signers, data.train_signer_a, data.train_signer_b)
-    embeddings = [fold_hog_embedding(raw_features, data.train_a, data.train_b, train)
+    folds = signer_folds(data.train_signers, data.train_left_signer, data.train_right_signer)
+    embeddings = [fold_hog_embedding(raw_features, data.train_left, data.train_right, train)
                   if hog == "pca" else None for train, _ in folds]
     print(f"training pairs: {len(data.train_labels)}  validation decisions: {len(data.val_decisions)}  "
           f"validation comparisons: {len(data.val_pair_labels)}")
@@ -159,46 +163,48 @@ def main(hog: str = "pca") -> None:
 
     print("\nSVM grid search (CV on 5 signer groups, AUC)")
     for block in BLOCKS:
-        X, names = pair_matrix(features, data.train_a, data.train_b, block)
-        X_val, _ = pair_matrix(features, data.val_a, data.val_b, block)
-        model, best, rows = grid_search(svm_pipeline(), SVM_GRID, X, names, data, folds, embeddings,
-                                        f"svm_{block}")
+        train_vectors, names = pair_matrix(features, data.train_left, data.train_right, block)
+        val_vectors, _ = pair_matrix(features, data.val_left, data.val_right, block)
+        model, best, rows = grid_search(svm_pipeline(), SVM_GRID, train_vectors, names, data, folds,
+                                        embeddings, f"svm_{block}")
         grid_rows += rows
         params = json.dumps({k.replace("svc__", ""): v for k, v in best.items()})
-        result_rows += validation_rows(f"svm_{block}", block, model, X_val, data, params)
-        fitted[f"svm_{block}"] = (model, X_val, names, best)
+        result_rows += validation_rows(f"svm_{block}", block, model, val_vectors, data, params)
+        fitted[f"svm_{block}"] = (model, val_vectors, names, best)
         joblib.dump(model, MODELS_DIR / f"svm_{block}{model_suffix}.joblib")
 
     print("\nRandom Forest grid search (same folds)")
-    X, names = pair_matrix(features, data.train_a, data.train_b, "both")
-    X_val, _ = pair_matrix(features, data.val_a, data.val_b, "both")
-    forest, best, rows = grid_search(rf_model(), RF_GRID, X, names, data, folds, embeddings, "rf_both")
+    train_vectors, names = pair_matrix(features, data.train_left, data.train_right, "both")
+    val_vectors, _ = pair_matrix(features, data.val_left, data.val_right, "both")
+    forest, best, rows = grid_search(rf_model(), RF_GRID, train_vectors, names, data, folds, embeddings,
+                                     "rf_both")
     grid_rows += rows
-    result_rows += validation_rows("rf_both", "both", forest, X_val, data, json.dumps(best))
+    result_rows += validation_rows("rf_both", "both", forest, val_vectors, data, json.dumps(best))
     joblib.dump(forest, MODELS_DIR / f"rf_both{model_suffix}.joblib")
 
-    write_csv(compare_cv_protocols(raw_features, X, names, data, folds, embeddings,
+    write_csv(compare_cv_protocols(raw_features, train_vectors, names, data, folds, embeddings,
                                    fitted["svm_both"][3]),
               RESULTS_DIR / f"{tag}-controlled-cv.csv")
 
     # ablation with the svm_shape hyperparameters: subsets compared with the same model
     print("\nablation of the shape block (svm_shape hyperparameters)")
     _, _, shape_names, shape_params = fitted["svm_shape"]
-    X_shape, _ = pair_matrix(features, data.train_a, data.train_b, "shape")
-    X_shape_val, _ = pair_matrix(features, data.val_a, data.val_b, "shape")
+    shape_vectors, _ = pair_matrix(features, data.train_left, data.train_right, "shape")
+    shape_val_vectors, _ = pair_matrix(features, data.val_left, data.val_right, "shape")
     ablation_rows = []
     for subset_name, groups in ABLATION_SUBSETS.items():
         cols = [i for i, n in enumerate(shape_names) if group_of(n) in groups]
-        model = svm_pipeline().set_params(**shape_params).fit(X_shape[:, cols], data.train_labels)
-        for r in validation_rows(subset_name, "shape", model, X_shape_val[:, cols], data):
+        model = svm_pipeline().set_params(**shape_params).fit(shape_vectors[:, cols], data.train_labels)
+        for r in validation_rows(subset_name, "shape", model, shape_val_vectors[:, cols], data):
             r["n_features"] = len(cols)
             ablation_rows.append(r)
         print(f"  {subset_name:30s} {len(cols):4d} features")
 
     print("\ngroup importance (permutation on validation)")
-    svm_both, X_val_both, names_both, _ = fitted["svm_both"]
-    permutation = {"svm_both": group_permutation(svm_both, X_val_both, data.val_pair_labels, names_both),
-                   "rf_both": group_permutation(forest, X_val_both, data.val_pair_labels, names_both)}
+    svm_both, both_val_vectors, names_both, _ = fitted["svm_both"]
+    permutation = {
+        "svm_both": group_permutation(svm_both, both_val_vectors, data.val_pair_labels, names_both),
+        "rf_both": group_permutation(forest, both_val_vectors, data.val_pair_labels, names_both)}
     importance_rows = [{"model": k, **r} for k, rows in permutation.items() for r in rows]
     for r in importance_rows:
         print(f"  {r['model']:14s} {r['group']:20s} {r['n_columns']:4d} cols  "
@@ -208,7 +214,7 @@ def main(hog: str = "pca") -> None:
 
     print("\npaired bootstrap on validation signers against the HOG cosine threshold (max)")
     bootstrap_models = {k: (v[0], v[1]) for k, v in fitted.items()}
-    bootstrap_models["rf_both"] = (forest, X_val_both)
+    bootstrap_models["rf_both"] = (forest, both_val_vectors)
     bootstrap_rows = bootstrap_against_cosine(features, data, bootstrap_models)
     for r in bootstrap_rows:
         print(f"  {r['model']:24s} {r['aggregation']:4s} {r['condition']:17s} "

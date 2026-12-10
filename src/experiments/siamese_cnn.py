@@ -20,7 +20,7 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 
-from src.config import MEDIA_DIR, MODELS_DIR, RESULTS_DIR, SEED
+from src.config import MEDIA_DIR, MODELS_DIR, RESULTS_DIR, SEED, siamese_prefix
 from src.data.masks import CACHE as MASKS_CACHE
 from src.data.masks import centered_masks
 from src.data.pair_data import PairData, load_pair_data
@@ -44,12 +44,6 @@ from src.training.siamese import (EVAL_BATCH, TrainingSetup, choose_device, dead
 RF_MODEL = MODELS_DIR / "rf_both.joblib"
 
 
-def file_prefix(platform_name: str, attempt: int) -> str:
-    """phase5-[cuda-][attempt1-]: the Mac files carry no platform tag."""
-    tag = "" if platform_name == "mps" else f"{platform_name}-"
-    return f"phase5-{tag}" + ("" if attempt == 2 else "attempt1-")
-
-
 @dataclass
 class CnnRun:
     attempt: int = 2                 # 1: without BatchNorm, 2: with BatchNorm
@@ -62,7 +56,7 @@ class CnnRun:
 
     @property
     def prefix(self) -> str:
-        return file_prefix(self.platform, self.attempt)
+        return siamese_prefix(self.platform, self.attempt)
 
     @property
     def checkpoint(self):
@@ -71,15 +65,15 @@ class CnnRun:
         return MODELS_DIR / f"{name}.pt"
 
 
-def phase4_references(split: dict, data: PairData) -> dict[str, np.ndarray]:
-    """Decision scores of the Random Forest and of the HOG cosine threshold from phase4-validation.csv.
+def reference_model_scores(split: dict, data: PairData) -> dict[str, np.ndarray]:
+    """Validation decision scores (max) of the saved Random Forest and of the HOG cosine threshold.
 
-    They must reproduce phase4-validation.csv exactly, or the comparison is not with those models.
+    Asserts that both reproduce their rows in phase4-validation.csv.
     """
     features = compress_hog(add_pair_maps(load_features()), train_images(split))
-    X_val, _ = pair_matrix(features, data.val_a, data.val_b, "both")
-    forest_scores = decision_scores(joblib.load(existing(RF_MODEL)), X_val, data.n_references, "max")
-    cosine = pair_similarities(features, data.val_a, data.val_b)[:, PAIR_NAMES.index("hog_cosine")]
+    val_vectors, _ = pair_matrix(features, data.val_left, data.val_right, "both")
+    forest_scores = decision_scores(joblib.load(existing(RF_MODEL)), val_vectors, data.n_references, "max")
+    cosine = pair_similarities(features, data.val_left, data.val_right)[:, PAIR_NAMES.index("hog_cosine")]
     cosine_scores = cosine.reshape(-1, data.n_references).max(axis=1)
 
     reference = {(r["model"], r["block"], r["aggregation"]): r
@@ -88,22 +82,22 @@ def phase4_references(split: dict, data: PairData) -> dict[str, np.ndarray]:
                         (("threshold on hog_cosine", "no learning", "max"), cosine_scores)):
         for field, value in validation_report(scores, data.val_labels, data.val_kinds, data.ink_gap).items():
             assert float(reference[key][field]) == value, \
-                f"Phase 4 parity {key} {field}: {value} vs {reference[key][field]}"
+                f"parity with phase4-validation.csv, {key} {field}: {value} vs {reference[key][field]}"
     return {"rf phase 4 (both, max)": forest_scores, "hog cosine threshold (max)": cosine_scores}
 
 
 def evaluate(run: CnnRun, model, images, data: PairData, split: dict) -> tuple[list[dict], list[dict], list[dict]]:
-    """Validation rows, bootstrap against the phase-4 models and per-decision scores.
+    """Validation rows, bootstrap against the reference models and per-decision scores.
 
     Next to the trained network sits the same network before training, used as
     a random-weight embedding baseline: cosine between the branch embeddings,
     because the untrained head has an arbitrary sign.
     """
-    logits = pair_logits(model, images, data.val_a, data.val_b, run.eval_batch)
+    logits = pair_logits(model, images, data.val_left, data.val_right, run.eval_batch)
     probabilities = 1 / (1 + np.exp(-logits))
     seed_everything(SEED)
     untrained = run.setup.new_model().to(images.device)
-    untrained_cosine = embedding_cosine(untrained, images, data.val_a, data.val_b, 2 * run.eval_batch)
+    untrained_cosine = embedding_cosine(untrained, images, data.val_left, data.val_right, 2 * run.eval_batch)
 
     rows, cnn_scores, columns = [], {}, {}
     for name, key, pair_score in (("siamese cnn", "cnn", probabilities),
@@ -122,18 +116,18 @@ def evaluate(run: CnnRun, model, images, data: PairData, split: dict) -> tuple[l
                      **{k: float(v[i]) for k, v in columns.items()}}
                     for i, d in enumerate(data.val_decisions)]
 
-    references = phase4_references(split, data)
+    references = reference_model_scores(split, data)
     masks = condition_masks(data.val_kinds, data.ink_gap)
     bootstrap_rows = []
     for aggregate, scores in cnn_scores.items():
         for name, reference_scores in references.items():
             for condition, mask in masks.items():
-                r = bootstrap_eer_diff(scores, reference_scores, data.val_labels, data.val_groups, mask)
+                result = bootstrap_eer_diff(scores, reference_scores, data.val_labels, data.val_groups, mask)
                 bootstrap_rows.append({"cnn_aggregation": aggregate, "against": name,
-                                       "condition": condition, "EER_cnn": r["EER"],
-                                       "EER_cnn_ci95": json.dumps(r["EER_ic95"]), "diff": r["diff"],
-                                       "diff_ci95": json.dumps(r["diff_ic95"]),
-                                       "outcome": outcome(r["diff_ic95"], "cnn better", "cnn worse")})
+                                       "condition": condition, "EER_cnn": result["EER"],
+                                       "EER_cnn_ci95": json.dumps(result["EER_ci95"]), "diff": result["diff"],
+                                       "diff_ci95": json.dumps(result["diff_ci95"]),
+                                       "outcome": outcome(result["diff_ci95"], "cnn better", "cnn worse")})
     return rows, bootstrap_rows, per_decision
 
 
@@ -151,19 +145,20 @@ def run_checks(run: CnnRun) -> None:
     print(f"device {device}; masks {tuple(images.shape)}; parameters {n_parameters(setup.new_model())}")
     print("\n1. pilot on 5 signers, twice with the same seed")
     first, second = pilot_run(setup, split, images, device), pilot_run(setup, split, images, device)
-    difference = max(abs(a["loss_training"] - b["loss_training"]) for a, b in zip(first, second))
+    difference = max(abs(first_row["loss_training"] - second_row["loss_training"])
+                     for first_row, second_row in zip(first, second))
     print(f"  max loss difference between the two runs: {difference:.2e}")
     print("\n2. overfitting a fixed batch of 32 pairs")
     overfit = overfit_check(setup, split, images, device)
     print("  ", overfit)
-    print("\n3. symmetry: net(a, b) vs net(b, a), freshly initialized")
+    print("\n3. symmetry: net(left, right) vs net(right, left), freshly initialized")
     data = load_pair_data(split, load_features()["ink"][:, 0])
     seed_everything(SEED)
     symmetry = symmetry_check(setup.new_model().to(device), images, data, run.eval_batch)
     print("  ", symmetry)
 
-    rows = [{"check": f"pilot, run {k}, epoch {r['epoch']}: loss", "value": r["loss_training"]}
-            for k, runs in ((1, first), (2, second)) for r in runs]
+    rows = [{"check": f"pilot, run {run_number}, epoch {r['epoch']}: loss", "value": r["loss_training"]}
+            for run_number, runs in ((1, first), (2, second)) for r in runs]
     rows += [
         {"check": "pilot: max loss difference between the two runs", "value": difference},
         {"check": "pilot: seconds per 1,000-pair epoch, mean",

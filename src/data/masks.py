@@ -16,7 +16,7 @@ def centered_masks(recompute: bool = False) -> np.ndarray:
     if cache.exists() and not recompute:
         return np.load(cache)
     binary = np.load(PROCESSED_DIR / "images_bin.npy")
-    out = np.stack([center_on_centroid(b > 127)[0] for b in binary]).astype(np.uint8)
+    out = np.stack([center_on_centroid(image > 127)[0] for image in binary]).astype(np.uint8)
     assert ((binary > 127).sum(axis=(1, 2)) == out.sum(axis=(1, 2))).all(), "ink lost while centering"
     np.save(CACHE, out)
     return out

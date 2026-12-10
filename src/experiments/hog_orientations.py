@@ -75,13 +75,13 @@ def main() -> None:
     masks = np.load(PROCESSED_DIR / "images_bin.npy") > 127
     pixel_share, magnitude_share, n_angles = angle_histogram(masks, 0.0)
     print(f"distinct gradient angles over {len(masks)} masks: {n_angles}")
-    rows = [{"orientation": o, "degrees": degree_range(o),
-             "pixel_share": round(float(pixel_share[o]), 6),
-             "magnitude_share": round(float(magnitude_share[o]), 6),
-             "constant_share_coarse_hog": round(float(coarse_constant[o]), 4),
-             "constant_share_fine_hog": round(float(fine_constant[o]), 4),
-             "never_populated": "yes" if pixel_share[o] == 0 else "no"}
-            for o in range(N_ORIENTATIONS)]
+    rows = [{"orientation": orientation, "degrees": degree_range(orientation),
+             "pixel_share": round(float(pixel_share[orientation]), 6),
+             "magnitude_share": round(float(magnitude_share[orientation]), 6),
+             "constant_share_coarse_hog": round(float(coarse_constant[orientation]), 4),
+             "constant_share_fine_hog": round(float(fine_constant[orientation]), 4),
+             "never_populated": "yes" if pixel_share[orientation] == 0 else "no"}
+            for orientation in range(N_ORIENTATIONS)]
     print(f"orientations receiving at least one vote: {int((pixel_share > 0).sum())} of {N_ORIENTATIONS}")
     RESULTS_DIR.mkdir(exist_ok=True)
     write_csv(rows, RESULTS_DIR / "hog-orientations.csv")
@@ -92,15 +92,15 @@ def main() -> None:
     centered = np.stack([center_on_centroid(masks[i])[0] for i in sample])
     blur_rows = []
     for sigma in SIGMAS:
-        shares, magnitudes, n = angle_histogram(centered, sigma)
-        hog_matrix = np.stack([hog(ndimage.gaussian_filter(m.astype(np.float32), sigma) if sigma > 0
-                                   else m.astype(np.float32), **HOG_COARSE) for m in centered])
+        shares, magnitudes, n_distinct_angles = angle_histogram(centered, sigma)
+        hog_matrix = np.stack([hog(ndimage.gaussian_filter(mask.astype(np.float32), sigma) if sigma > 0
+                                   else mask.astype(np.float32), **HOG_COARSE) for mask in centered])
         live_columns = int((hog_matrix.std(0) > 0).sum())
         in_four = float(shares[[0, 2, 4, 6]].sum())
-        print(f"  sigma {sigma:.1f}: live orientations {int((shares > 0).sum())}, distinct angles {n}, "
-              f"share in the 4 classes {in_four:.4f}, live coarse columns {live_columns}/{hog_matrix.shape[1]}")
+        print(f"  sigma {sigma:.1f}: live orientations {int((shares > 0).sum())}, "
+              f"distinct angles {n_distinct_angles}, share in the 4 classes {in_four:.4f}, live coarse columns {live_columns}/{hog_matrix.shape[1]}")
         blur_rows.append({"sigma": sigma, "live_orientations": int((shares > 0).sum()),
-                          "distinct_angles_millidegree": n,
+                          "distinct_angles_millidegree": n_distinct_angles,
                           "pixel_share_in_4_bins": round(in_four, 4),
                           "magnitude_share_in_4_bins": round(float(magnitudes[[0, 2, 4, 6]].sum()), 4),
                           "live_coarse_hog_columns": live_columns,

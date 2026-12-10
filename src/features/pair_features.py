@@ -1,4 +1,4 @@
-"""Pair representation: |f_a - f_b| of the chosen blocks, plus three direct similarities.
+"""Pair representation: |f(left) - f(right)| of the chosen blocks, plus three direct similarities.
 
 The representation is symmetric in the pair order and does not contain the
 signer's identity.
@@ -31,13 +31,13 @@ def block_of(name: str) -> str:
     return "thickness_pressure" if group_of(name) == "thickness_pressure" else "shape"
 
 
-def pair_similarities(features: dict, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+def pair_similarities(features: dict, left: np.ndarray, right: np.ndarray) -> np.ndarray:
     """Negated chamfer, IoU and fine-HOG cosine on the centered masks; high = similar (float32)."""
     features = add_pair_maps(features)
-    out = np.empty((len(a), 3), dtype=np.float32)
+    out = np.empty((len(left), 3), dtype=np.float32)
     masks, distances, hog_fine = features["masks_c"], features["edt"], features["hog_fine"]
     norms = np.linalg.norm(hog_fine, axis=1)
-    for k, (i, j) in enumerate(zip(a, b)):
+    for k, (i, j) in enumerate(zip(left, right)):
         mask_i, mask_j = masks[i], masks[j]
         if mask_i.any() and mask_j.any():
             out[k, 0] = -(distances[j][mask_i].mean() + distances[i][mask_j].mean()) / 2.0
@@ -50,19 +50,19 @@ def pair_similarities(features: dict, a: np.ndarray, b: np.ndarray) -> np.ndarra
     return out
 
 
-def pair_matrix(features: dict, a, b, block: str = "both") -> tuple[np.ndarray, list[str]]:
+def pair_matrix(features: dict, left, right, block: str = "both") -> tuple[np.ndarray, list[str]]:
     """Pair vectors for the 'shape', 'thickness_pressure' or 'both' block.
 
     The direct similarities measure shape: they enter only with the blocks that include it.
     """
-    a, b = np.asarray(a), np.asarray(b)
+    left, right = np.asarray(left), np.asarray(right)
     parts, names = [], []
     if block in ("shape", "both"):
-        parts.append(np.abs(features["shape"][a] - features["shape"][b]))
+        parts.append(np.abs(features["shape"][left] - features["shape"][right]))
         names += [str(n) for n in features["shape_names"]]
-        parts.append(pair_similarities(features, a, b))
+        parts.append(pair_similarities(features, left, right))
         names += PAIR_NAMES
     if block in ("thickness_pressure", "both"):
-        parts.append(np.abs(features["ink"][a] - features["ink"][b]))
+        parts.append(np.abs(features["ink"][left] - features["ink"][right]))
         names += [str(n) for n in features["ink_names"]]
     return np.concatenate(parts, axis=1), names

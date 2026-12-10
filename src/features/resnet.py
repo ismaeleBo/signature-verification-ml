@@ -24,7 +24,7 @@ def load_embeddings() -> dict[str, np.ndarray]:
 
 
 def extraction_device() -> torch.device:
-    """MPS or CPU, as in the extraction that produced the published embeddings."""
+    """MPS if available, otherwise CPU; never CUDA."""
     return torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
 
 
@@ -51,13 +51,13 @@ def frozen_resnet18(device: torch.device) -> torch.nn.Module:
 
 def prepare_batch(batch: np.ndarray, resize: bool, device: torch.device) -> torch.Tensor:
     """2D arrays in [0, 1] -> 3-channel tensor with ImageNet normalization."""
-    x = torch.from_numpy(batch).to(device).float().unsqueeze(1)
+    images = torch.from_numpy(batch).to(device).float().unsqueeze(1)
     if resize:
-        x = F.interpolate(x, size=(224, 224), mode="bilinear", align_corners=False, antialias=True)
-    x = x.repeat(1, 3, 1, 1)
+        images = F.interpolate(images, size=(224, 224), mode="bilinear", align_corners=False, antialias=True)
+    images = images.repeat(1, 3, 1, 1)
     mean = torch.tensor(IMAGENET_MEAN, device=device).view(1, 3, 1, 1)
     std = torch.tensor(IMAGENET_STD, device=device).view(1, 3, 1, 1)
-    return (x - mean) / std
+    return (images - mean) / std
 
 
 def embed(images: np.ndarray, resize: bool, net: torch.nn.Module,

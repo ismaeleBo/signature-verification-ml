@@ -21,12 +21,12 @@ RANDOM = "random_negative"
 
 @dataclass(frozen=True)
 class Pair:
-    a: int                  # image index in the manifest
-    b: int
+    left: int               # image index in the manifest
+    right: int
     label: int              # SAME | DIFF
     kind: str               # POSITIVE | SKILLED | RANDOM
-    signer_a: int
-    signer_b: int
+    left_signer: int
+    right_signer: int
 
 
 @dataclass
@@ -41,7 +41,7 @@ class Decision:
 
 
 def all_training_pairs(split: dict) -> dict[str, list[Pair]]:
-    """Every pair of the training signers, by kind; positives in canonical order a < b."""
+    """Every pair of the training signers, by kind; positives in canonical order left < right."""
     images = split["train_images"]
     signers = sorted(int(s) for s in images)
 
@@ -50,17 +50,17 @@ def all_training_pairs(split: dict) -> dict[str, list[Pair]]:
     for s in signers:
         genuine = images[str(s)]["genuine"]
         forged = images[str(s)]["forged"]
-        for a, b in combinations(sorted(genuine), 2):
-            positive.append(Pair(a, b, SAME, POSITIVE, s, s))
-        for g in genuine:
-            for f in forged:
-                skilled.append(Pair(g, f, DIFF, SKILLED, s, s))
+        for left, right in combinations(sorted(genuine), 2):
+            positive.append(Pair(left, right, SAME, POSITIVE, s, s))
+        for genuine_image in genuine:
+            for forged_image in forged:
+                skilled.append(Pair(genuine_image, forged_image, DIFF, SKILLED, s, s))
 
     random_pairs: list[Pair] = []
-    for s1, s2 in combinations(signers, 2):
-        for a in images[str(s1)]["genuine"]:
-            for b in images[str(s2)]["genuine"]:
-                random_pairs.append(Pair(a, b, DIFF, RANDOM, s1, s2))
+    for left_signer, right_signer in combinations(signers, 2):
+        for left in images[str(left_signer)]["genuine"]:
+            for right in images[str(right_signer)]["genuine"]:
+                random_pairs.append(Pair(left, right, DIFF, RANDOM, left_signer, right_signer))
 
     return {POSITIVE: positive, SKILLED: skilled, RANDOM: random_pairs}
 
@@ -93,8 +93,8 @@ def sample_from_pools(pools: dict[str, list[Pair]], seed: int = 42,
 
 
 def pair_arrays(pairs: list[Pair]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(a, b, float32 label) as arrays, in pair order."""
-    return (np.array([p.a for p in pairs]), np.array([p.b for p in pairs]),
+    """(left, right, float32 label) as arrays, in pair order."""
+    return (np.array([p.left for p in pairs]), np.array([p.right for p in pairs]),
             np.array([p.label for p in pairs], dtype=np.float32))
 
 
@@ -181,14 +181,16 @@ def verify(split: dict, train: list[Pair], val: list[Decision], test: list[Decis
     assert not (images["val"] & images["test"]), "images in val AND test"
 
     for p in train:
-        assert p.a in images["train"] and p.b in images["train"], f"training pair outside training: {p}"
-        assert p.signer_a in signers["train"] and p.signer_b in signers["train"], \
+        assert p.left in images["train"] and p.right in images["train"], \
+            f"training pair outside training: {p}"
+        assert p.left_signer in signers["train"] and p.right_signer in signers["train"], \
             f"training pair with a non-training signer: {p}"
         if p.kind == POSITIVE:
-            assert p.label == SAME and p.signer_a == p.signer_b and p.a < p.b
+            assert p.label == SAME and p.left_signer == p.right_signer and p.left < p.right
         else:
             assert p.label == DIFF
-            assert (p.signer_a != p.signer_b) if p.kind == RANDOM else (p.signer_a == p.signer_b)
+            same_signer = p.left_signer == p.right_signer
+            assert not same_signer if p.kind == RANDOM else same_signer
 
     for name, decisions in (("val", val), ("test", test)):
         for d in decisions:
@@ -198,7 +200,7 @@ def verify(split: dict, train: list[Pair], val: list[Decision], test: list[Decis
             assert (d.label == SAME) == (d.true_signer == d.claimed_signer and d.kind == POSITIVE)
             assert d.query not in d.references, f"{name}: query also used as reference"
 
-    seen = {(p.a, p.b) for p in train}
+    seen = {(p.left, p.right) for p in train}
     assert len(seen) == len(train), f"duplicate pairs: {len(train) - len(seen)}"
     print("all assertions passed")
 
@@ -206,15 +208,16 @@ def verify(split: dict, train: list[Pair], val: list[Decision], test: list[Decis
 def count_report(split: dict, pools: dict[str, list[Pair]], train: list[Pair],
                  val: list[Decision], test: list[Decision]) -> list[dict]:
     """Check the pools against the formulas and return the validation and test counts."""
-    n = len(split["signers"]["train"])
-    expected = {POSITIVE: n * (24 * 23 // 2), SKILLED: n * 24 * 24,
-                RANDOM: (n * (n - 1) // 2) * 24 * 24}
-    print(f"\nPAIRS AVAILABLE AMONG THE {n} TRAINING SIGNERS")
+    n_signers = len(split["signers"]["train"])
+    expected = {POSITIVE: n_signers * (24 * 23 // 2), SKILLED: n_signers * 24 * 24,
+                RANDOM: (n_signers * (n_signers - 1) // 2) * 24 * 24}
+    print(f"\nPAIRS AVAILABLE AMONG THE {n_signers} TRAINING SIGNERS")
     print(f"{'kind':20s} {'enumerated':>12s} {'formula':>12s}")
     for kind in (POSITIVE, SKILLED, RANDOM):
-        got, exp = len(pools[kind]), expected[kind]
-        print(f"{kind:20s} {got:12,d} {exp:12,d}  {'ok' if got == exp else 'DIFFERENT'}")
-        assert got == exp, f"{kind}: enumerated {got}, formula {exp}"
+        enumerated, formula = len(pools[kind]), expected[kind]
+        status = "ok" if enumerated == formula else "DIFFERENT"
+        print(f"{kind:20s} {enumerated:12,d} {formula:12,d}  {status}")
+        assert enumerated == formula, f"{kind}: enumerated {enumerated}, formula {formula}"
 
     counts = Counter(p.kind for p in train)
     same = sum(1 for p in train if p.label == SAME)

@@ -22,16 +22,16 @@ VALIDATION_CONDITIONS = ("combined", "clean", "skilled", "density_matched")
 
 
 def score_decisions(decisions, pair_score, aggregate: str = "mean") -> np.ndarray:
-    """Aggregate `pair_score(a, b)` over the references of each decision."""
-    agg = AGGREGATIONS[aggregate]
-    return np.array([agg([pair_score(d.query, r) for r in d.references])
+    """Aggregate `pair_score(query, reference)` over the references of each decision."""
+    aggregator = AGGREGATIONS[aggregate]
+    return np.array([aggregator([pair_score(d.query, r) for r in d.references])
                      for d in decisions], dtype=np.float64)
 
 
 def aggregate_rows(pair_scores: np.ndarray, n_references: int, aggregate: str) -> np.ndarray:
     """Pair scores in decision order -> one score per decision."""
-    agg = AGGREGATIONS[aggregate]
-    return np.array([agg(row) for row in pair_scores.reshape(-1, n_references)])
+    aggregator = AGGREGATIONS[aggregate]
+    return np.array([aggregator(row) for row in pair_scores.reshape(-1, n_references)])
 
 
 def labels_of(decisions) -> np.ndarray:
@@ -112,8 +112,8 @@ def auc_roc(scores: np.ndarray, labels: np.ndarray) -> float:
     order = np.argsort(values, kind="mergesort")
     ranks = np.empty(order.size, dtype=np.float64)
     ranks[order] = np.arange(1, order.size + 1)
-    for v in np.unique(values):
-        tied = values == v
+    for value in np.unique(values):
+        tied = values == value
         if tied.sum() > 1:
             ranks[tied] = ranks[tied].mean()
     return float((ranks[:positive.size].sum() - positive.size * (positive.size + 1) / 2)

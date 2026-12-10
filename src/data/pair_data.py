@@ -12,14 +12,14 @@ from src.evaluation.metrics import kinds_of, labels_of
 
 @dataclass
 class PairData:
-    train_a: np.ndarray             # image indices of the training pairs
-    train_b: np.ndarray
+    train_left: np.ndarray          # image indices of the training pairs
+    train_right: np.ndarray
     train_labels: np.ndarray
     train_kinds: np.ndarray
-    train_signer_a: np.ndarray
-    train_signer_b: np.ndarray
-    val_a: np.ndarray               # validation query-reference comparisons
-    val_b: np.ndarray
+    train_left_signer: np.ndarray
+    train_right_signer: np.ndarray
+    val_left: np.ndarray            # validation comparisons: query on the left, reference on the right
+    val_right: np.ndarray
     val_pair_labels: np.ndarray
     val_decisions: list[Decision]
     val_labels: np.ndarray          # one label per decision
@@ -44,12 +44,14 @@ def load_pair_data(split: dict, ink_fraction: np.ndarray, seed: int = SEED) -> P
     gap = np.array([np.mean([abs(ink_fraction[d.query] - ink_fraction[r]) for r in d.references])
                     for d in val])
     return PairData(
-        train_a=np.array([p.a for p in train]), train_b=np.array([p.b for p in train]),
+        train_left=np.array([p.left for p in train]),
+        train_right=np.array([p.right for p in train]),
         train_labels=np.array([p.label for p in train]),
         train_kinds=np.array([p.kind for p in train]),
-        train_signer_a=np.array([p.signer_a for p in train]),
-        train_signer_b=np.array([p.signer_b for p in train]),
-        val_a=np.array([p.a for p in val_pairs]), val_b=np.array([p.b for p in val_pairs]),
+        train_left_signer=np.array([p.left_signer for p in train]),
+        train_right_signer=np.array([p.right_signer for p in train]),
+        val_left=np.array([p.left for p in val_pairs]),
+        val_right=np.array([p.right for p in val_pairs]),
         val_pair_labels=np.array([p.label for p in val_pairs]),
         val_decisions=val, val_labels=labels_of(val), val_kinds=kinds_of(val),
         ink_gap=gap, n_references=n_references,

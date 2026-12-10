@@ -53,34 +53,34 @@ def precompute(indices: list[int]) -> dict:
 
 
 def cosine(key: str):
-    def score(cache, a, b):
-        u, v = cache[a][key], cache[b][key]
-        norm = np.linalg.norm(u) * np.linalg.norm(v)
-        return float(u @ v / norm) if norm else 0.0
+    def score(cache, left, right):
+        left_vector, right_vector = cache[left][key], cache[right][key]
+        norm = np.linalg.norm(left_vector) * np.linalg.norm(right_vector)
+        return float(left_vector @ right_vector / norm) if norm else 0.0
     return score
 
 
 def scalar_gap(key: str):
     """Negated absolute difference of a scalar measure."""
-    return lambda cache, a, b: -float(abs(cache[a][key] - cache[b][key]))
+    return lambda cache, left, right: -float(abs(cache[left][key] - cache[right][key]))
 
 
-def iou(cache, a, b, aligned: bool = False):
-    x, y = cache[a]["mask"], cache[b]["mask"]
+def iou(cache, left, right, aligned: bool = False):
+    left_mask, right_mask = cache[left]["mask"], cache[right]["mask"]
     if aligned:
-        dy = int(round(cache[a]["centroid"][0] - cache[b]["centroid"][0]))
-        dx = int(round(cache[a]["centroid"][1] - cache[b]["centroid"][1]))
-        y = ndimage.shift(y.astype(np.uint8), (dy, dx), order=0, cval=0) > 0
-    union = np.logical_or(x, y).sum()
-    return float(np.logical_and(x, y).sum() / union) if union else 0.0
+        dy = int(round(cache[left]["centroid"][0] - cache[right]["centroid"][0]))
+        dx = int(round(cache[left]["centroid"][1] - cache[right]["centroid"][1]))
+        right_mask = ndimage.shift(right_mask.astype(np.uint8), (dy, dx), order=0, cval=0) > 0
+    union = np.logical_or(left_mask, right_mask).sum()
+    return float(np.logical_and(left_mask, right_mask).sum() / union) if union else 0.0
 
 
-def chamfer(cache, a, b, key: str = "mask", edt: str = "edt"):
+def chamfer(cache, left, right, key: str = "mask", edt: str = "edt"):
     """Negated symmetric chamfer distance: a shift of a few pixels costs little."""
-    mask_a, mask_b = cache[a][key], cache[b][key]
-    if not mask_a.any() or not mask_b.any():
+    left_mask, right_mask = cache[left][key], cache[right][key]
+    if not left_mask.any() or not right_mask.any():
         return -1e3
-    return -float((cache[b][edt][mask_a].mean() + cache[a][edt][mask_b].mean()) / 2.0)
+    return -float((cache[right][edt][left_mask].mean() + cache[left][edt][right_mask].mean()) / 2.0)
 
 
 def run_block(title: str, scorers: dict, cache: dict, val, labels, kinds,
@@ -93,7 +93,7 @@ def run_block(title: str, scorers: dict, cache: dict, val, labels, kinds,
     print(f"\n{title}")
     rows = []
     for name, scorer in scorers.items():
-        scores = score_decisions(val, lambda a, b, f=scorer: f(cache, a, b), "max")
+        scores = score_decisions(val, lambda left, right, scorer=scorer: scorer(cache, left, right), "max")
         row = {"experiment": title, "comparator": name}
         for condition, mask in masks.items():
             row[f"EER_{condition}"] = round(eer(scores[mask], labels[mask])[0], 4)
@@ -129,14 +129,14 @@ def main() -> None:
 
     rows = run_block("A. Shape comparators on the full image", {
         "ink (no shape)": scalar_gap("ink"),
-        "iou": lambda c, a, b: iou(c, a, b, aligned=False),
-        "iou with aligned centroids": lambda c, a, b: iou(c, a, b, aligned=True),
+        "iou": lambda cache, left, right: iou(cache, left, right, aligned=False),
+        "iou with aligned centroids": lambda cache, left, right: iou(cache, left, right, aligned=True),
         "chamfer": chamfer,
         "hog cosine": cosine("hog_bin"),
     }, cache, val, labels, kinds)
     rows += run_block("B. The same measures on the skeleton (stroke width = 1 px everywhere)", {
         "ink on skeleton": scalar_gap("ink_skel"),
-        "chamfer on skeleton": lambda c, a, b: chamfer(c, a, b, "skel", "edt_skel"),
+        "chamfer on skeleton": lambda cache, left, right: chamfer(cache, left, right, "skel", "edt_skel"),
         "hog cosine on skeleton": cosine("hog_skel"),
     }, cache, val, labels, kinds, density_key="ink_skel")
     rows += run_block("C. Stroke width and pressure alone, and the three HOG variants", {

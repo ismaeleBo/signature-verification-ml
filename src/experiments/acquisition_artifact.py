@@ -44,55 +44,58 @@ def intensity_features(image: np.ndarray) -> list[float]:
 
 
 def raw_features(rows: list[dict]) -> tuple[np.ndarray, list[str]]:
-    X = []
+    image_vectors = []
     for r in rows:
         path = RAW_DIR / r["path"]
         image = np.asarray(Image.open(path).convert("L"), dtype=np.uint8)
-        w, h = int(r["orig_w"]), int(r["orig_h"])
-        X.append(intensity_features(image) + [w, h, w / h, w * h, path.stat().st_size])
-    return np.asarray(X, dtype=np.float64), INTENSITY_NAMES + GEOMETRY_NAMES
+        width, height = int(r["orig_w"]), int(r["orig_h"])
+        image_vectors.append(intensity_features(image)
+                             + [width, height, width / height, width * height, path.stat().st_size])
+    return np.asarray(image_vectors, dtype=np.float64), INTENSITY_NAMES + GEOMETRY_NAMES
 
 
 def processed_features(images: np.ndarray) -> tuple[np.ndarray, list[str]]:
     # after preprocessing every image has the same geometry: left out
-    return np.asarray([intensity_features(a) for a in images], dtype=np.float64), INTENSITY_NAMES
+    return np.asarray([intensity_features(image) for image in images], dtype=np.float64), INTENSITY_NAMES
 
 
-def cross_validated_accuracy(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
+def cross_validated_accuracy(image_vectors: np.ndarray, labels: np.ndarray, groups: np.ndarray,
                              names: list[str], stage: str) -> dict:
     """Accuracy and AUC with GroupKFold on signers, plus the five most used features."""
-    keep = X.std(axis=0) > 0
-    X_kept, kept_names = X[:, keep], [n for n, k in zip(names, keep) if k]
-    if X_kept.shape[1] == 0:
+    keep = image_vectors.std(axis=0) > 0
+    kept_vectors = image_vectors[:, keep]
+    kept_names = [name for name, kept in zip(names, keep) if kept]
+    if kept_vectors.shape[1] == 0:
         return {"stage": stage, "accuracy": 0.5, "auc": 0.5, "n_feature": 0, "top": [],
                 "note": "all features constant"}
     forest = RandomForestClassifier(n_estimators=300, random_state=0, n_jobs=-1)
-    probability = cross_val_predict(forest, X_kept, y, groups=groups, cv=GroupKFold(n_splits=5),
+    probability = cross_val_predict(forest, kept_vectors, labels, groups=groups, cv=GroupKFold(n_splits=5),
                                     method="predict_proba", n_jobs=1)[:, 1]
-    forest.fit(X_kept, y)
+    forest.fit(kept_vectors, labels)
     order = np.argsort(forest.feature_importances_)[::-1][:5]
     top = [(kept_names[i], round(float(forest.feature_importances_[i]), 3)) for i in order]
-    return {"stage": stage, "accuracy": accuracy_score(y, (probability >= 0.5).astype(int)),
-            "auc": roc_auc_score(y, probability), "n_feature": X_kept.shape[1], "top": top, "note": ""}
+    return {"stage": stage, "accuracy": accuracy_score(labels, (probability >= 0.5).astype(int)),
+            "auc": roc_auc_score(labels, probability), "n_feature": kept_vectors.shape[1], "top": top,
+            "note": ""}
 
 
 def _top(result: dict) -> str:
-    return "; ".join(f"{n}={v}" for n, v in result["top"])
+    return "; ".join(f"{name}={importance}" for name, importance in result["top"])
 
 
 def main() -> None:
     rows = load_manifest()
-    y = np.array([1 if r["label"] == "forged" else 0 for r in rows])
+    labels = np.array([1 if r["label"] == "forged" else 0 for r in rows])
     groups = np.array([int(r["signer"]) for r in rows])
-    print(f"images: {len(rows)}   genuine: {(y == 0).sum()}   forged: {(y == 1).sum()}")
+    print(f"images: {len(rows)}   genuine: {(labels == 0).sum()}   forged: {(labels == 1).sum()}")
     print(f"signers: {len(set(groups))}   -> chance level 0.500\n")
 
-    X_raw, raw_names = raw_features(rows)
-    results = [cross_validated_accuracy(X_raw, y, groups, raw_names, "raw (original)")]
+    raw_vectors, raw_names = raw_features(rows)
+    results = [cross_validated_accuracy(raw_vectors, labels, groups, raw_names, "raw (original)")]
     for file_name, stage in (("images_gray.npy", "gray (preprocessed)"),
                              ("images_bin.npy", "bin (binarized)")):
-        X, names = processed_features(np.load(PROCESSED_DIR / file_name))
-        results.append(cross_validated_accuracy(X, y, groups, names, stage))
+        vectors, names = processed_features(np.load(PROCESSED_DIR / file_name))
+        results.append(cross_validated_accuracy(vectors, labels, groups, names, stage))
 
     print(f"{'stage':24s} {'accuracy':>12s} {'AUC':>8s} {'features':>8s}")
     for r in results:
@@ -104,8 +107,8 @@ def main() -> None:
               RESULTS_DIR / "acquisition-artifact.csv")
 
     print("\nwhich statistic carries the artifact (original images)")
-    subsets = [cross_validated_accuracy(X_raw[:, [raw_names.index(n) for n in wanted]], y, groups,
-                                        list(wanted), label)
+    subsets = [cross_validated_accuracy(raw_vectors[:, [raw_names.index(name) for name in wanted]], labels,
+                                        groups, list(wanted), label)
                for label, wanted in SUBSETS.items()]
     for r in subsets:
         print(f"{r['stage']:34s} {r['n_feature']:3d} {r['accuracy']:12.3f} {r['auc']:8.3f}")

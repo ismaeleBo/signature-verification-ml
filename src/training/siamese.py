@@ -78,32 +78,33 @@ def image_batch(images: torch.Tensor, indices: np.ndarray) -> torch.Tensor:
     return images.index_select(0, index).unsqueeze(1).float()
 
 
-def augment(x: torch.Tensor, generator: torch.Generator) -> torch.Tensor:
+def augment(batch_images: torch.Tensor, generator: torch.Generator) -> torch.Tensor:
     """Random affine per image: small rotation, scaling and translation, nearest interpolation.
 
     Parameters are drawn on the CPU, so they depend only on the seed; the mask
     stays binary.
     """
-    batch, _, height, width = x.shape
-    angle = (torch.rand(batch, generator=generator) * 2 - 1) * math.radians(ROTATION_DEGREES)
-    scale = 1 + (torch.rand(batch, generator=generator) * 2 - 1) * SCALING
-    tx = (torch.rand(batch, generator=generator) * 2 - 1) * 2 * TRANSLATION
-    ty = (torch.rand(batch, generator=generator) * 2 - 1) * 2 * TRANSLATION
+    n_images, _, height, width = batch_images.shape
+    angle = (torch.rand(n_images, generator=generator) * 2 - 1) * math.radians(ROTATION_DEGREES)
+    scale = 1 + (torch.rand(n_images, generator=generator) * 2 - 1) * SCALING
+    tx = (torch.rand(n_images, generator=generator) * 2 - 1) * 2 * TRANSLATION
+    ty = (torch.rand(n_images, generator=generator) * 2 - 1) * 2 * TRANSLATION
     cos, sin = torch.cos(angle), torch.sin(angle)
     # rotation in pixels on a non-square canvas needs the H/W and W/H factors
     theta = torch.stack([
         torch.stack([cos / scale, -sin * height / width / scale, tx], 1),
-        torch.stack([sin * width / height / scale, cos / scale, ty], 1)], 1).to(x.device)
-    grid = F.affine_grid(theta, list(x.shape), align_corners=False)
-    return F.grid_sample(x, grid, mode="nearest", padding_mode="zeros", align_corners=False)
+        torch.stack([sin * width / height / scale, cos / scale, ty], 1)], 1).to(batch_images.device)
+    grid = F.affine_grid(theta, list(batch_images.shape), align_corners=False)
+    return F.grid_sample(batch_images, grid, mode="nearest", padding_mode="zeros", align_corners=False)
 
 
 @torch.no_grad()
-def pair_logits(model, images, a, b, batch: int = EVAL_BATCH) -> np.ndarray:
+def pair_logits(model, images, left, right, batch: int = EVAL_BATCH) -> np.ndarray:
     model.eval()
     out = []
-    for i in range(0, len(a), batch):
-        out.append(model(image_batch(images, a[i:i + batch]), image_batch(images, b[i:i + batch])).cpu())
+    for i in range(0, len(left), batch):
+        out.append(model(image_batch(images, left[i:i + batch]),
+                         image_batch(images, right[i:i + batch])).cpu())
     return torch.cat(out).numpy().astype(np.float64)
 
 
@@ -112,20 +113,21 @@ def bce_loss(logits: np.ndarray, labels: np.ndarray) -> float:
         torch.as_tensor(logits), torch.as_tensor(labels, dtype=torch.float64)))
 
 
-def train_epoch(model, optimizer, images, a, b, labels, generator, augmentation: bool = True) -> float:
+def train_epoch(model, optimizer, images, left, right, labels, generator, augmentation: bool = True) -> float:
     model.train()
     targets = torch.as_tensor(labels, device=images.device)
     total, count = 0.0, 0
-    for i in range(0, len(a), BATCH_SIZE):
-        xa, xb = image_batch(images, a[i:i + BATCH_SIZE]), image_batch(images, b[i:i + BATCH_SIZE])
+    for i in range(0, len(left), BATCH_SIZE):
+        left_batch = image_batch(images, left[i:i + BATCH_SIZE])
+        right_batch = image_batch(images, right[i:i + BATCH_SIZE])
         if augmentation:
-            xa, xb = augment(xa, generator), augment(xb, generator)
-        loss = F.binary_cross_entropy_with_logits(model(xa, xb), targets[i:i + BATCH_SIZE])
+            left_batch, right_batch = augment(left_batch, generator), augment(right_batch, generator)
+        loss = F.binary_cross_entropy_with_logits(model(left_batch, right_batch), targets[i:i + BATCH_SIZE])
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
-        total += loss.item() * len(xa)
-        count += len(xa)
+        total += loss.item() * len(left_batch)
+        count += len(left_batch)
     return total / count
 
 
@@ -144,8 +146,9 @@ def train_model(setup: TrainingSetup, pools, images, device, epochs: int, seed: 
     rows, best, best_state, waited = [], math.inf, None, 0
     for epoch in range(1, epochs + 1):
         start = time.time()
-        a, b, labels = pair_arrays(sample_from_pools(pools, seed=seed + epoch, n_pairs=pairs_per_epoch))
-        train_loss = train_epoch(model, optimizer, images, a, b, labels, generator)
+        epoch_pairs = sample_from_pools(pools, seed=seed + epoch, n_pairs=pairs_per_epoch)
+        left, right, labels = pair_arrays(epoch_pairs)
+        train_loss = train_epoch(model, optimizer, images, left, right, labels, generator)
         row = {"run": label, "epoch": epoch, "loss_training": round(train_loss, 5)}
         if monitor is not None:
             row.update(monitor(model))
@@ -168,15 +171,15 @@ def select_epoch(setup: TrainingSetup, split, images, device) -> tuple[int, list
     """Run A: the epoch with the lowest loss on held-out training signers."""
     kept, held_out = hold_out_signers(split, N_SELECTION_SIGNERS, SEED)
     pools = all_training_pairs(restrict_to_signers(split, kept))
-    sel_a, sel_b, sel_labels = pair_arrays(sample_from_pools(
+    selection_left, selection_right, selection_labels = pair_arrays(sample_from_pools(
         all_training_pairs(restrict_to_signers(split, held_out)), seed=SEED))
     print(f"A. selection: {len(kept)} signers, epoch chosen on {len(held_out)} "
-          f"({held_out}), {len(sel_a)} pairs")
+          f"({held_out}), {len(selection_left)} pairs")
 
     def monitor(model):
-        logits = pair_logits(model, images, sel_a, sel_b, setup.eval_batch)
-        return {"loss_selection": round(bce_loss(logits, sel_labels), 5),
-                "auc_selection": round(float(roc_auc_score(sel_labels, logits)), 4)}
+        logits = pair_logits(model, images, selection_left, selection_right, setup.eval_batch)
+        return {"loss_selection": round(bce_loss(logits, selection_labels), 5),
+                "auc_selection": round(float(roc_auc_score(selection_labels, logits)), 4)}
 
     _, rows, _ = train_model(setup, pools, images, device, MAX_EPOCHS, SEED, monitor, PATIENCE,
                              "A selection")
@@ -191,7 +194,7 @@ def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data
     print(f"B. final: 33 signers, {n_epochs} epochs")
 
     def monitor(model):
-        logits = pair_logits(model, images, data.val_a, data.val_b, setup.eval_batch)
+        logits = pair_logits(model, images, data.val_left, data.val_right, setup.eval_batch)
         probabilities = 1 / (1 + np.exp(-logits))
         scores = probabilities.reshape(-1, data.n_references).max(axis=1)
         report = validation_report(scores, data.val_labels, data.val_kinds, data.ink_gap)
@@ -204,66 +207,70 @@ def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data
 
 
 @torch.no_grad()
-def embedding_cosine(model, images, a, b, batch: int) -> np.ndarray:
+def embedding_cosine(model, images, left, right, batch: int) -> np.ndarray:
     """Cosine between the branch embeddings, without the head."""
     model.eval()
-    ids, inverse = np.unique(np.concatenate([a, b]), return_inverse=True)
+    ids, inverse = np.unique(np.concatenate([left, right]), return_inverse=True)
     embeddings = torch.cat([model.embedding(image_batch(images, ids[i:i + batch])).cpu()
                             for i in range(0, len(ids), batch)]).numpy().astype(np.float64)
     embeddings /= np.linalg.norm(embeddings, axis=1, keepdims=True) + 1e-12
-    ia, ib = np.split(inverse, 2)
-    return (embeddings[ia] * embeddings[ib]).sum(axis=1)
+    left_rows, right_rows = np.split(inverse, 2)
+    return (embeddings[left_rows] * embeddings[right_rows]).sum(axis=1)
 
 
 @torch.no_grad()
 def dead_channels(model, images, indices, label: str, batch: int, attempt: int) -> list[dict]:
     """Per layer, the channels that are zero after the ReLU at every position of every image."""
     model.eval()
-    relus = [m for m in model.branch.layers if isinstance(m, torch.nn.ReLU)]
+    relus = [layer for layer in model.branch.layers if isinstance(layer, torch.nn.ReLU)]
     maxima: list[torch.Tensor | None] = [None] * len(relus)
     indices = np.asarray(indices)
     for i in range(0, len(indices), batch):
-        x = image_batch(images, indices[i:i + batch])
-        k = 0
+        activations = image_batch(images, indices[i:i + batch])
+        relu_index = 0
         for layer in model.branch.layers:
-            x = layer(x)
+            activations = layer(activations)
             if isinstance(layer, torch.nn.ReLU):
-                m = x.amax(dim=(0, 2, 3)).cpu()
-                maxima[k] = m if maxima[k] is None else torch.maximum(maxima[k], m)
-                k += 1
-    return [{"attempt": attempt, "network": label, "layer": k + 1, "channels": int(m.numel()),
-             "never_active": int((m == 0).sum()), "images": len(indices)}
-            for k, m in enumerate(maxima)]
+                channel_max = activations.amax(dim=(0, 2, 3)).cpu()
+                maxima[relu_index] = (channel_max if maxima[relu_index] is None
+                                      else torch.maximum(maxima[relu_index], channel_max))
+                relu_index += 1
+    return [{"attempt": attempt, "network": label, "layer": relu_index + 1,
+             "channels": int(channel_max.numel()), "never_active": int((channel_max == 0).sum()),
+             "images": len(indices)}
+            for relu_index, channel_max in enumerate(maxima)]
 
 
 def overfit_check(setup: TrainingSetup, split, images, device, steps: int = 300) -> dict:
     """32 fixed pairs without augmentation: the loss must go almost to zero."""
     seed_everything(SEED)
-    a, b, labels = pair_arrays(sample_from_pools(all_training_pairs(split), seed=SEED, n_pairs=BATCH_SIZE))
+    left, right, labels = pair_arrays(sample_from_pools(all_training_pairs(split), seed=SEED,
+                                                        n_pairs=BATCH_SIZE))
     model = setup.new_model().to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
-    xa, xb = image_batch(images, a), image_batch(images, b)
+    left_batch, right_batch = image_batch(images, left), image_batch(images, right)
     targets = torch.as_tensor(labels, device=device)
     history = []
     for step in range(1, steps + 1):
         model.train()
-        loss = F.binary_cross_entropy_with_logits(model(xa, xb), targets)
+        loss = F.binary_cross_entropy_with_logits(model(left_batch, right_batch), targets)
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
         if step in (1, 10, 50, 100, 200, steps):
             history.append((step, round(loss.item(), 5)))
-    logits = pair_logits(model, images, a, b, setup.eval_batch)
+    logits = pair_logits(model, images, left, right, setup.eval_batch)
     return {"positive_in_batch": int(labels.sum()), "loss_per_step": history,
             "final_loss_without_dropout": round(bce_loss(logits, labels), 5),
             "final_accuracy": float(((logits > 0) == (labels == 1)).mean())}
 
 
-def symmetry_check(model, images, data: PairData, batch: int, n: int = 512) -> dict:
-    """Largest difference between net(a, b) and net(b, a): must be zero."""
-    a, b = data.val_a[:n], data.val_b[:n]
-    ab, ba = pair_logits(model, images, a, b, batch), pair_logits(model, images, b, a, batch)
-    return {"pairs": n, "max_difference": float(np.abs(ab - ba).max())}
+def symmetry_check(model, images, data: PairData, batch: int, n_pairs: int = 512) -> dict:
+    """Largest difference between net(left, right) and net(right, left): must be zero."""
+    left, right = data.val_left[:n_pairs], data.val_right[:n_pairs]
+    logits = pair_logits(model, images, left, right, batch)
+    swapped = pair_logits(model, images, right, left, batch)
+    return {"pairs": n_pairs, "max_difference": float(np.abs(logits - swapped).max())}
 
 
 def pilot_run(setup: TrainingSetup, split, images, device, seed: int = SEED) -> list[dict]:
@@ -271,9 +278,9 @@ def pilot_run(setup: TrainingSetup, split, images, device, seed: int = SEED) -> 
     signers = sorted(int(s) for s in split["train_images"])[:5]
     pools = all_training_pairs(restrict_to_signers(split, signers))
     counts = {k: len(v) for k, v in pools.items()}
-    a, b, labels = pair_arrays(sample_from_pools(pools, seed=seed, n_pairs=1000))
-    sample = image_batch(images, a[:4])
-    print(f"  pools: {counts}; pairs per epoch {len(a)}, positive {int(labels.sum())}; "
+    left, right, labels = pair_arrays(sample_from_pools(pools, seed=seed, n_pairs=1000))
+    sample = image_batch(images, left[:4])
+    print(f"  pools: {counts}; pairs per epoch {len(left)}, positive {int(labels.sum())}; "
           f"batch {tuple(sample.shape)}, values {sorted(torch.unique(sample).tolist())}")
     _, rows, _ = train_model(setup, pools, images, device, 2, seed, None, None, "pilot",
                              pairs_per_epoch=1000)

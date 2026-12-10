@@ -86,11 +86,11 @@ def plot_training_curves(rows: list[dict], chosen_epoch: int, path: Path) -> Non
     ax[1].plot([r["epoch"] for r in final], [r["loss_validation"] for r in final],
                label="validation (solo curva)")
     ax[1].set_title("B. addestramento finale")
-    for a in ax:
-        a.set_xlabel("epoca")
-        a.set_ylabel("BCE per coppia")
-        a.legend()
-        a.grid(alpha=.3)
+    for axis in ax:
+        axis.set_xlabel("epoca")
+        axis.set_ylabel("BCE per coppia")
+        axis.legend()
+        axis.grid(alpha=.3)
     fig.tight_layout()
     fig.savefig(path, dpi=120)
     print(f"wrote {path}")

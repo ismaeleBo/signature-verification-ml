@@ -14,22 +14,22 @@ class TestFoldPCA(unittest.TestCase):
         rng = np.random.default_rng(42)
         raw = {"shape_names": ["width"] + [f"hog_{i}" for i in range(49)],
                "shape": rng.normal(size=(80, 50))}
-        pair_a, pair_b = np.arange(60), np.arange(1, 61)
+        left, right = np.arange(60), np.arange(1, 61)
         train = np.arange(40)
         held_out = np.arange(41, 60)
-        embedding = fold_hog_embedding(raw, pair_a, pair_b, train)
+        embedding = fold_hog_embedding(raw, left, right, train)
         train_images = np.arange(41)
         reference = compress_hog(raw, train_images)["shape"][:, 1:]
         hog_columns = list(range(1, 33))
-        X = rng.normal(size=(60, 34))
-        matrix = fold_matrix(X, held_out, pair_a, pair_b, hog_columns, embedding)
-        expected = np.abs(reference[pair_a[held_out]] - reference[pair_b[held_out]])
+        pair_vectors = rng.normal(size=(60, 34))
+        matrix = fold_matrix(pair_vectors, held_out, left, right, hog_columns, embedding)
+        expected = np.abs(reference[left[held_out]] - reference[right[held_out]])
         np.testing.assert_allclose(matrix[:, hog_columns], expected)
-        np.testing.assert_array_equal(matrix[:, [0, -1]], X[held_out][:, [0, -1]])
+        np.testing.assert_array_equal(matrix[:, [0, -1]], pair_vectors[held_out][:, [0, -1]])
 
         # perturbing images outside the fold must not move the fold's representation
         raw["shape"][41:] += rng.normal(100, 10, size=raw["shape"][41:].shape)
-        perturbed = fold_hog_embedding(raw, pair_a, pair_b, train)
+        perturbed = fold_hog_embedding(raw, left, right, train)
         np.testing.assert_allclose(embedding[train_images], perturbed[train_images])
 
 

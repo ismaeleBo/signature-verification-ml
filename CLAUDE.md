@@ -35,8 +35,13 @@ Versione integrale e motivata in `docs/implementation-plan.md`, sezione
 - **In inglese**: nomi di moduli, classi, funzioni, variabili e costanti; i
   messaggi che il codice stampa o solleva; **commenti e docstring**; i **nomi di
   tutti i file** (risultati, figure, documenti, notebook, modelli, cache); le
-  **colonne e i valori dei CSV** e i nomi delle feature. Nomi brevi e parlanti
-  (`pair_scores`, `validation_labels`), non `x`, `y`, `D`.
+  **colonne e i valori dei CSV** e i nomi delle feature.
+- **Nomi brevi e parlanti** (`pair_scores`, `validation_labels`), non `x`, `y`,
+  `X`, `D`. I due lati di una coppia sono `left` e `right`, non `a` e `b`; una
+  matrice di vettori si chiama per quello che contiene (`train_vectors`,
+  `val_vectors`). Possono restare di una lettera solo gli indici (`i`, `j`) e
+  le variabili di un ciclo breve su una collezione dal nome chiaro
+  (`for r in rows`, `k, v` di un dizionario).
 - **In italiano**: il contenuto dei documenti Markdown e i testi delle figure
   destinate alla relazione (titoli, assi, legende). Gli identificatori dentro
   le figure seguono i CSV.
@@ -51,8 +56,10 @@ Versione integrale e motivata in `docs/implementation-plan.md`, sezione
   non si ricava dall'ordine alfabetico dei nomi.
 - **`src/` è organizzato per responsabilità**: `data`, `features`, `evaluation`,
   `models`, `training` contengono codice riutilizzabile; `pipeline` gli script
-  che preparano i dati; `experiments` quelli che producono risultati. Si riusa
-  una funzione esistente invece di riscriverla. Struttura e scelte in
+  che preparano i dati; `experiments` quelli che producono risultati. Un
+  esperimento non importa un altro esperimento: ciò che serve a entrambi sta
+  in un modulo condiviso. Si riusa una funzione esistente invece di
+  riscriverla. Struttura e scelte in
   [`docs/code-architecture.md`](docs/code-architecture.md).
 - **Un refactoring non cambia il comportamento.** Si verifica rigenerando gli
   output e confrontandoli con quelli pubblicati. Un bug che richiede di cambiare
