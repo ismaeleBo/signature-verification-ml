@@ -1,4 +1,4 @@
-"""Estrae gli embedding del ResNet-18 congelato in quattro varianti di ingresso.
+"""Extract the frozen ResNet-18 embeddings for four input variants.
 
     python -m src.pipeline.extract_resnet
 """
@@ -26,7 +26,7 @@ def main() -> None:
 
     embeddings = {}
     for name, images in sources.items():
-        for suffix, resize in (("nativo", False), ("224", True)):
+        for suffix, resize in (("native", False), ("224", True)):
             key = f"{name}_{suffix}"
             embeddings[key] = embed(images, resize, net, device)
             constant = int((embeddings[key].std(axis=0) == 0).sum())

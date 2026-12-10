@@ -1,4 +1,4 @@
-"""Coppie di training e decisioni di validation come array, condivise dagli esperimenti."""
+"""Training pairs and validation decisions as arrays, shared by the experiments."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,30 +12,30 @@ from src.evaluation.metrics import kinds_of, labels_of
 
 @dataclass
 class PairData:
-    train_a: np.ndarray             # indici delle immagini delle coppie di training
+    train_a: np.ndarray             # image indices of the training pairs
     train_b: np.ndarray
     train_labels: np.ndarray
     train_kinds: np.ndarray
     train_signer_a: np.ndarray
     train_signer_b: np.ndarray
-    val_a: np.ndarray               # confronti query-riferimento di validation
+    val_a: np.ndarray               # validation query-reference comparisons
     val_b: np.ndarray
     val_pair_labels: np.ndarray
     val_decisions: list[Decision]
-    val_labels: np.ndarray          # una etichetta per decisione
+    val_labels: np.ndarray          # one label per decision
     val_kinds: np.ndarray
-    ink_gap: np.ndarray             # divario medio di inchiostro fra query e riferimenti
+    ink_gap: np.ndarray             # mean ink-fraction gap between query and references
     n_references: int
     train_signers: list[int]
 
     @property
     def val_groups(self) -> np.ndarray:
-        """Firmatario dichiarato di ogni decisione: l'unita' del bootstrap."""
+        """Claimed signer of each decision: the bootstrap resampling unit."""
         return np.array([d.claimed_signer for d in self.val_decisions])
 
 
 def load_pair_data(split: dict, ink_fraction: np.ndarray, seed: int = SEED) -> PairData:
-    """`ink_fraction` per immagine serve alla condizione a densita' appaiata."""
+    """`ink_fraction` (per image) defines the density-matched condition."""
     train = sample_training_pairs(split, seed=seed)
     val = eval_decisions(split, "val", seed=seed)
     val_pairs = decisions_to_pairs(val)

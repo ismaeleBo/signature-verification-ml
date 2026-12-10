@@ -1,10 +1,10 @@
-"""Rete siamese (a due rami con pesi condivisi) per la verifica di coppie.
+"""Siamese network (two branches with shared weights) for pair verification.
 
-Ramo: tre blocchi convoluzionali 3x3 (32, 64, 128 canali), max pooling dopo i
-primi due, media globale -> 128 valori. Testa: |f_a - f_b| -> Linear -> ReLU
--> Dropout(0,5) -> Linear -> un logit (alto = stessa mano). La rete e'
-simmetrica per costruzione. `batchnorm=False` e' la variante senza
-normalizzazione del primo tentativo.
+Branch: three 3x3 convolutional blocks (32, 64, 128 channels), max pooling after
+the first two, global average -> 128 values. Head: |f_a - f_b| -> Linear ->
+ReLU -> Dropout(0.5) -> Linear -> one logit (high = same hand). The network is
+symmetric by construction. `batchnorm=False` is the variant without
+normalization used in the first attempt.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from torch import nn
 CHANNELS = (32, 64, 128)
 DROPOUT = 0.5
 
-# Prefissi dei checkpoint salvati prima del refactoring.
+# Module prefixes in checkpoints saved before the refactoring.
 _LEGACY_PREFIXES = {"ramo.strati.": "branch.layers.", "testa.": "head."}
 
 
@@ -27,14 +27,14 @@ def _conv_block(c_in: int, c_out: int, batchnorm: bool) -> list[nn.Module]:
 
 
 class GlobalAvgPool(nn.Module):
-    """Media su altezza e larghezza. Uguale ad AdaptiveAvgPool2d(1), ma con gradiente ripetibile su CUDA."""
+    """Mean over height and width. Same as AdaptiveAvgPool2d(1), with a reproducible gradient on CUDA."""
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return x.mean(dim=(2, 3))
 
 
 class Branch(nn.Module):
-    """Da una maschera (1, H, W) a un embedding di 128 valori."""
+    """From a (1, H, W) mask to a 128-value embedding."""
 
     def __init__(self, batchnorm: bool = True) -> None:
         super().__init__()
@@ -62,8 +62,8 @@ class SiameseNet(nn.Module):
         return self.branch(x)
 
     def forward(self, a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
-        # un solo passaggio sulle 2B immagini: stesso calcolo per a e b, e
-        # statistiche di BatchNorm che non dipendono dall'ordine della coppia
+        # one pass over the 2B images: the same computation for a and b, and
+        # BatchNorm statistics that do not depend on the pair order
         features = self.branch(torch.cat([a, b]))
         fa, fb = features.split(len(a))
         return self.head((fa - fb).abs()).squeeze(1)
@@ -74,7 +74,7 @@ def n_parameters(model: nn.Module) -> int:
 
 
 def upgrade_state_dict(state: dict) -> dict:
-    """Rinomina le chiavi dei checkpoint con i nomi italiani dei moduli."""
+    """Rename the keys of checkpoints saved with the Italian module names."""
     out = {}
     for key, value in state.items():
         for old, new in _LEGACY_PREFIXES.items():
@@ -92,12 +92,12 @@ def save_checkpoint(path: Path, model: SiameseNet, epochs: int, seed: int, batch
 
 
 def load_checkpoint(path: Path, device: torch.device | str = "cpu") -> tuple[SiameseNet, dict]:
-    """Rete e metadati; accetta anche i checkpoint salvati con chiavi italiane."""
+    """Network and metadata; checkpoints saved with Italian keys are accepted too."""
     checkpoint = torch.load(path, map_location="cpu")
     if "stato" in checkpoint:
         state = checkpoint["stato"]
         checkpoint = {"state": state, "epochs": checkpoint["epoche"], "seed": checkpoint["seed"],
-                      # i primissimi checkpoint non salvavano il flag: lo dice la presenza di BatchNorm
+                      # the earliest checkpoints did not store the flag: BatchNorm buffers reveal it
                       "batchnorm": checkpoint.get("batchnorm",
                                                   any("running_mean" in k for k in state)),
                       "selection_signers": checkpoint["firmatari_selezione"]}

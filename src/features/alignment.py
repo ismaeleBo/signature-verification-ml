@@ -1,16 +1,16 @@
-"""Centraggio delle maschere sul centroide dell'inchiostro, su una tela allargata."""
+"""Centering of the masks on the ink centroid, on an enlarged canvas."""
 from __future__ import annotations
 
 import numpy as np
 from scipy import ndimage
 
-# Margine di carta attorno all'immagine 128x256: tela 192x384. Basta a non
-# tagliare inchiostro su CEDAR (spostamento massimo 32 px in verticale, 56 in orizzontale).
+# Paper margin around the 128x256 image: 192x384 canvas. Enough to keep all the
+# ink on CEDAR (largest shift: 32 px vertically, 56 horizontally).
 PAD_Y, PAD_X = 32, 64
 
 
 def shift_zero(image: np.ndarray, dy: int, dx: int) -> np.ndarray:
-    """Traslazione intera che riempie di zero invece di far rientrare i bordi."""
+    """Integer translation that fills with zeros instead of wrapping around."""
     height, width = image.shape
     out = np.zeros_like(image)
     rows_src, rows_dst = ((slice(0, height - dy), slice(dy, height)) if dy >= 0
@@ -22,7 +22,7 @@ def shift_zero(image: np.ndarray, dy: int, dx: int) -> np.ndarray:
 
 
 def center_on_centroid(mask: np.ndarray) -> tuple[np.ndarray, tuple[int, int]]:
-    """Maschera sulla tela allargata con il centroide al centro, e lo spostamento (dy, dx)."""
+    """Mask on the enlarged canvas with its centroid at the center, and the shift (dy, dx)."""
     mask = np.pad(mask, ((PAD_Y, PAD_Y), (PAD_X, PAD_X)))
     height, width = mask.shape
     if not mask.any():

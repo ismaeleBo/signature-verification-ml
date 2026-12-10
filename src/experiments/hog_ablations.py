@@ -1,9 +1,9 @@
-"""Due confronti appaiati su validation, con configurazioni fissate prima del run.
+"""Two paired comparisons on validation, with configurations fixed before the run.
 
-1. HOG fine con sfocatura sigma = 0,5 contro senza, come coseno con aggregazione per massimo.
-2. Sullo stesso HOG grossolano ridotto a 32 componenti (PCA stimata sul
-   training): SVM lineare (C = 1, aggregazione media) sul coseno contro SVM
-   sulle 32 differenze assolute. Il coseno qui usa coordinate centrate dalla PCA.
+1. Fine HOG with a sigma = 0.5 blur against none, as a cosine with max aggregation.
+2. On the same coarse HOG reduced to 32 components (PCA fitted on training):
+   linear SVM (C = 1, mean aggregation) on the cosine against an SVM on the 32
+   absolute differences. Here the cosine uses PCA-centered coordinates.
 
     python -m src.experiments.hog_ablations
 """
@@ -27,7 +27,7 @@ BLUR_SIGMA = 0.5
 
 
 def cosines(vectors: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Coseno per coppia in float32; zero se una norma e' nulla."""
+    """Cosine per pair in float32; zero if a norm is zero."""
     norms = np.linalg.norm(vectors, axis=1)
     scores = np.zeros(len(a), dtype=np.float32)
     for k, (i, j) in enumerate(zip(a, b)):
@@ -42,10 +42,10 @@ def paired_comparison(name: str, reference: np.ndarray, alternative: np.ndarray,
     rows = []
     for condition, mask in condition_masks(data.val_kinds, data.ink_gap).items():
         estimate = bootstrap_eer_diff(alternative, reference, data.val_labels, data.val_groups, mask)
-        rows.append({"confronto": name, "condizione": condition,
-                     "EER_riferimento": round(eer(reference[mask], data.val_labels[mask])[0], 4),
-                     "EER_alternativa": estimate["EER"], "diff": estimate["diff"],
-                     "ic95_inf": estimate["diff_ic95"][0], "ic95_sup": estimate["diff_ic95"][1]})
+        rows.append({"comparison": name, "condition": condition,
+                     "EER_reference": round(eer(reference[mask], data.val_labels[mask])[0], 4),
+                     "EER_alternative": estimate["EER"], "diff": estimate["diff"],
+                     "ci95_low": estimate["diff_ic95"][0], "ci95_high": estimate["diff_ic95"][1]})
     return rows
 
 
@@ -54,7 +54,7 @@ def main() -> None:
     features = load_features()
     data = load_pair_data(split, features["ink"][:, 0])
 
-    # solo le firme usate dalle decisioni di validation
+    # only the signatures used by the validation decisions
     ids, inverse = np.unique(np.concatenate([data.val_a, data.val_b]), return_inverse=True)
     local_a, local_b = np.split(inverse, 2)
     masks = np.load(PROCESSED_DIR / "images_bin.npy", mmap_mode="r")
@@ -64,7 +64,7 @@ def main() -> None:
         blurred.append(hog(ndimage.gaussian_filter(centered.astype(np.float32), BLUR_SIGMA), **HOG_FINE))
     plain_scores = cosines(features["hog_fine"][ids], local_a, local_b).reshape(-1, data.n_references).max(axis=1)
     blurred_scores = cosines(np.stack(blurred), local_a, local_b).reshape(-1, data.n_references).max(axis=1)
-    rows = paired_comparison("HOG fine: sigma 0.5 meno 0, coseno/max", plain_scores, blurred_scores, data)
+    rows = paired_comparison("fine HOG: sigma 0.5 minus 0, cosine/max", plain_scores, blurred_scores, data)
 
     compressed = compress_hog(features, train_images(split))
     cols = [i for i, n in enumerate(compressed["shape_names"]) if n.startswith("hog_pc_")]
@@ -80,9 +80,9 @@ def main() -> None:
                                       cosines(components, data.val_a, data.val_b)[:, None])
     difference_scores = linear_svm_scores(np.abs(components[ta] - components[tb]),
                                           np.abs(components[data.val_a] - components[data.val_b]))
-    rows += paired_comparison("HOG PCA32: differenze meno coseno, SVM/media", cosine_scores,
+    rows += paired_comparison("HOG PCA32: differences minus cosine, SVM/mean", cosine_scores,
                               difference_scores, data)
-    write_csv(rows, RESULTS_DIR / "hog-confronti-validation.csv")
+    write_csv(rows, RESULTS_DIR / "hog-ablations-validation.csv")
 
 
 if __name__ == "__main__":

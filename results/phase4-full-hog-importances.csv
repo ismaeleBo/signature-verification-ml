@@ -1,0 +1,9 @@
+model,group,n_columns,AUC_drop,AUC_drop_sd
+svm_both,pair,3,0.0248,0.0012
+svm_both,geometry,58,0.0733,0.0022
+svm_both,hog,648,0.0281,0.0018
+svm_both,thickness_pressure,6,0.122,0.0076
+rf_both,pair,3,0.0682,0.004
+rf_both,geometry,58,0.0218,0.0021
+rf_both,hog,648,0.0096,0.0018
+rf_both,thickness_pressure,6,0.086,0.0055

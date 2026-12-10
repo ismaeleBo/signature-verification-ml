@@ -1,4 +1,4 @@
-"""Split per firmatario: 33/11/11 firmatari, e riferimenti/query per validation e test."""
+"""Signer-disjoint split (33/11/11 signers) and references/queries for validation and test."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ import numpy as np
 from src.config import SPLIT_PATH
 
 N_TRAIN, N_VAL, N_TEST = 33, 11, 11
-N_REFERENCES = 5          # autentiche registrate per firmatario in validation e test
+N_REFERENCES = 5          # enrolled genuine signatures per signer in validation and test
 
 
 def load_split(path: Path = SPLIT_PATH) -> dict:
@@ -18,7 +18,7 @@ def load_split(path: Path = SPLIT_PATH) -> dict:
 
 
 def build(rows: list[dict], seed: int) -> dict:
-    """Divide i firmatari e, per validation e test, le autentiche in riferimenti e query."""
+    """Split the signers and, in validation and test, the genuine signatures into references and queries."""
     signers = sorted({int(r["signer"]) for r in rows})
     if len(signers) != N_TRAIN + N_VAL + N_TEST:
         raise ValueError(f"expected {N_TRAIN + N_VAL + N_TEST} signers, found {len(signers)}")
@@ -63,7 +63,7 @@ def build(rows: list[dict], seed: int) -> dict:
 
 
 def verify(split: dict, rows: list[dict]) -> None:
-    """Nessun firmatario ne' immagine in due insiemi; riferimenti distinti dalle query."""
+    """No signer or image in two sets; references distinct from queries."""
     train = set(split["signers"]["train"])
     val = set(split["signers"]["val"])
     test = set(split["signers"]["test"])
@@ -123,20 +123,20 @@ def report(split: dict) -> None:
 
 
 def train_images(split: dict) -> list[int]:
-    """Indici ordinati di tutte le immagini dei firmatari di training."""
+    """Sorted indices of every image of the training signers."""
     return sorted(i for s in split["train_images"].values()
                   for k in ("genuine", "forged") for i in s[k])
 
 
 def restrict_to_signers(split: dict, signers: list[int]) -> dict:
-    """Lo split ridotto ad alcuni firmatari di training: basta alla generazione delle coppie."""
+    """The split restricted to some training signers; enough to generate pairs."""
     kept = {str(s) for s in signers}
     assert kept <= set(split["train_images"]), "training signers only"
     return {"train_images": {s: v for s, v in split["train_images"].items() if s in kept}}
 
 
 def hold_out_signers(split: dict, n: int, seed: int) -> tuple[list[int], list[int]]:
-    """Divide i firmatari di training in (addestramento, tenuti fuori)."""
+    """Split the training signers into (kept, held out)."""
     signers = sorted(int(s) for s in split["train_images"])
     held_out = sorted(int(s) for s in np.random.default_rng(seed).choice(signers, size=n, replace=False))
     return [s for s in signers if s not in held_out], held_out

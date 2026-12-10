@@ -34,7 +34,7 @@ class TestHogAndResnet(unittest.TestCase):
 
         def check(model, X, y, groups, cv, **kwargs):
             train, _ = next((tr, te) for tr, te in cv.split(X, y, groups) if (groups[te] == 4).all())
-            support = clone(model).fit(X[train], y[train]).named_steps["variabili"].get_support()
+            support = clone(model).fit(X[train], y[train]).named_steps["variance"].get_support()
             self.assertEqual(support.tolist(), [True, False])
             return np.column_stack([1 - y, y])
 
@@ -43,11 +43,11 @@ class TestHogAndResnet(unittest.TestCase):
                 single_signature_accuracy(X, y, groups, k)
 
     def test_published_hog_reference_and_mismatch(self):
-        rows = [r for r in read_csv(RESULTS / "resnet-congelato.csv") if r["descrittore"] == "hog (Fase 4)"]
-        path = RESULTS / "fase4-validation.csv"
+        rows = [r for r in read_csv(RESULTS / "frozen-resnet.csv") if r["descriptor"] == "hog (phase 4)"]
+        path = RESULTS / "phase4-validation.csv"
         check_hog_reference(rows, path)
-        rows[0]["EER_abili"] = 0.99
-        with self.assertRaisesRegex(ValueError, "EER_abili"):
+        rows[0]["EER_skilled"] = 0.99
+        with self.assertRaisesRegex(ValueError, "EER_skilled"):
             check_hog_reference(rows, path)
 
 

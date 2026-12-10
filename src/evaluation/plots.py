@@ -1,4 +1,4 @@
-"""Figure per la relazione. I testi delle figure restano in italiano."""
+"""Figures for the report. Figure text is in Italian, like the report."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,7 +10,7 @@ from src.features.pair_features import block_of
 
 
 def _pyplot():
-    """Backend senza finestre, scelto solo quando si disegna: importare il modulo non cambia il backend."""
+    """Headless backend, chosen only when drawing: importing this module leaves the backend alone."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -37,15 +37,15 @@ def plot_far_frr(scores, labels, threshold, title: str, path: Path) -> None:
 
 
 def plot_importance(permutation: dict[str, list[dict]], forest, names, path: Path) -> None:
-    """A sinistra il calo di AUC per gruppo permutato, a destra le 15 colonne piu' usate dalla foresta."""
+    """Left: AUC drop per permuted group. Right: the 15 columns the forest uses most."""
     plt = _pyplot()
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
     ax = axes[0]
-    groups = [r["gruppo"] for r in next(iter(permutation.values()))]
+    groups = [r["group"] for r in next(iter(permutation.values()))]
     width = 0.8 / len(permutation)
     for k, (model_name, rows) in enumerate(permutation.items()):
-        ax.barh(np.arange(len(groups)) + k * width, [r["calo_AUC"] for r in rows], width,
-                xerr=[r["calo_AUC_sd"] for r in rows], label=model_name)
+        ax.barh(np.arange(len(groups)) + k * width, [r["AUC_drop"] for r in rows], width,
+                xerr=[r["AUC_drop_sd"] for r in rows], label=model_name)
     ax.set_yticks(np.arange(len(groups)) + width * (len(permutation) - 1) / 2)
     ax.set_yticklabels(groups)
     ax.set_xlabel("calo di AUC su validation permutando il gruppo")
@@ -57,7 +57,7 @@ def plot_importance(permutation: dict[str, list[dict]], forest, names, path: Pat
     importance = forest.feature_importances_
     top = np.argsort(importance)[::-1][:15][::-1]
     ax.barh(range(len(top)), importance[top],
-            color=["tab:orange" if block_of(names[i]) == "spessore_pressione" else "tab:blue"
+            color=["tab:orange" if block_of(names[i]) == "thickness_pressure" else "tab:blue"
                    for i in top])
     ax.set_yticks(range(len(top)))
     ax.set_yticklabels([names[i] for i in top], fontsize=8)
@@ -70,20 +70,20 @@ def plot_importance(permutation: dict[str, list[dict]], forest, names, path: Pat
 
 
 def plot_training_curves(rows: list[dict], chosen_epoch: int, path: Path) -> None:
-    """Loss per epoca: scelta dell'epoca a sinistra, addestramento finale a destra."""
+    """Loss per epoch: epoch selection on the left, final training on the right."""
     plt = _pyplot()
-    selection = [r for r in rows if r["addestramento"] == "A selezione"]
-    final = [r for r in rows if r["addestramento"] == "B finale"]
+    selection = [r for r in rows if r["run"] == "A selection"]
+    final = [r for r in rows if r["run"] == "B final"]
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
-    ax[0].plot([r["epoca"] for r in selection], [r["loss_training"] for r in selection],
+    ax[0].plot([r["epoch"] for r in selection], [r["loss_training"] for r in selection],
                label="training (26 firmatari)")
-    ax[0].plot([r["epoca"] for r in selection], [r["loss_selezione"] for r in selection],
+    ax[0].plot([r["epoch"] for r in selection], [r["loss_selection"] for r in selection],
                label="selezione (7 firmatari di training)")
     ax[0].axvline(chosen_epoch, ls="--", c="grey", lw=1)
     ax[0].set_title(f"A. scelta dell'epoca: {chosen_epoch}")
-    ax[1].plot([r["epoca"] for r in final], [r["loss_training"] for r in final],
+    ax[1].plot([r["epoch"] for r in final], [r["loss_training"] for r in final],
                label="training (33 firmatari)")
-    ax[1].plot([r["epoca"] for r in final], [r["loss_validation"] for r in final],
+    ax[1].plot([r["epoch"] for r in final], [r["loss_validation"] for r in final],
                label="validation (solo curva)")
     ax[1].set_title("B. addestramento finale")
     for a in ax:

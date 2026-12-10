@@ -1,4 +1,4 @@
-"""Crea lo split per firmatario e lo salva in data/splits/split_seed<seed>.json.
+"""Create the signer-disjoint split and save it to data/splits/split_seed<seed>.json.
 
     python -m src.pipeline.make_split --seed 42
 """

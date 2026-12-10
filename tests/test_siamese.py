@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from src.data.pairs import all_training_pairs
+from src.data.pairs import POSITIVE, RANDOM, SKILLED, all_training_pairs
 from src.data.splits import hold_out_signers, load_split, restrict_to_signers
-from src.evaluation.bootstrap import NOT_AFFIRMABLE, outcome
+from src.evaluation.bootstrap import NOT_SIGNIFICANT, outcome
 from src.experiments.platform_comparison import compare_scores, SCORE_COLUMNS
 from src.experiments.siamese_cnn import file_prefix
 from src.models.siamese import GlobalAvgPool, SiameseNet, load_checkpoint
@@ -115,27 +115,27 @@ class TestEpochSelectionSigners(unittest.TestCase):
 
 class TestPlatforms(unittest.TestCase):
     def test_file_prefixes(self):
-        self.assertEqual(file_prefix("mps", 2), "fase5-")
-        self.assertEqual(file_prefix("mps", 1), "fase5-tentativo1-")
-        self.assertEqual(file_prefix("cuda", 2), "fase5-cuda-")
-        self.assertEqual(file_prefix("cuda", 1), "fase5-cuda-tentativo1-")
+        self.assertEqual(file_prefix("mps", 2), "phase5-")
+        self.assertEqual(file_prefix("mps", 1), "phase5-attempt1-")
+        self.assertEqual(file_prefix("cuda", 2), "phase5-cuda-")
+        self.assertEqual(file_prefix("cuda", 1), "phase5-cuda-attempt1-")
 
     def _decisions(self, scores):
         rng = np.random.default_rng(0)
         rows = []
         for i in range(60):
             label = int(i % 3 == 0)
-            rows.append({"decisione": str(i), "query": str(i), "firmatario_dichiarato": str(i % 6),
-                         "tipo": "positiva" if label else ("negativa_abile" if i % 2 else "negativa_casuale"),
-                         "etichetta": str(label), "divario_inchiostro": str(rng.random()),
+            rows.append({"decision": str(i), "query": str(i), "claimed_signer": str(i % 6),
+                         "kind": POSITIVE if label else (SKILLED if i % 2 else RANDOM),
+                         "label": str(label), "ink_gap": str(rng.random()),
                          **{c: str(scores[i] + label) for c in SCORE_COLUMNS}})
         return rows
 
     def test_a_platform_compared_with_itself(self):
         rows = self._decisions(np.random.default_rng(1).random(60))
         out = compare_scores(rows, rows, 2)
-        self.assertTrue(all(r["diff_3070_meno_mac"] == 0 and r["punteggi_identici"] for r in out))
-        self.assertTrue(all(r["esito"] == NOT_AFFIRMABLE for r in out))
+        self.assertTrue(all(r["diff_3070_minus_mac"] == 0 and r["identical_scores"] for r in out))
+        self.assertTrue(all(r["outcome"] == NOT_SIGNIFICANT for r in out))
 
     def test_rejects_misaligned_decisions(self):
         a = self._decisions(np.zeros(60))
@@ -147,7 +147,7 @@ class TestPlatforms(unittest.TestCase):
     def test_outcome_labels(self):
         self.assertEqual(outcome([-0.2, -0.1], "a lower", "b lower"), "a lower")
         self.assertEqual(outcome([0.1, 0.2], "a lower", "b lower"), "b lower")
-        self.assertEqual(outcome([-0.1, 0.1], "a lower", "b lower"), NOT_AFFIRMABLE)
+        self.assertEqual(outcome([-0.1, 0.1], "a lower", "b lower"), NOT_SIGNIFICANT)
 
 
 if __name__ == "__main__":

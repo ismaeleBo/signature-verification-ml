@@ -1,21 +1,20 @@
-"""Bootstrap appaiato per gruppi sulla differenza di EER fra due sistemi."""
+"""Paired cluster bootstrap of the EER difference between two systems."""
 from __future__ import annotations
 
 import numpy as np
 
 from src.evaluation.metrics import eer
 
-NOT_AFFIRMABLE = "non affermabile"     # valore scritto nei CSV
+NOT_SIGNIFICANT = "not significant"
 
 
 def bootstrap_eer_diff(scores_a: np.ndarray, scores_b: np.ndarray, labels: np.ndarray,
                        groups: np.ndarray, mask: np.ndarray | None = None,
                        n_boot: int = 2000, seed: int = 42) -> dict:
-    """EER di A con intervallo al 95%, e differenza A - B con intervallo.
+    """EER of A with a 95% interval, and the difference A - B with its interval.
 
-    Si ricampionano i gruppi (il firmatario dichiarato), non le decisioni, e
-    A e B sono valutati sulle stesse repliche. Le repliche con una sola
-    classe si scartano.
+    Groups (the claimed signer) are resampled, not decisions, and A and B are
+    evaluated on the same replicates. Replicates with a single class are dropped.
     """
     if mask is not None:
         scores_a, scores_b, labels, groups = (x[mask] for x in (scores_a, scores_b, labels, groups))
@@ -39,13 +38,13 @@ def bootstrap_eer_diff(scores_a: np.ndarray, scores_b: np.ndarray, labels: np.nd
             "diff": round(eer(scores_a, labels)[0] - eer(scores_b, labels)[0], 4),
             "diff_ic95": [round(float(np.quantile(diffs, .025)), 4),
                           round(float(np.quantile(diffs, .975)), 4)],
-            "p_peggiore": round(float((diffs >= 0).mean()), 4)}
+            "p_not_better": round(float((diffs >= 0).mean()), 4)}
 
 
 def outcome(ci: list[float], a_lower: str, b_lower: str) -> str:
-    """Etichetta di un intervallo sulla differenza A - B: chi ha l'EER piu' basso, se si puo' dire."""
+    """Label of an interval on A - B: which system has the lower EER, if the interval says so."""
     if ci[1] < 0:
         return a_lower
     if ci[0] > 0:
         return b_lower
-    return NOT_AFFIRMABLE
+    return NOT_SIGNIFICANT

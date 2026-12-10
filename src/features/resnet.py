@@ -1,4 +1,4 @@
-"""Embedding di una ResNet-18 pre-addestrata su ImageNet e congelata: 512 valori per immagine."""
+"""Embeddings from a frozen ResNet-18 pretrained on ImageNet: 512 values per image."""
 from __future__ import annotations
 
 import numpy as np
@@ -8,21 +8,28 @@ from torchvision.models import ResNet18_Weights, resnet18
 
 from src.config import PROCESSED_DIR
 from src.features.alignment import PAD_X, PAD_Y, center_on_centroid, shift_zero
+from src.legacy import RESNET_VARIANTS
 
 EMBEDDINGS_PATH = PROCESSED_DIR / "resnet.npz"
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 BATCH_SIZE = 64
-VARIANTS = ("bin_nativo", "bin_224", "gray_nativo", "gray_224")   # chiavi del file npz
+VARIANTS = ("bin_native", "bin_224", "gray_native", "gray_224")   # keys of the npz file
+
+
+def load_embeddings() -> dict[str, np.ndarray]:
+    """Embeddings by variant; caches written before the English translation are accepted."""
+    with np.load(EMBEDDINGS_PATH) as cache:
+        return {RESNET_VARIANTS.get(k, k): cache[k] for k in cache.files}
 
 
 def extraction_device() -> torch.device:
-    """MPS o CPU, come nell'estrazione da cui vengono gli embedding pubblicati."""
+    """MPS or CPU, as in the extraction that produced the published embeddings."""
     return torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
 
 
 def center_mask_and_gray(binary: np.ndarray, gray: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Maschere centrate e grigi spostati della stessa quantita': stessa geometria per i due ingressi."""
+    """Centered masks and grays shifted by the same amount: same geometry for both inputs."""
     masks, grays = [], []
     for i in range(len(binary)):
         centered, (dy, dx) = center_on_centroid(binary[i] > 127)
@@ -33,7 +40,7 @@ def center_mask_and_gray(binary: np.ndarray, gray: np.ndarray) -> tuple[np.ndarr
 
 
 def frozen_resnet18(device: torch.device) -> torch.nn.Module:
-    """ResNet-18 senza testa di classificazione, senza gradienti."""
+    """ResNet-18 without the classification head and without gradients."""
     net = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
     net.fc = torch.nn.Identity()
     net.eval()
@@ -43,7 +50,7 @@ def frozen_resnet18(device: torch.device) -> torch.nn.Module:
 
 
 def prepare_batch(batch: np.ndarray, resize: bool, device: torch.device) -> torch.Tensor:
-    """Array 2D in [0, 1] -> tensore a 3 canali con la normalizzazione di ImageNet."""
+    """2D arrays in [0, 1] -> 3-channel tensor with ImageNet normalization."""
     x = torch.from_numpy(batch).to(device).float().unsqueeze(1)
     if resize:
         x = F.interpolate(x, size=(224, 224), mode="bilinear", align_corners=False, antialias=True)

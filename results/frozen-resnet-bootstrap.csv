@@ -1,0 +1,65 @@
+level,descriptor,model,aggregation,condition,EER_resnet,diff_vs_hog,diff_ci95,outcome
+no learning,resnet bin_native,cosine threshold,mean,combined,0.1195,0.0052,"[-0.0341, 0.0429]",not significant
+no learning,resnet bin_native,cosine threshold,mean,clean,0.0148,-0.0148,"[-0.0386, 0.002]",not significant
+no learning,resnet bin_native,cosine threshold,mean,skilled,0.1923,0.019,"[-0.0804, 0.0785]",not significant
+no learning,resnet bin_native,cosine threshold,mean,density_matched,0.1423,-0.0529,"[-0.1203, 0.0728]",not significant
+no learning,resnet bin_native,cosine threshold,max,combined,0.1299,0.0209,"[-0.0233, 0.0571]",not significant
+no learning,resnet bin_native,cosine threshold,max,clean,0.0105,-0.0129,"[-0.038, 0.0082]",not significant
+no learning,resnet bin_native,cosine threshold,max,skilled,0.1966,0.0424,"[-0.0547, 0.0891]",not significant
+no learning,resnet bin_native,cosine threshold,max,density_matched,0.1505,-0.0119,"[-0.108, 0.0964]",not significant
+no learning,resnet bin_224,cosine threshold,mean,combined,0.1152,0.0009,"[-0.0458, 0.0579]",not significant
+no learning,resnet bin_224,cosine threshold,mean,clean,0.019,-0.0105,"[-0.0379, 0.0067]",not significant
+no learning,resnet bin_224,cosine threshold,mean,skilled,0.1714,-0.0019,"[-0.0933, 0.0842]",not significant
+no learning,resnet bin_224,cosine threshold,mean,density_matched,0.1341,-0.0611,"[-0.1267, 0.0986]",not significant
+no learning,resnet bin_224,cosine threshold,max,combined,0.1195,0.0105,"[-0.0247, 0.0489]",not significant
+no learning,resnet bin_224,cosine threshold,max,clean,0.0148,-0.0086,"[-0.0389, 0.0106]",not significant
+no learning,resnet bin_224,cosine threshold,max,skilled,0.1775,0.0233,"[-0.0405, 0.0719]",not significant
+no learning,resnet bin_224,cosine threshold,max,density_matched,0.1341,-0.0283,"[-0.0825, 0.0939]",not significant
+no learning,resnet gray_native,cosine threshold,mean,combined,0.0961,-0.0181,"[-0.0658, 0.0344]",not significant
+no learning,resnet gray_native,cosine threshold,mean,clean,0.0105,-0.019,"[-0.0436, 0.0065]",not significant
+no learning,resnet gray_native,cosine threshold,mean,skilled,0.1204,-0.0528,"[-0.1338, 0.04]",not significant
+no learning,resnet gray_native,cosine threshold,mean,density_matched,0.1177,-0.0775,"[-0.1638, 0.0953]",not significant
+no learning,resnet gray_native,cosine threshold,max,combined,0.1057,-0.0033,"[-0.0523, 0.0473]",not significant
+no learning,resnet gray_native,cosine threshold,max,clean,0.0148,-0.0086,"[-0.0414, 0.0126]",not significant
+no learning,resnet gray_native,cosine threshold,max,skilled,0.1628,0.0086,"[-0.0819, 0.0823]",not significant
+no learning,resnet gray_native,cosine threshold,max,density_matched,0.0976,-0.0648,"[-0.14, 0.0773]",not significant
+no learning,resnet gray_224,cosine threshold,mean,combined,0.1195,0.0052,"[-0.0457, 0.0452]",not significant
+no learning,resnet gray_224,cosine threshold,mean,clean,0.019,-0.0105,"[-0.0299, 0.0069]",not significant
+no learning,resnet gray_224,cosine threshold,mean,skilled,0.1523,-0.0209,"[-0.1038, 0.0547]",not significant
+no learning,resnet gray_224,cosine threshold,mean,density_matched,0.1587,-0.0365,"[-0.1421, 0.0911]",not significant
+no learning,resnet gray_224,cosine threshold,max,combined,0.0961,-0.0129,"[-0.0577, 0.0246]",not significant
+no learning,resnet gray_224,cosine threshold,max,clean,0.0148,-0.0086,"[-0.0316, 0.0127]",not significant
+no learning,resnet gray_224,cosine threshold,max,skilled,0.1333,-0.0209,"[-0.099, 0.0338]",not significant
+no learning,resnet gray_224,cosine threshold,max,density_matched,0.1177,-0.0447,"[-0.131, 0.0587]",not significant
+trained,resnet bin_native,svm,mean,combined,0.0719,-0.0243,"[-0.0583, 0.0043]",not significant
+trained,resnet bin_native,svm,mean,clean,0.0043,-0.0062,"[-0.0229, 0.006]",not significant
+trained,resnet bin_native,svm,mean,skilled,0.1142,-0.0443,"[-0.0885, 0.0024]",not significant
+trained,resnet bin_native,svm,mean,density_matched,0.1177,-0.041,"[-0.1023, 0.0176]",not significant
+trained,resnet bin_native,svm,max,combined,0.0804,-0.0252,"[-0.0551, 0.0052]",not significant
+trained,resnet bin_native,svm,max,clean,0.0043,-0.0148,"[-0.0548, 0.0]",not significant
+trained,resnet bin_native,svm,max,skilled,0.1204,-0.0233,"[-0.0762, 0.0081]",not significant
+trained,resnet bin_native,svm,max,density_matched,0.114,-0.0365,"[-0.0708, 0.01]",not significant
+trained,resnet bin_native,rf,mean,combined,0.0762,-0.0157,"[-0.0398, 0.0147]",not significant
+trained,resnet bin_native,rf,mean,clean,0.0,-0.0105,"[-0.0234, 0.0]",not significant
+trained,resnet bin_native,rf,mean,skilled,0.1247,-0.019,"[-0.0676, 0.0171]",not significant
+trained,resnet bin_native,rf,mean,density_matched,0.114,-0.0447,"[-0.0728, 0.0357]",not significant
+trained,resnet bin_native,rf,max,combined,0.0814,-0.0043,"[-0.0296, 0.0154]",not significant
+trained,resnet bin_native,rf,max,clean,0.0,-0.0086,"[-0.0208, 0.0]",not significant
+trained,resnet bin_native,rf,max,skilled,0.1185,-0.0148,"[-0.0509, 0.011]",not significant
+trained,resnet bin_native,rf,max,density_matched,0.1058,-0.0201,"[-0.0577, 0.0339]",not significant
+trained,resnet gray_native,svm,mean,combined,0.0571,-0.039,"[-0.0713, -0.0059]",resnet better
+trained,resnet gray_native,svm,mean,clean,0.0,-0.0105,"[-0.0281, 0.0]",not significant
+trained,resnet gray_native,svm,mean,skilled,0.0909,-0.0676,"[-0.1057, -0.0166]",resnet better
+trained,resnet gray_native,svm,mean,density_matched,0.1058,-0.0529,"[-0.116, 0.0049]",not significant
+trained,resnet gray_native,svm,max,combined,0.0709,-0.0347,"[-0.0593, -0.0118]",resnet better
+trained,resnet gray_native,svm,max,clean,0.0,-0.019,"[-0.0586, 0.0]",not significant
+trained,resnet gray_native,svm,max,skilled,0.0995,-0.0443,"[-0.0804, -0.0171]",resnet better
+trained,resnet gray_native,svm,max,density_matched,0.1058,-0.0447,"[-0.0757, 0.0048]",not significant
+trained,resnet gray_native,rf,mean,combined,0.0823,-0.0095,"[-0.0436, 0.0164]",not significant
+trained,resnet gray_native,rf,mean,clean,0.0,-0.0105,"[-0.0234, 0.0]",not significant
+trained,resnet gray_native,rf,mean,skilled,0.1185,-0.0252,"[-0.0762, 0.0252]",not significant
+trained,resnet gray_native,rf,mean,density_matched,0.1177,-0.041,"[-0.0895, 0.0544]",not significant
+trained,resnet gray_native,rf,max,combined,0.0857,0.0,"[-0.0283, 0.0262]",not significant
+trained,resnet gray_native,rf,max,clean,0.0,-0.0086,"[-0.0208, 0.0]",not significant
+trained,resnet gray_native,rf,max,skilled,0.1333,0.0,"[-0.0485, 0.0438]",not significant
+trained,resnet gray_native,rf,max,density_matched,0.1058,-0.0201,"[-0.0806, 0.0443]",not significant

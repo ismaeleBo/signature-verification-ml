@@ -1,7 +1,7 @@
-"""Artefatto di acquisizione: una Random Forest su statistiche cieche alla forma predice l'etichetta?
+"""Acquisition artifact: can a Random Forest on shape-blind statistics predict the label?
 
-Tre stadi (originali, grigio preprocessato, binario) e, sulle originali, cinque
-sottoinsiemi di feature. GroupKFold sui firmatari; il caso vale 0,500.
+Three stages (original, preprocessed gray, binary) and, on the originals, five
+feature subsets. GroupKFold on signers; chance level is 0.500.
 
     python -m src.experiments.acquisition_artifact
 """
@@ -18,16 +18,16 @@ from src.config import PROCESSED_DIR, RAW_DIR, RESULTS_DIR
 from src.data.manifest import load_manifest
 from src.tables import write_csv
 
-# Statistiche invarianti a ogni permutazione dei pixel: non descrivono il tratto.
-INTENSITY_NAMES = ["media", "dev_std", "p5", "p25", "p50", "p75", "p95",
-                   "livelli_distinti", "frazione_inchiostro", "soglia_otsu"]
-GEOMETRY_NAMES = ["larghezza", "altezza", "proporzioni", "n_pixel", "byte_file"]
+# Statistics invariant to any permutation of the pixels: they do not describe the stroke.
+INTENSITY_NAMES = ["mean", "std", "p5", "p25", "p50", "p75", "p95",
+                   "distinct_levels", "ink_fraction", "otsu_threshold"]
+GEOMETRY_NAMES = ["width", "height", "aspect_ratio", "n_pixels", "file_bytes"]
 SUBSETS = {
-    "tutte": INTENSITY_NAMES + GEOMETRY_NAMES,
-    "solo intensita'": INTENSITY_NAMES,
-    "solo geometria e byte del file": GEOMETRY_NAMES,
-    "solo la media dei pixel": ["media"],
-    "solo i livelli di grigio distinti": ["livelli_distinti"],
+    "all": INTENSITY_NAMES + GEOMETRY_NAMES,
+    "intensity only": INTENSITY_NAMES,
+    "geometry and file size only": GEOMETRY_NAMES,
+    "pixel mean only": ["mean"],
+    "distinct gray levels only": ["distinct_levels"],
 }
 
 
@@ -54,13 +54,13 @@ def raw_features(rows: list[dict]) -> tuple[np.ndarray, list[str]]:
 
 
 def processed_features(images: np.ndarray) -> tuple[np.ndarray, list[str]]:
-    # dopo il preprocessing la geometria e' uguale per tutte le immagini: esclusa
+    # after preprocessing every image has the same geometry: left out
     return np.asarray([intensity_features(a) for a in images], dtype=np.float64), INTENSITY_NAMES
 
 
 def cross_validated_accuracy(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
                              names: list[str], stage: str) -> dict:
-    """Accuratezza e AUC in GroupKFold sui firmatari, piu' le cinque feature piu' usate."""
+    """Accuracy and AUC with GroupKFold on signers, plus the five most used features."""
     keep = X.std(axis=0) > 0
     X_kept, kept_names = X[:, keep], [n for n, k in zip(names, keep) if k]
     if X_kept.shape[1] == 0:
@@ -88,9 +88,9 @@ def main() -> None:
     print(f"signers: {len(set(groups))}   -> chance level 0.500\n")
 
     X_raw, raw_names = raw_features(rows)
-    results = [cross_validated_accuracy(X_raw, y, groups, raw_names, "raw (originali)")]
-    for file_name, stage in (("images_gray.npy", "gray (preprocessate)"),
-                             ("images_bin.npy", "bin (binarizzate)")):
+    results = [cross_validated_accuracy(X_raw, y, groups, raw_names, "raw (original)")]
+    for file_name, stage in (("images_gray.npy", "gray (preprocessed)"),
+                             ("images_bin.npy", "bin (binarized)")):
         X, names = processed_features(np.load(PROCESSED_DIR / file_name))
         results.append(cross_validated_accuracy(X, y, groups, names, stage))
 
@@ -99,9 +99,9 @@ def main() -> None:
         print(f"{r['stage']:24s} {r['accuracy']:12.3f} {r['auc']:8.3f} {r['n_feature']:8d}  {_top(r)}")
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    write_csv([{"stadio": r["stage"], "accuratezza": f"{r['accuracy']:.4f}", "auc": f"{r['auc']:.4f}",
-                "n_feature": r["n_feature"], "feature_principali": _top(r)} for r in results],
-              RESULTS_DIR / "artefatto-acquisizione.csv")
+    write_csv([{"stage": r["stage"], "accuracy": f"{r['accuracy']:.4f}", "auc": f"{r['auc']:.4f}",
+                "n_features": r["n_feature"], "top_features": _top(r)} for r in results],
+              RESULTS_DIR / "acquisition-artifact.csv")
 
     print("\nwhich statistic carries the artifact (original images)")
     subsets = [cross_validated_accuracy(X_raw[:, [raw_names.index(n) for n in wanted]], y, groups,
@@ -109,10 +109,10 @@ def main() -> None:
                for label, wanted in SUBSETS.items()]
     for r in subsets:
         print(f"{r['stage']:34s} {r['n_feature']:3d} {r['accuracy']:12.3f} {r['auc']:8.3f}")
-    write_csv([{"sottoinsieme": r["stage"], "n_feature": r["n_feature"],
-                "accuratezza": f"{r['accuracy']:.4f}", "auc": f"{r['auc']:.4f}",
-                "feature_principali": _top(r)} for r in subsets],
-              RESULTS_DIR / "artefatto-sottoinsiemi.csv")
+    write_csv([{"subset": r["stage"], "n_features": r["n_feature"],
+                "accuracy": f"{r['accuracy']:.4f}", "auc": f"{r['auc']:.4f}",
+                "top_features": _top(r)} for r in subsets],
+              RESULTS_DIR / "acquisition-artifact-subsets.csv")
 
 
 if __name__ == "__main__":

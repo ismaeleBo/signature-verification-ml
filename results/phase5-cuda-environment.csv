@@ -1,0 +1,13 @@
+key,value
+platform,cuda
+gpu,NVIDIA GeForce RTX 3070
+system,Linux-7.3.7-arch1-1-x86_64-with-glibc2.44
+architecture,x86_64
+python,3.10.22
+torch,2.13.0
+cuda,13.0
+cudnn,92900
+numpy,2.2.6
+scikit_learn,1.7.2
+eval_batch,32
+commit,7efa2da

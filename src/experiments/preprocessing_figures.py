@@ -1,6 +1,6 @@
-"""Figure del preprocessing: prima e dopo, istogrammi delle intensita' per classe, formati originali.
+"""Preprocessing figures: before and after, intensity histograms per class, original sizes.
 
-I testi delle figure restano in italiano.
+Figure text is in Italian, like the report.
 
     python -m src.experiments.preprocessing_figures
 """
@@ -17,9 +17,9 @@ from src.data.manifest import load_manifest  # noqa: E402
 
 
 def figure_before_after(rows: list[dict], gray: np.ndarray) -> None:
-    """Sei firmatari, autentica e falsificata: originale sopra, preprocessata sotto."""
+    """Six signers, genuine and forged: original on top, preprocessed below."""
     sel = []
-    for signer in (1, 7, 23, 29, 41, 55):       # 29 e' uno dei firmatari con PNG RGBA
+    for signer in (1, 7, 23, 29, 41, 55):       # 29 is one of the signers with RGBA PNGs
         for label in ("genuine", "forged"):
             r = next(x for x in rows if int(x["signer"]) == signer and x["label"] == label)
             sel.append(r)
@@ -38,13 +38,13 @@ def figure_before_after(rows: list[dict], gray: np.ndarray) -> None:
     axes[1, 0].set_ylabel("preprocessata\n128x256", fontsize=9)
     fig.suptitle("Preprocessing: originali (sopra) e uscita normalizzata (sotto)", fontsize=11)
     fig.tight_layout()
-    fig.savefig(MEDIA / "preprocessing-prima-dopo.png", dpi=140, bbox_inches="tight")
+    fig.savefig(MEDIA / "preprocessing-before-after.png", dpi=140, bbox_inches="tight")
     plt.close(fig)
-    print("wrote media/preprocessing-prima-dopo.png")
+    print("wrote media/preprocessing-before-after.png")
 
 
 def figure_histograms(rows: list[dict], gray: np.ndarray) -> None:
-    """Istogrammi delle intensita' per classe, su 250 + 250 immagini: originali e preprocessate."""
+    """Intensity histograms per class on 250 + 250 images: original and preprocessed."""
     idx_g = [int(r["index"]) for r in rows if r["label"] == "genuine"]
     idx_f = [int(r["index"]) for r in rows if r["label"] == "forged"]
     rng = np.random.default_rng(0)
@@ -77,9 +77,9 @@ def figure_histograms(rows: list[dict], gray: np.ndarray) -> None:
     fig.suptitle("Artefatto di acquisizione: le due classi vengono da sessioni di scansione diverse",
                  fontsize=11)
     fig.tight_layout()
-    fig.savefig(MEDIA / "artefatto-istogrammi.png", dpi=140, bbox_inches="tight")
+    fig.savefig(MEDIA / "artifact-histograms.png", dpi=140, bbox_inches="tight")
     plt.close(fig)
-    print("wrote media/artefatto-istogrammi.png")
+    print("wrote media/artifact-histograms.png")
 
 
 def figure_sizes(rows: list[dict]) -> None:
@@ -94,9 +94,9 @@ def figure_sizes(rows: list[dict]) -> None:
     ax.set_title(f"Dimensioni originali: {len(set(zip(w, h)))} formati distinti su {len(rows)} immagini")
     ax.legend()
     fig.tight_layout()
-    fig.savefig(MEDIA / "dimensioni-originali.png", dpi=140, bbox_inches="tight")
+    fig.savefig(MEDIA / "original-sizes.png", dpi=140, bbox_inches="tight")
     plt.close(fig)
-    print("wrote media/dimensioni-originali.png")
+    print("wrote media/original-sizes.png")
 
 
 def main() -> None:

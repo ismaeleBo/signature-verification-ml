@@ -1,4 +1,4 @@
-"""Preprocessa CEDAR: scrive images_{gray,bin,skel}.npy e manifest.csv.
+"""Preprocess CEDAR: write images_{gray,bin,skel}.npy and manifest.csv.
 
     python -m src.pipeline.preprocess
 """

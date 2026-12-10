@@ -1,9 +1,8 @@
-"""Coppie di training e decisioni di verifica, costruite dentro ciascun insieme.
+"""Training pairs and verification decisions, built inside each set.
 
-Tipi di coppia: positiva (due autentiche dello stesso firmatario), negativa
-abile (autentica contro falsificazione dello stesso firmatario), negativa
-casuale (autentiche di due firmatari diversi). I valori stringa compaiono nei
-CSV e restano in italiano.
+Pair kinds: positive (two genuine signatures of the same signer), skilled
+negative (genuine against a forgery of the same signer), random negative
+(genuine signatures of two different signers).
 """
 from __future__ import annotations
 
@@ -13,16 +12,16 @@ from itertools import combinations
 
 import numpy as np
 
-SAME, DIFF = 1, 0           # stessa mano / mano diversa
+SAME, DIFF = 1, 0           # same hand / different hand
 
-POSITIVE = "positiva"
-SKILLED = "negativa_abile"
-RANDOM = "negativa_casuale"
+POSITIVE = "positive"
+SKILLED = "skilled_negative"
+RANDOM = "random_negative"
 
 
 @dataclass(frozen=True)
 class Pair:
-    a: int                  # indice dell'immagine nel manifest
+    a: int                  # image index in the manifest
     b: int
     label: int              # SAME | DIFF
     kind: str               # POSITIVE | SKILLED | RANDOM
@@ -32,17 +31,17 @@ class Pair:
 
 @dataclass
 class Decision:
-    """Una query confrontata con i riferimenti dell'identita' dichiarata."""
+    """A query compared with the references of the claimed identity."""
     query: int
     claimed_signer: int
     true_signer: int
     references: tuple[int, ...]
-    label: int              # SAME se la query e' un'autentica del firmatario dichiarato
+    label: int              # SAME if the query is a genuine signature of the claimed signer
     kind: str
 
 
 def all_training_pairs(split: dict) -> dict[str, list[Pair]]:
-    """Tutte le coppie dei firmatari di training, per tipo; le positive in ordine canonico a < b."""
+    """Every pair of the training signers, by kind; positives in canonical order a < b."""
     images = split["train_images"]
     signers = sorted(int(s) for s in images)
 
@@ -68,13 +67,13 @@ def all_training_pairs(split: dict) -> dict[str, list[Pair]]:
 
 def sample_training_pairs(split: dict, seed: int = 42, n_pairs: int | None = None,
                           skilled_share: float = 0.5) -> list[Pair]:
-    """Coppie bilanciate 1:1 fra stessa mano e mano diversa."""
+    """Pairs balanced 1:1 between same hand and different hand."""
     return sample_from_pools(all_training_pairs(split), seed, n_pairs, skilled_share)
 
 
 def sample_from_pools(pools: dict[str, list[Pair]], seed: int = 42,
                       n_pairs: int | None = None, skilled_share: float = 0.5) -> list[Pair]:
-    """Campiona da pool gia' costruiti; `n_pairs=None` usa tutte le positive e altrettante negative."""
+    """Sample from prebuilt pools; `n_pairs=None` takes every positive and as many negatives."""
     rng = np.random.default_rng(seed)
 
     n_half = len(pools[POSITIVE]) if n_pairs is None else n_pairs // 2
@@ -94,14 +93,14 @@ def sample_from_pools(pools: dict[str, list[Pair]], seed: int = 42,
 
 
 def pair_arrays(pairs: list[Pair]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(a, b, etichetta float32) come array, nell'ordine delle coppie."""
+    """(a, b, float32 label) as arrays, in pair order."""
     return (np.array([p.a for p in pairs]), np.array([p.b for p in pairs]),
             np.array([p.label for p in pairs], dtype=np.float32))
 
 
 def eval_decisions(split: dict, which: str, seed: int = 42,
                    n_random: int | None = None) -> list[Decision]:
-    """Decisioni di validation o test: positive, abili e tante casuali quante le abili."""
+    """Validation or test decisions: positives, skilled negatives and as many random negatives."""
     enrollment = split[{"val": "val_enrollment", "test": "test_enrollment"}[which]]
     signers = sorted(int(s) for s in enrollment)
     rng = np.random.default_rng(seed + (0 if which == "val" else 1))
@@ -132,14 +131,14 @@ def eval_decisions(split: dict, which: str, seed: int = 42,
 
 
 def decisions_to_pairs(decisions: list[Decision]) -> list[Pair]:
-    """Espande ogni decisione nei confronti query-riferimento."""
+    """Expand each decision into its query-reference comparisons."""
     return [Pair(d.query, r, d.label, d.kind, d.true_signer, d.claimed_signer)
             for d in decisions for r in d.references]
 
 
 def leaky_pairs(split: dict, seed: int = 42, n_pairs: int = 20000
                 ) -> tuple[list[Pair], list[Pair]]:
-    """Split sbagliato per l'esperimento sul leakage: coppie su tutti i firmatari, divise a caso 80/20."""
+    """Deliberately wrong split for the leakage experiment: pairs over all signers, split 80/20 at random."""
     merged = {"train_images": dict(split["train_images"])}
     for key in ("val_enrollment", "test_enrollment"):
         for s, record in split[key].items():
@@ -158,7 +157,7 @@ def signer_sets(split: dict) -> dict[str, set[int]]:
 
 
 def images_of(split: dict) -> dict[str, set[int]]:
-    """Immagini di ciascun insieme."""
+    """Images of each set."""
     out = {"train": set(), "val": set(), "test": set()}
     for record in split["train_images"].values():
         out["train"] |= set(record["genuine"]) | set(record["forged"])
@@ -170,7 +169,7 @@ def images_of(split: dict) -> dict[str, set[int]]:
 
 
 def verify(split: dict, train: list[Pair], val: list[Decision], test: list[Decision]) -> None:
-    """Nessuna coppia o decisione attraversa i confini fra gli insiemi."""
+    """No pair or decision crosses the boundaries between sets."""
     signers = signer_sets(split)
     images = images_of(split)
 
@@ -206,7 +205,7 @@ def verify(split: dict, train: list[Pair], val: list[Decision], test: list[Decis
 
 def count_report(split: dict, pools: dict[str, list[Pair]], train: list[Pair],
                  val: list[Decision], test: list[Decision]) -> list[dict]:
-    """Confronta i pool con le formule e restituisce i conteggi di validation e test."""
+    """Check the pools against the formulas and return the validation and test counts."""
     n = len(split["signers"]["train"])
     expected = {POSITIVE: n * (24 * 23 // 2), SKILLED: n * 24 * 24,
                 RANDOM: (n * (n - 1) // 2) * 24 * 24}
@@ -231,6 +230,6 @@ def count_report(split: dict, pools: dict[str, list[Pair]], train: list[Pair],
         print(f"\n{name.upper()}: {len(decisions):,} decisions, {n_pairs:,} pair comparisons")
         for kind in (POSITIVE, SKILLED, RANDOM):
             print(f"  {kind:20s} {counts[kind]:7,d} decisions")
-        rows.append({"insieme": name, "decisioni": len(decisions), "confronti": n_pairs,
+        rows.append({"set": name, "decisions": len(decisions), "comparisons": n_pairs,
                      **{k: counts[k] for k in (POSITIVE, SKILLED, RANDOM)}})
     return rows

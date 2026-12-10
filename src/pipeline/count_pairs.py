@@ -1,4 +1,4 @@
-"""Genera le coppie, verifica il protocollo e scrive results/conteggi-coppie.csv.
+"""Generate the pairs, check the protocol and write results/pair-counts.csv.
 
     python -m src.pipeline.count_pairs
 """
@@ -30,7 +30,7 @@ def main() -> None:
     pairs.verify(split, train, val, test)
     rows = pairs.count_report(split, pools, train, val, test)
     RESULTS_DIR.mkdir(exist_ok=True)
-    write_csv(rows, RESULTS_DIR / "conteggi-coppie.csv")
+    write_csv(rows, RESULTS_DIR / "pair-counts.csv")
 
 
 if __name__ == "__main__":

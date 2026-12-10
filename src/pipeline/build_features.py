@@ -1,4 +1,4 @@
-"""Calcola le feature esplicite e le salva in data/processed/features.npz.
+"""Compute the handcrafted features and save them to data/processed/features.npz.
 
     python -m src.pipeline.build_features
 """

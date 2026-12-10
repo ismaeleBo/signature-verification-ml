@@ -1,9 +1,8 @@
-"""Addestramento della rete siamese: dispositivo, seed, augmentation, epoche, arresto anticipato.
+"""Siamese-network training: device, seeds, augmentation, epochs, early stopping.
 
-Procedura: un addestramento su 26 firmatari di training sceglie l'epoca con la
-loss minima su 7 firmatari di training tenuti fuori (early stopping); un
-secondo addestramento su tutti i 33 firmatari dura esattamente quelle epoche.
-Validation non sceglie niente.
+Procedure: a run on 26 training signers picks the epoch with the lowest loss
+on 7 held-out training signers (early stopping); a second run on all 33
+signers lasts exactly that many epochs. Validation chooses nothing.
 """
 from __future__ import annotations
 
@@ -13,7 +12,7 @@ import random
 import time
 from dataclasses import dataclass
 
-# su CUDA serve prima che cuBLAS si inizializzi, per prodotti di matrici ripetibili
+# on CUDA this must be set before cuBLAS initializes, for reproducible matrix products
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
 import numpy as np  # noqa: E402
@@ -35,9 +34,9 @@ MAX_EPOCHS = 30
 PATIENCE = 6
 N_SELECTION_SIGNERS = 7
 ROTATION_DEGREES = 5.0
-TRANSLATION = 0.05       # frazione del lato
+TRANSLATION = 0.05       # fraction of the side
 SCALING = 0.05
-EVAL_BATCH = 128         # coppie per passaggio in valutazione: cambia solo la memoria
+EVAL_BATCH = 128         # pairs per forward pass at evaluation: changes only memory use
 
 
 @dataclass
@@ -58,7 +57,7 @@ def choose_device() -> torch.device:
 
 
 def seed_everything(seed: int) -> None:
-    """Seed di Python, NumPy e torch; su CUDA anche algoritmi deterministici (errore se mancano)."""
+    """Seed Python, NumPy and torch; on CUDA also require deterministic algorithms (error if missing)."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -69,21 +68,21 @@ def seed_everything(seed: int) -> None:
 
 
 def to_device(masks: np.ndarray, device: torch.device) -> torch.Tensor:
-    """Tutte le maschere sul dispositivo come uint8 (2.640 x 192 x 384 = 195 MB)."""
+    """All masks on the device as uint8 (2,640 x 192 x 384 = 195 MB)."""
     return torch.from_numpy(masks).to(device)
 
 
 def image_batch(images: torch.Tensor, indices: np.ndarray) -> torch.Tensor:
-    """Immagini scelte come float (B, 1, H, W) in {0, 1}."""
+    """Selected images as float (B, 1, H, W) in {0, 1}."""
     index = torch.as_tensor(indices, device=images.device, dtype=torch.long)
     return images.index_select(0, index).unsqueeze(1).float()
 
 
 def augment(x: torch.Tensor, generator: torch.Generator) -> torch.Tensor:
-    """Affine casuale per immagine: rotazione, scala e traslazione piccole, interpolazione nearest.
+    """Random affine per image: small rotation, scaling and translation, nearest interpolation.
 
-    I parametri si estraggono sulla CPU, quindi dipendono solo dal seed; la
-    maschera resta binaria.
+    Parameters are drawn on the CPU, so they depend only on the seed; the mask
+    stays binary.
     """
     batch, _, height, width = x.shape
     angle = (torch.rand(batch, generator=generator) * 2 - 1) * math.radians(ROTATION_DEGREES)
@@ -91,7 +90,7 @@ def augment(x: torch.Tensor, generator: torch.Generator) -> torch.Tensor:
     tx = (torch.rand(batch, generator=generator) * 2 - 1) * 2 * TRANSLATION
     ty = (torch.rand(batch, generator=generator) * 2 - 1) * 2 * TRANSLATION
     cos, sin = torch.cos(angle), torch.sin(angle)
-    # rotazione in pixel su una tela non quadrata: servono i fattori H/W e W/H
+    # rotation in pixels on a non-square canvas needs the H/W and W/H factors
     theta = torch.stack([
         torch.stack([cos / scale, -sin * height / width / scale, tx], 1),
         torch.stack([sin * width / height / scale, cos / scale, ty], 1)], 1).to(x.device)
@@ -133,10 +132,10 @@ def train_epoch(model, optimizer, images, a, b, labels, generator, augmentation:
 def train_model(setup: TrainingSetup, pools, images, device, epochs: int, seed: int,
                 monitor=None, patience: int | None = None, label: str = "",
                 pairs_per_epoch: int = PAIRS_PER_EPOCH):
-    """Addestra per al piu' `epochs` epoche, ricampionando le coppie con seed + epoca.
+    """Train for at most `epochs` epochs, resampling the pairs with seed + epoch.
 
-    `monitor(model) -> dict` aggiunge misure a ogni epoca; con `patience` la
-    chiave "loss_selezione" guida l'arresto anticipato.
+    `monitor(model) -> dict` adds measures at each epoch; with `patience` the
+    "loss_selection" key drives early stopping.
     """
     seed_everything(seed)
     generator = torch.Generator().manual_seed(seed)
@@ -147,15 +146,15 @@ def train_model(setup: TrainingSetup, pools, images, device, epochs: int, seed: 
         start = time.time()
         a, b, labels = pair_arrays(sample_from_pools(pools, seed=seed + epoch, n_pairs=pairs_per_epoch))
         train_loss = train_epoch(model, optimizer, images, a, b, labels, generator)
-        row = {"addestramento": label, "epoca": epoch, "loss_training": round(train_loss, 5)}
+        row = {"run": label, "epoch": epoch, "loss_training": round(train_loss, 5)}
         if monitor is not None:
             row.update(monitor(model))
-        row["secondi"] = round(time.time() - start, 1)
+        row["seconds"] = round(time.time() - start, 1)
         rows.append(row)
-        print("  " + "  ".join(f"{k}={v}" for k, v in row.items() if k != "addestramento"), flush=True)
+        print("  " + "  ".join(f"{k}={v}" for k, v in row.items() if k != "run"), flush=True)
         if patience is not None:
-            if row["loss_selezione"] < best:
-                best, waited = row["loss_selezione"], 0
+            if row["loss_selection"] < best:
+                best, waited = row["loss_selection"], 0
                 best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
             else:
                 waited += 1
@@ -166,7 +165,7 @@ def train_model(setup: TrainingSetup, pools, images, device, epochs: int, seed: 
 
 
 def select_epoch(setup: TrainingSetup, split, images, device) -> tuple[int, list[dict], list[int]]:
-    """Addestramento A: epoca con la loss minima su firmatari di training tenuti fuori."""
+    """Run A: the epoch with the lowest loss on held-out training signers."""
     kept, held_out = hold_out_signers(split, N_SELECTION_SIGNERS, SEED)
     pools = all_training_pairs(restrict_to_signers(split, kept))
     sel_a, sel_b, sel_labels = pair_arrays(sample_from_pools(
@@ -176,18 +175,18 @@ def select_epoch(setup: TrainingSetup, split, images, device) -> tuple[int, list
 
     def monitor(model):
         logits = pair_logits(model, images, sel_a, sel_b, setup.eval_batch)
-        return {"loss_selezione": round(bce_loss(logits, sel_labels), 5),
-                "auc_selezione": round(float(roc_auc_score(sel_labels, logits)), 4)}
+        return {"loss_selection": round(bce_loss(logits, sel_labels), 5),
+                "auc_selection": round(float(roc_auc_score(sel_labels, logits)), 4)}
 
     _, rows, _ = train_model(setup, pools, images, device, MAX_EPOCHS, SEED, monitor, PATIENCE,
-                             "A selezione")
-    best_epoch = min(rows, key=lambda r: r["loss_selezione"])["epoca"]
+                             "A selection")
+    best_epoch = min(rows, key=lambda r: r["loss_selection"])["epoch"]
     print(f"  chosen epoch: {best_epoch}")
     return best_epoch, rows, held_out
 
 
 def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data: PairData):
-    """Addestramento B: tutti i firmatari di training per `n_epochs`; validation solo per le curve."""
+    """Run B: all training signers for `n_epochs`; validation only for the curves."""
     pools = all_training_pairs(split)
     print(f"B. final: 33 signers, {n_epochs} epochs")
 
@@ -197,16 +196,16 @@ def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data
         scores = probabilities.reshape(-1, data.n_references).max(axis=1)
         report = validation_report(scores, data.val_labels, data.val_kinds, data.ink_gap)
         return {"loss_validation": round(bce_loss(logits, data.val_pair_labels), 5),
-                "EER_validation_max": report["EER_combinata"],
-                "EER_pulita_max": report["EER_pulita"]}
+                "EER_validation_max": report["EER_combined"],
+                "EER_clean_max": report["EER_clean"]}
 
-    model, rows, _ = train_model(setup, pools, images, device, n_epochs, SEED, monitor, None, "B finale")
+    model, rows, _ = train_model(setup, pools, images, device, n_epochs, SEED, monitor, None, "B final")
     return model, rows
 
 
 @torch.no_grad()
 def embedding_cosine(model, images, a, b, batch: int) -> np.ndarray:
-    """Coseno fra gli embedding del ramo, senza la testa."""
+    """Cosine between the branch embeddings, without the head."""
     model.eval()
     ids, inverse = np.unique(np.concatenate([a, b]), return_inverse=True)
     embeddings = torch.cat([model.embedding(image_batch(images, ids[i:i + batch])).cpu()
@@ -218,7 +217,7 @@ def embedding_cosine(model, images, a, b, batch: int) -> np.ndarray:
 
 @torch.no_grad()
 def dead_channels(model, images, indices, label: str, batch: int, attempt: int) -> list[dict]:
-    """Per strato, i canali che dopo la ReLU valgono zero su ogni posizione di ogni immagine."""
+    """Per layer, the channels that are zero after the ReLU at every position of every image."""
     model.eval()
     relus = [m for m in model.branch.layers if isinstance(m, torch.nn.ReLU)]
     maxima: list[torch.Tensor | None] = [None] * len(relus)
@@ -232,13 +231,13 @@ def dead_channels(model, images, indices, label: str, batch: int, attempt: int) 
                 m = x.amax(dim=(0, 2, 3)).cpu()
                 maxima[k] = m if maxima[k] is None else torch.maximum(maxima[k], m)
                 k += 1
-    return [{"tentativo": attempt, "rete": label, "strato": k + 1, "canali": int(m.numel()),
-             "mai_attivi": int((m == 0).sum()), "immagini": len(indices)}
+    return [{"attempt": attempt, "network": label, "layer": k + 1, "channels": int(m.numel()),
+             "never_active": int((m == 0).sum()), "images": len(indices)}
             for k, m in enumerate(maxima)]
 
 
 def overfit_check(setup: TrainingSetup, split, images, device, steps: int = 300) -> dict:
-    """32 coppie fisse senza augmentation: la loss deve andare quasi a zero."""
+    """32 fixed pairs without augmentation: the loss must go almost to zero."""
     seed_everything(SEED)
     a, b, labels = pair_arrays(sample_from_pools(all_training_pairs(split), seed=SEED, n_pairs=BATCH_SIZE))
     model = setup.new_model().to(device)
@@ -261,14 +260,14 @@ def overfit_check(setup: TrainingSetup, split, images, device, steps: int = 300)
 
 
 def symmetry_check(model, images, data: PairData, batch: int, n: int = 512) -> dict:
-    """Massima differenza fra rete(a, b) e rete(b, a): deve essere zero."""
+    """Largest difference between net(a, b) and net(b, a): must be zero."""
     a, b = data.val_a[:n], data.val_b[:n]
     ab, ba = pair_logits(model, images, a, b, batch), pair_logits(model, images, b, a, batch)
     return {"pairs": n, "max_difference": float(np.abs(ab - ba).max())}
 
 
 def pilot_run(setup: TrainingSetup, split, images, device, seed: int = SEED) -> list[dict]:
-    """5 firmatari, 2 epoche da 1.000 coppie: verifica che la macchina funzioni, non anticipa risultati."""
+    """5 signers, 2 epochs of 1,000 pairs: checks that the machine works, anticipates no results."""
     signers = sorted(int(s) for s in split["train_images"])[:5]
     pools = all_training_pairs(restrict_to_signers(split, signers))
     counts = {k: len(v) for k, v in pools.items()}
@@ -276,6 +275,6 @@ def pilot_run(setup: TrainingSetup, split, images, device, seed: int = SEED) -> 
     sample = image_batch(images, a[:4])
     print(f"  pools: {counts}; pairs per epoch {len(a)}, positive {int(labels.sum())}; "
           f"batch {tuple(sample.shape)}, values {sorted(torch.unique(sample).tolist())}")
-    _, rows, _ = train_model(setup, pools, images, device, 2, seed, None, None, "pilota",
+    _, rows, _ = train_model(setup, pools, images, device, 2, seed, None, None, "pilot",
                              pairs_per_epoch=1000)
     return rows

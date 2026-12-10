@@ -1,8 +1,8 @@
-"""Diagnosi su validation di comparatori di forma, scheletro, spessore e pressione.
+"""Validation diagnostics of shape comparators, skeleton, stroke width and pressure.
 
-A: comparatori di forma sull'immagine piena. B: le stesse misure sullo
-scheletro, dove lo spessore vale 1 px ovunque. C: spessore e pressione da soli
-e HOG su grigio, binaria e scheletro. Aggregazione per massimo.
+A: shape comparators on the full image. B: the same measures on the skeleton,
+where the stroke is 1 px wide everywhere. C: stroke width and pressure alone,
+and HOG on gray, binary and skeleton images. Max aggregation.
 
     python -m src.experiments.shape_diagnostics
 """
@@ -20,13 +20,12 @@ from src.tables import write_csv
 
 HOG_PARAMS = dict(orientations=9, pixels_per_cell=(16, 16), cells_per_block=(2, 2),
                   feature_vector=True)
-# Nomi delle condizioni come compaiono in fase3-diagnosi-forma.csv.
-CONDITION_NAMES = {"combinata": "combinata", "pulita": "pulita (pos vs casuali)",
-                   "abili": "contaminata (pos vs abili)"}
+COLUMNS = ["comparator", "experiment", "AUC_combined", "AUC_skilled", "AUC_clean", "EER_combined",
+           "EER_skilled", "EER_density_matched", "EER_clean", "density_shift"]
 
 
 def precompute(indices: list[int]) -> dict:
-    """Maschere, scheletri, mappe di distanza, HOG e misure scalari delle immagini indicate."""
+    """Masks, skeletons, distance maps, HOG and scalar measures of the given images."""
     gray = np.load(PROCESSED_DIR / "images_gray.npy")
     binary = np.load(PROCESSED_DIR / "images_bin.npy")
     skeleton = np.load(PROCESSED_DIR / "images_skel.npy")
@@ -43,9 +42,9 @@ def precompute(indices: list[int]) -> dict:
             "edt_skel": ndimage.distance_transform_edt(~skel).astype(np.float32),
             "ink": float(mask.mean()),
             "ink_skel": float(skel.mean()),
-            "spessore": float(mask.sum()) / max(float(skel.sum()), 1.0),
-            "pressione": float(ink_pixels.mean()),        # quanto e' scuro il tratto
-            "pressione_sd": float(ink_pixels.std()),
+            "stroke_width": float(mask.sum()) / max(float(skel.sum()), 1.0),
+            "pressure": float(ink_pixels.mean()),        # how dark the stroke is
+            "pressure_sd": float(ink_pixels.std()),
             "hog_gray": hog(intensity, **HOG_PARAMS),
             "hog_bin": hog(mask.astype(np.float32), **HOG_PARAMS),
             "hog_skel": hog(skel.astype(np.float32), **HOG_PARAMS),
@@ -62,7 +61,7 @@ def cosine(key: str):
 
 
 def scalar_gap(key: str):
-    """Differenza assoluta di una grandezza scalare, negata."""
+    """Negated absolute difference of a scalar measure."""
     return lambda cache, a, b: -float(abs(cache[a][key] - cache[b][key]))
 
 
@@ -77,7 +76,7 @@ def iou(cache, a, b, aligned: bool = False):
 
 
 def chamfer(cache, a, b, key: str = "mask", edt: str = "edt"):
-    """Distanza di chamfer simmetrica, negata: uno scostamento di pochi pixel costa poco."""
+    """Negated symmetric chamfer distance: a shift of a few pixels costs little."""
     mask_a, mask_b = cache[a][key], cache[b][key]
     if not mask_a.any() or not mask_b.any():
         return -1e3
@@ -86,7 +85,7 @@ def chamfer(cache, a, b, key: str = "mask", edt: str = "edt"):
 
 def run_block(title: str, scorers: dict, cache: dict, val, labels, kinds,
               density_key: str = "ink", density_column: bool = True) -> list[dict]:
-    masks = {CONDITION_NAMES[k]: m for k, m in condition_masks(kinds).items()}
+    masks = condition_masks(kinds)
     gap = np.array([np.mean([abs(cache[d.query][density_key] - cache[r][density_key])
                              for r in d.references]) for d in val])
     matched = gap <= np.quantile(gap, 1 / 3)
@@ -95,20 +94,20 @@ def run_block(title: str, scorers: dict, cache: dict, val, labels, kinds,
     rows = []
     for name, scorer in scorers.items():
         scores = score_decisions(val, lambda a, b, f=scorer: f(cache, a, b), "max")
-        row = {"esperimento": title, "comparatore": name}
+        row = {"experiment": title, "comparator": name}
         for condition, mask in masks.items():
-            row[f"EER {condition}"] = round(eer(scores[mask], labels[mask])[0], 4)
-            row[f"AUC {condition}"] = round(auc_roc(scores[mask], labels[mask]), 4)
+            row[f"EER_{condition}"] = round(eer(scores[mask], labels[mask])[0], 4)
+            row[f"AUC_{condition}"] = round(auc_roc(scores[mask], labels[mask]), 4)
         matched_eer = eer(scores[matched], labels[matched])[0]
-        row["EER densita appaiata"] = round(matched_eer, 4)
-        row["scarto densita"] = round(matched_eer - row["EER combinata"], 4)
+        row["EER_density_matched"] = round(matched_eer, 4)
+        row["density_shift"] = round(matched_eer - row["EER_combined"], 4)
         rows.append(row)
-        line = (f"{name:34s} comb {row['EER combinata']:.3f}  clean "
-                f"{row['EER pulita (pos vs casuali)']:.3f}  skilled "
-                f"{row['EER contaminata (pos vs abili)']:.3f}  AUC clean "
-                f"{row['AUC pulita (pos vs casuali)']:.3f}")
+        line = (f"{name:34s} comb {row['EER_combined']:.3f}  clean "
+                f"{row['EER_clean']:.3f}  skilled "
+                f"{row['EER_skilled']:.3f}  AUC clean "
+                f"{row['AUC_clean']:.3f}")
         if density_column:
-            line += f"  dens.matched {row['EER densita appaiata']:.3f}"
+            line += f"  dens.matched {row['EER_density_matched']:.3f}"
         print(line)
     return rows
 
@@ -121,37 +120,36 @@ def main() -> None:
     print(f"validation: {len(val)} decisions, {len(indices)} images")
     cache = precompute(indices)
 
-    thickness = np.array([cache[i]["spessore"] for i in indices])
-    pressure = np.array([cache[i]["pressione"] for i in indices])
+    thickness = np.array([cache[i]["stroke_width"] for i in indices])
+    pressure = np.array([cache[i]["pressure"] for i in indices])
     print(f"stroke thickness: median {np.median(thickness):.2f} px, "
           f"range {thickness.min():.2f}-{thickness.max():.2f}")
     print(f"pressure (intensity inside the stroke): median {np.median(pressure):.3f}, "
           f"range {pressure.min():.3f}-{pressure.max():.3f}")
 
-    rows = run_block("A. Comparatori di forma, su immagine piena", {
-        "ink (nessuna forma)": scalar_gap("ink"),
+    rows = run_block("A. Shape comparators on the full image", {
+        "ink (no shape)": scalar_gap("ink"),
         "iou": lambda c, a, b: iou(c, a, b, aligned=False),
-        "iou con centroidi allineati": lambda c, a, b: iou(c, a, b, aligned=True),
+        "iou with aligned centroids": lambda c, a, b: iou(c, a, b, aligned=True),
         "chamfer": chamfer,
-        "hog coseno": cosine("hog_bin"),
+        "hog cosine": cosine("hog_bin"),
     }, cache, val, labels, kinds)
-    rows += run_block("B. Le stesse misure sullo scheletro (spessore = 1 px ovunque)", {
-        "ink su scheletro": scalar_gap("ink_skel"),
-        "chamfer su scheletro": lambda c, a, b: chamfer(c, a, b, "skel", "edt_skel"),
-        "hog coseno su scheletro": cosine("hog_skel"),
+    rows += run_block("B. The same measures on the skeleton (stroke width = 1 px everywhere)", {
+        "ink on skeleton": scalar_gap("ink_skel"),
+        "chamfer on skeleton": lambda c, a, b: chamfer(c, a, b, "skel", "edt_skel"),
+        "hog cosine on skeleton": cosine("hog_skel"),
     }, cache, val, labels, kinds, density_key="ink_skel")
-    rows += run_block("C. Spessore e pressione da soli, e le tre varianti a confronto", {
-        "solo spessore del tratto": scalar_gap("spessore"),
-        "solo pressione (int. nel tratto)": scalar_gap("pressione"),
-        "solo variabilita' della pressione": scalar_gap("pressione_sd"),
-        "hog su grigio": cosine("hog_gray"),
-        "hog su binaria": cosine("hog_bin"),
-        "hog su scheletro": cosine("hog_skel"),
+    rows += run_block("C. Stroke width and pressure alone, and the three HOG variants", {
+        "stroke width only": scalar_gap("stroke_width"),
+        "pressure only (intensity inside the stroke)": scalar_gap("pressure"),
+        "pressure variability only": scalar_gap("pressure_sd"),
+        "hog on gray": cosine("hog_gray"),
+        "hog on binary": cosine("hog_bin"),
+        "hog on skeleton": cosine("hog_skel"),
     }, cache, val, labels, kinds)
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    keys = sorted({k for r in rows for k in r}, key=lambda k: (k not in ("esperimento", "comparatore"), k))
-    write_csv(rows, RESULTS_DIR / "fase3-diagnosi-forma.csv", fieldnames=keys)
+    write_csv(rows, RESULTS_DIR / "phase3-shape-diagnostics.csv", fieldnames=COLUMNS)
 
 
 if __name__ == "__main__":

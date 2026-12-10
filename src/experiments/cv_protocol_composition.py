@@ -1,7 +1,7 @@
-"""Composizione dei fold nei due protocolli di CV: per firmatario e sulle coppie.
+"""Fold composition under the two CV protocols: by signer and by pair.
 
-Non addestra niente: conta dimensioni, quota di positive e quota di negative
-casuali fra le negative, nella parte di addestramento e in quella valutata.
+Trains nothing: counts sizes, the share of positives and the share of random
+negatives among negatives, in the training part and in the evaluated part.
 
     python -m src.experiments.cv_protocol_composition
 """
@@ -16,11 +16,11 @@ from src.data.splits import load_split
 from src.models.classic import N_FOLDS, signer_folds
 from src.tables import write_csv
 
-OUTPUT = RESULTS_DIR / "fase4-composizione-protocolli.csv"
+OUTPUT = RESULTS_DIR / "phase4-protocol-composition.csv"
 
 
 def composition(kinds: np.ndarray, indices: np.ndarray) -> tuple[int, float, float]:
-    """Numerosita', quota di positive, quota di casuali fra le negative."""
+    """Size, share of positives, share of random negatives among negatives."""
     selected = kinds[indices]
     negative = selected != POSITIVE
     random_share = float((selected == RANDOM).sum() / negative.sum()) if negative.sum() else 0.0
@@ -35,21 +35,21 @@ def main() -> None:
     signer_b = np.array([p.signer_b for p in pairs])
     signers = sorted({int(s) for s in split["signers"]["train"]})
 
-    protocols = {"firmatari": signer_folds(signers, signer_a, signer_b),
-                 "coppie": list(KFold(N_FOLDS, shuffle=True, random_state=SEED).split(np.arange(len(pairs))))}
+    protocols = {"signers": signer_folds(signers, signer_a, signer_b),
+                 "pairs": list(KFold(N_FOLDS, shuffle=True, random_state=SEED).split(np.arange(len(pairs))))}
     rows = []
     for protocol, folds in protocols.items():
         for i, (train, held_out) in enumerate(folds):
             n_train, positive_train, random_train = composition(kinds, train)
             n_eval, positive_eval, random_eval = composition(kinds, held_out)
             rows.append({
-                "protocollo": protocol, "fold": i,
-                "n_addestramento": n_train,
-                "casuali_fra_negative_addestramento": round(random_train, 4),
-                "quota_positive_addestramento": round(positive_train, 4),
-                "n_valutazione": n_eval,
-                "casuali_fra_negative_valutazione": round(random_eval, 4),
-                "quota_positive_valutazione": round(positive_eval, 4),
+                "protocol": protocol, "fold": i,
+                "n_train": n_train,
+                "random_share_train": round(random_train, 4),
+                "positive_share_train": round(positive_train, 4),
+                "n_eval": n_eval,
+                "random_share_eval": round(random_eval, 4),
+                "positive_share_eval": round(positive_eval, 4),
             })
     OUTPUT.parent.mkdir(exist_ok=True)
     write_csv(rows, OUTPUT)
@@ -57,20 +57,20 @@ def main() -> None:
     print(f"training pairs: {len(pairs)}   random among negatives, whole set: "
           f"{(kinds == RANDOM).sum() / (kinds != POSITIVE).sum():.1%}")
     for protocol in protocols:
-        selected = [r for r in rows if r["protocollo"] == protocol]
-        print(f"{protocol:12s} train {np.mean([r['n_addestramento'] for r in selected]):6.0f} "
-              f"random/neg {np.mean([r['casuali_fra_negative_addestramento'] for r in selected]):6.1%}   "
-              f"evaluated {np.mean([r['n_valutazione'] for r in selected]):6.0f} "
-              f"random/neg {np.mean([r['casuali_fra_negative_valutazione'] for r in selected]):6.1%}")
+        selected = [r for r in rows if r["protocol"] == protocol]
+        print(f"{protocol:12s} train {np.mean([r['n_train'] for r in selected]):6.0f} "
+              f"random/neg {np.mean([r['random_share_train'] for r in selected]):6.1%}   "
+              f"evaluated {np.mean([r['n_eval'] for r in selected]):6.0f} "
+              f"random/neg {np.mean([r['random_share_eval'] for r in selected]):6.1%}")
 
     def mean_of(protocol: str, column: str) -> float:
-        return float(np.mean([r[column] for r in rows if r["protocollo"] == protocol]))
+        return float(np.mean([r[column] for r in rows if r["protocol"] == protocol]))
 
     print(f"\nin the evaluated part, random negatives weigh "
-          f"{mean_of('coppie', 'casuali_fra_negative_valutazione') / mean_of('firmatari', 'casuali_fra_negative_valutazione'):.1f}"
+          f"{mean_of('pairs', 'random_share_eval') / mean_of('signers', 'random_share_eval'):.1f}"
           f"x as much in pair k-fold")
     print(f"training size differs by "
-          f"{mean_of('coppie', 'n_addestramento') / mean_of('firmatari', 'n_addestramento'):.2f}x")
+          f"{mean_of('pairs', 'n_train') / mean_of('signers', 'n_train'):.2f}x")
 
 
 if __name__ == "__main__":

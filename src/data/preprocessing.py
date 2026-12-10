@@ -1,7 +1,6 @@
-"""Preprocessing per-immagine: grigio, soglia di Otsu, pulizia, ritaglio, ridimensionamento.
+"""Per-image preprocessing: grayscale, Otsu threshold, cleaning, crop, resize.
 
-Ogni operazione usa solo la singola immagine, mai statistiche del dataset.
-Le motivazioni sono in docs/architettura-del-codice.md.
+Every step uses only the image itself, never dataset statistics.
 """
 from __future__ import annotations
 
@@ -18,16 +17,15 @@ from skimage.morphology import remove_small_objects, skeletonize
 
 TARGET_H = 128
 TARGET_W = 256
-MIN_BLOB = 16          # pixel: oggetti piu' piccoli sono granelli di scansione
-INK_PERCENTILE = 5.0   # "cuore scuro" del tratto per la normalizzazione
+MIN_BLOB = 16          # pixels; smaller objects are scanning specks
+INK_PERCENTILE = 5.0   # dark core of the stroke, used to normalize intensity
 
-# I testi di `warning` finiscono nel manifest: restano invariati per compatibilita'.
 _FILE_NAME = re.compile(r"(?:original|forgeries)_(\d+)_(\d+)\.png$", re.I)
 
 
 @dataclass
 class ImageRecord:
-    """Una riga del manifest."""
+    """One manifest row."""
     index: int
     path: str
     signer: int
@@ -35,7 +33,7 @@ class ImageRecord:
     orig_w: int
     orig_h: int
     otsu: float
-    ink_frac: float     # frazione di pixel sotto la soglia, prima del ritaglio
+    ink_frac: float     # share of pixels below the threshold, before cropping
     crop_w: int
     crop_h: int
     n_blobs_kept: int
@@ -44,13 +42,13 @@ class ImageRecord:
 
 
 def to_gray(path: Path) -> np.ndarray:
-    """PNG in scala di grigi, palette o RGBA -> uint8 2D (l'alpha di CEDAR e' sempre 255)."""
+    """Grayscale, palette or RGBA PNG -> 2D uint8 (CEDAR's alpha is always 255)."""
     with Image.open(path) as im:
         return np.asarray(im.convert("L"), dtype=np.uint8)
 
 
 def ink_mask(gray: np.ndarray) -> tuple[np.ndarray, float]:
-    """Maschera dell'inchiostro con la soglia di Otsu di questa immagine."""
+    """Ink mask from this image's Otsu threshold."""
     if gray.min() == gray.max():
         return np.zeros_like(gray, dtype=bool), float(gray.min())
     threshold = float(threshold_otsu(gray))
@@ -58,7 +56,7 @@ def ink_mask(gray: np.ndarray) -> tuple[np.ndarray, float]:
 
 
 def drop_edge_lines(mask: np.ndarray) -> tuple[np.ndarray, int]:
-    """Toglie le righe di scansione: componenti sul bordo, spesse <= 5 px, lunghe >= 80% del lato."""
+    """Remove scanner lines: components on the border, <= 5 px thick, >= 80% of the side long."""
     height, width = mask.shape
     labels, n = ndimage.label(mask)
     if n == 0:
@@ -76,7 +74,7 @@ def drop_edge_lines(mask: np.ndarray) -> tuple[np.ndarray, int]:
 
 
 def bounding_box(mask: np.ndarray) -> tuple[int, int, int, int] | None:
-    """(top, left, bottom, right), estremi inclusi; None se la maschera e' vuota."""
+    """(top, left, bottom, right), inclusive; None for an empty mask."""
     rows = np.flatnonzero(mask.any(axis=1))
     cols = np.flatnonzero(mask.any(axis=0))
     if rows.size == 0 or cols.size == 0:
@@ -85,7 +83,7 @@ def bounding_box(mask: np.ndarray) -> tuple[int, int, int, int] | None:
 
 
 def normalize_crop(crop: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """Ritaglio grigio -> float32 in [0, 1] con inchiostro = 1; carta e inchiostro stimati sul ritaglio."""
+    """Gray crop -> float32 in [0, 1] with ink = 1; paper and ink levels estimated on the crop."""
     if mask.any():
         paper = float(np.median(crop[~mask])) if (~mask).any() else 255.0
         ink = float(np.percentile(crop[mask], INK_PERCENTILE))
@@ -97,7 +95,7 @@ def normalize_crop(crop: np.ndarray, mask: np.ndarray) -> np.ndarray:
 
 
 def fit_pad(img: np.ndarray, h: int = TARGET_H, w: int = TARGET_W) -> np.ndarray:
-    """Ridimensiona conservando le proporzioni e centra su una tela h x w con fondo 0."""
+    """Resize keeping the aspect ratio and center on an h x w canvas with background 0."""
     ih, iw = img.shape
     scale = min(h / ih, w / iw)
     nh, nw = max(1, int(round(ih * scale))), max(1, int(round(iw * scale)))
@@ -112,28 +110,28 @@ def fit_pad(img: np.ndarray, h: int = TARGET_H, w: int = TARGET_W) -> np.ndarray
 
 
 def preprocess(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
-    """Un file -> (grigio normalizzato, maschera binaria, scheletro, misure per il manifest)."""
+    """One file -> (normalized gray, binary mask, skeleton, manifest measures)."""
     gray = to_gray(path)
     mask, threshold = ink_mask(gray)
     ink_frac = float(mask.mean())
     warnings = []
 
     if ink_frac > 0.5:
-        warnings.append("inchiostro>50%: polarita' sospetta")
+        warnings.append("ink>50%: suspicious polarity")
 
     clean = remove_small_objects(mask, min_size=MIN_BLOB) if mask.any() else mask
     if not clean.any():
-        clean = mask                      # tratto sottile: meglio non buttare tutto
+        clean = mask                      # thin stroke: keep it rather than lose everything
         if mask.any():
-            warnings.append("tutti i blob sotto MIN_BLOB")
+            warnings.append("all blobs below MIN_BLOB")
 
     clean, n_lines = drop_edge_lines(clean)
     if n_lines:
-        warnings.append(f"{n_lines} linea/e di bordo rimossa/e")
+        warnings.append(f"{n_lines} edge line(s) removed")
 
     box = bounding_box(clean)
     if box is None:
-        warnings.append("nessun inchiostro rilevato")
+        warnings.append("no ink found")
         empty = np.zeros((TARGET_H, TARGET_W), np.float32)
         return (empty, empty.copy(), empty.copy(),
                 {"otsu": threshold, "ink_frac": ink_frac, "crop_w": 0, "crop_h": 0,
@@ -157,7 +155,7 @@ def preprocess(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
 
 
 def discover(raw_root: Path) -> list[tuple[Path, int, str]]:
-    """(percorso, firmatario, etichetta) dai nomi dei file; ignora file che non sono PNG."""
+    """(path, signer, label) from the file names; non-PNG files are ignored."""
     items = []
     for folder, label in (("full_org", "genuine"), ("full_forg", "forged")):
         directory = raw_root / folder
@@ -172,7 +170,7 @@ def discover(raw_root: Path) -> list[tuple[Path, int, str]]:
 
 
 def run(raw_root: Path, out_dir: Path) -> None:
-    """Scrive images_{gray,bin,skel}.npy e manifest.csv in `out_dir`."""
+    """Write images_{gray,bin,skel}.npy and manifest.csv to `out_dir`."""
     items = discover(raw_root)
     n = len(items)
     print(f"images found: {n}")
