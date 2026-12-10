@@ -1,7 +1,7 @@
 # La stessa CNN su due macchine: Mac contro RTX 3070
 
-Misurato il 2026-12-09, **su validation**. Codice: [`src/train.py`](../src/train.py), lo
-stesso sulle due macchine, e [`src/confronto_piattaforme.py`](../src/confronto_piattaforme.py).
+Misurato il 2026-12-09, **su validation**. Codice: [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py), lo
+stesso sulle due macchine, e [`src/experiments/platform_comparison.py`](../src/experiments/platform_comparison.py).
 Tabella completa: [`piattaforme-confronto.csv`](piattaforme-confronto.csv). File delle due
 strade: `fase5-*` per il Mac, `fase5-cuda-*` per la 3070. Il contesto della decisione è in
 [`fase5-cnn.md`](fase5-cnn.md), sezione *Due piattaforme in parallelo*.
@@ -54,7 +54,7 @@ Fonti: [`fase5-ambiente.csv`](fase5-ambiente.csv), [`fase5-cuda-ambiente.csv`](f
 | Hardware | Apple, arm64, GPU via MPS | NVIDIA GeForce RTX 3070, x86-64, CUDA 13.0, cuDNN 9.29 |
 | Sistema | macOS 27 | Linux (Arch) |
 | Python, torch, NumPy, scikit-learn | 3.10.22, 2.13.0, 2.2.6, 1.7.2 | gli stessi |
-| Codice | lo stesso: `src/train.py` è identico fra i commit dei due run, salvo il controllo dei file modificati in `ambiente()` | |
+| Codice | lo stesso: `src/train.py` (oggi diviso fra `src/training/siamese.py` e `src/experiments/siamese_cnn.py`) è identico fra i commit dei due run, salvo il controllo dei file modificati in `ambiente()` (oggi `environment_rows()`) | |
 | Batch di valutazione | 128 | 32: solo memoria, non cambia i risultati |
 
 Gli ingressi, cioè maschere centrate, feature e modello della Fase 4, sono stati copiati
@@ -242,23 +242,23 @@ seed diversi.
 Su ciascuna macchina, con gli stessi ingressi:
 
 ```bash
-python -m src.train --controlli
+python -m src.experiments.siamese_cnn --checks
 ```
 
 ```bash
-python -m src.train --controlli --tentativo 1
+python -m src.experiments.siamese_cnn --checks --attempt 1
 ```
 
 ```bash
-python -m src.train
+python -m src.experiments.siamese_cnn
 ```
 
 ```bash
-python -m src.train --tentativo 1
+python -m src.experiments.siamese_cnn --attempt 1
 ```
 
-Sulla 3070 si aggiunge `--batch-valutazione 32`. Poi, dove ci sono i file di entrambe:
+Sulla 3070 si aggiunge `--eval-batch 32`. Poi, dove ci sono i file di entrambe:
 
 ```bash
-conda run -n signature-verification python -m src.confronto_piattaforme
+conda run -n signature-verification python -m src.experiments.platform_comparison
 ```

@@ -123,7 +123,7 @@ contiene più informazione".
 di grigio che separa meglio inchiostro e carta in una singola immagine, cercando quello
 che rende i due gruppi più compatti. Lo usiamo **per-immagine**, mai calcolato sul
 dataset: è ciò che butta via la luminosità assoluta dello scanner, cioè il canale
-principale dell'artefatto. In `src/preprocessing.py`.
+principale dell'artefatto. In `src/data/preprocessing.py`.
 
 **Binarizzazione** — ridurre l'immagine a due soli valori, inchiostro e carta, usando la
 soglia. Variante `images_bin.npy`, ed è la **rappresentazione principale** del progetto.
@@ -178,7 +178,7 @@ direzione vanno i bordi** e si conta quanti ne vanno in ciascuna direzione. Il r
 è un vettore che descrive la forma come distribuzione locale di orientamenti, senza
 dipendere dall'intensità assoluta. Nel progetto in due versioni: **fine** (celle 16×16,
 usata solo per il coseno di coppia) e **grossolana** (celle 32×32, ridotta con PCA ed
-entrata nel vettore). In `src/features.py`. **Limite misurato**: sulle nostre maschere
+entrata nel vettore). In `src/features/handcrafted.py`. **Limite misurato**: sulle nostre maschere
 binarie il gradiente prende solo quattro direzioni, quindi delle 9 orientazioni ne vivono
 4 e più di metà delle colonne è sempre zero. Vedi
 [`../results/hog-orientazioni.md`](../results/hog-orientazioni.md).
@@ -299,7 +299,7 @@ nostri.
 
 **Split per firmatario** — dividere i **firmatari**, non le immagini né le coppie, fra
 training (33), validation (11) e test (11). Così nessuna persona appare in due insiemi.
-È la regola numero uno del progetto, e `src/splits.py` contiene le asserzioni che la
+È la regola numero uno del progetto, e `src/data/splits.py` contiene le asserzioni che la
 verificano.
 
 **Data leakage** (fuga di informazione) — quando informazione che non dovrebbe essere
@@ -331,7 +331,7 @@ esempi di addestramento invece delle regolarità, e funziona bene lì e male alt
 **Baseline** (linea di base) — un metodo semplice e senza apprendimento, misurato prima
 dei modelli, per sapere **quanto si ottiene senza imparare niente**. È il *pavimento*: un
 modello che non lo batte non ha imparato nulla di utile. Qui: una distanza fra immagini
-più una soglia, in `src/baseline.py`.
+più una soglia, in `src/experiments/threshold_baselines.py`.
 
 **Ablation** (ablazione) — togliere pezzi dal modello, uno alla volta, e misurare quanto
 si perde. Dice quali pezzi servono davvero. In `results/fase4-ablation.csv`.

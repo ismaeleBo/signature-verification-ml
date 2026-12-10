@@ -1,7 +1,7 @@
 # Il nostro HOG usa quattro orientazioni su nove
 
 Trovato il 2026-12-05, rileggendo il confronto col ResNet congelato prima di chiederne la
-revisione. Codice: [`src/hog_check.py`](../src/hog_check.py). Tabelle:
+revisione. Codice: [`src/experiments/hog_orientations.py`](../src/experiments/hog_orientations.py). Tabelle:
 [`hog-orientazioni.csv`](hog-orientazioni.csv), [`hog-sfocatura.csv`](hog-sfocatura.csv).
 
 La diagnosi del descrittore usa tutte le 2.640 maschere senza etichette. I due confronti
@@ -141,8 +141,8 @@ correzione.
 ## Riproduzione
 
 ```bash
-conda run -n signature-verification python -m src.hog_check
+conda run -n signature-verification python -m src.experiments.hog_orientations
 ```
 
-Per riprodurre i due confronti: `python -m src.hog_confronti`. Richiede la cache delle feature di Fase 4, `data/processed/features.npz`,
+Per riprodurre i due confronti: `python -m src.experiments.hog_ablations`. Richiede la cache delle feature di Fase 4, `data/processed/features.npz`,
 e le maschere di Fase 1.

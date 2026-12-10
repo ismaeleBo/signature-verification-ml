@@ -7,8 +7,8 @@ anche il percorso, non solo l'esito: la sezione
 versione, cosa era sbagliato e come ce ne siamo accorti.
 
 È la **proposta 1** di [`../docs/contesto-progetto.md`](../docs/contesto-progetto.md) §5.
-Codice: [`src/resnet_features.py`](../src/resnet_features.py) (estrazione),
-[`src/resnet_check.py`](../src/resnet_check.py) (confronto). Tabelle:
+Codice: [`src/pipeline/extract_resnet.py`](../src/pipeline/extract_resnet.py) (estrazione),
+[`src/experiments/resnet_comparison.py`](../src/experiments/resnet_comparison.py) (confronto). Tabelle:
 [`resnet-congelato.csv`](resnet-congelato.csv),
 [`resnet-congelato-bootstrap.csv`](resnet-congelato-bootstrap.csv),
 [`resnet-artefatto.csv`](resnet-artefatto.csv).
@@ -167,11 +167,11 @@ Linux/CPU e Mac/MPS differiscono fino a circa 2 punti (0,7415 contro 0,7614 per
 ## Come si ottiene la parità
 
 Non è stata riscritta la Fase 4: è stato sostituito il descrittore **dentro** la stessa
-catena. Dal dizionario di feature di [`src/features.py`](../src/features.py) si fa una
+catena. Dal dizionario di feature di [`src/features/handcrafted.py`](../src/features/handcrafted.py) si fa una
 copia in cui:
 
 - le 648 colonne di HOG del blocco forma diventano le 512 dimensioni dell'embedding, con
-  nomi `hog_*`, così che `compact` le riduca a 32 componenti principali esattamente come
+  nomi `hog_*`, così che `compact` (oggi `compress_hog`) le riduca a 32 componenti principali esattamente come
   faceva con HOG, e `grid_search` le ristimi **dentro ciascun fold**;
 - `hog_fine`, che serve solo al coseno di coppia, diventa l'embedding, quindi
   `hog_coseno` diventa il coseno del ResNet.
@@ -310,9 +310,9 @@ solo, a dire che è artefatto.
 Riesecuzione su Mac arm64 con gli embedding estratti via MPS, usando le versioni
 delle librerie del progetto. Il filtro delle colonne costanti viene stimato in
 ciascun training fold prima della riduzione. Per replicare questa tabella, dopo
-l'estrazione degli embedding, eseguire `python -m src.resnet_check --solo-livello-4`.
+l'estrazione degli embedding, eseguire `python -m src.experiments.resnet_comparison --level4-only`.
 
-Il test di [`src/artifact_check.py`](../src/artifact_check.py) — Random Forest da 300
+Il test di [`src/experiments/acquisition_artifact.py`](../src/experiments/acquisition_artifact.py) — Random Forest da 300
 alberi in GroupKFold a 5 sui firmatari, il caso vale **0,500** — applicato ai descrittori
 invece che alle statistiche di intensità. Nessuna coppia: da **una** firma si deve indovinare
 autentica o falsificata. Training e validation, 44 firmatari, 2.112 immagini. Ogni
@@ -408,11 +408,11 @@ di questo run e di questa riduzione.
 ## Riproduzione
 
 ```bash
-conda run -n signature-verification python -m src.resnet_features
+conda run -n signature-verification python -m src.pipeline.extract_resnet
 ```
 
 ```bash
-conda run -n signature-verification python -m src.resnet_check
+conda run -n signature-verification python -m src.experiments.resnet_comparison
 ```
 
 Il primo scarica i pesi di ImageNet (circa 45 MB da `download.pytorch.org`, nella cache

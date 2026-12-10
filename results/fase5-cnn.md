@@ -3,10 +3,10 @@
 Eseguita il 2026-12-05 sul Mac (arm64, GPU via MPS, torch 2.13.0). **Tutto su
 validation**: il test resta chiuso fino alla Fase 6.
 
-Codice: [`src/dataset.py`](../src/dataset.py), [`src/model_cnn.py`](../src/model_cnn.py),
-[`src/train.py`](../src/train.py). Controlli e verifica dei numeri:
+Codice: [`src/data/masks.py`](../src/data/masks.py), [`src/models/siamese.py`](../src/models/siamese.py),
+[`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py). Controlli e verifica dei numeri:
 [`notebooks/04-cnn.ipynb`](../notebooks/04-cnn.ipynb), eseguito senza errori; test in
-[`tests/test_cnn.py`](../tests/test_cnn.py). Dati completi:
+[`tests/test_siamese.py`](../tests/test_siamese.py). Dati completi:
 [`fase5-validation.csv`](fase5-validation.csv), [`fase5-bootstrap.csv`](fase5-bootstrap.csv),
 [`fase5-curve.csv`](fase5-curve.csv), [`fase5-canali-morti.csv`](fase5-canali-morti.csv),
 [`fase5-punteggi.csv`](fase5-punteggi.csv), [`fase5-controlli.csv`](fase5-controlli.csv),
@@ -25,11 +25,14 @@ avranno il prefisso `fase5-cuda-`.
 2. **Contro il pavimento senza apprendimento, il coseno di HOG, non c'è differenza
    affermabile** (0,114 contro 0,109 in combinata), salvo un confronto nella condizione
    pulita in cui la CNN è peggiore.
-3. **L'addestramento aggiunge poco alla stessa rete con pesi casuali.** Usata come
-   distanza, cioè coseno fra gli embedding del ramo senza addestramento, la rete dà
-   0,1195 combinata, 0,0424 pulita e 0,1732 abili con aggregazione per media, contro
-   0,1152, 0,0528 e 0,1628 dopo l'addestramento. Non c'è un bootstrap fra le due, quindi non
-   affermiamo niente in nessuna direzione: diciamo solo che i punti stimati sono vicini.
+3. **Una baseline con embedding a pesi casuali ottiene EER vicini.** La stessa rete
+   prima dell'addestramento, usata come distanza (coseno fra gli embedding del ramo),
+   dà 0,1195 combinata, 0,0424 pulita e 0,1732 abili con aggregazione per media, contro
+   0,1152, 0,0528 e 0,1628 della CNN addestrata. Non c'è un bootstrap fra le due, e i due
+   sistemi differiscono **sia per i pesi sia per la funzione di confronto** (coseno
+   contro testa di classificazione): la vicinanza descrive le due configurazioni, **non
+   isola il contributo dell'addestramento**. *Correzione del 2026-12-09*: la prima
+   versione di questo punto diceva "l'addestramento aggiunge poco", vedi sotto.
 4. **Il primo tentativo, la rete esattamente come nel piano, aveva un difetto misurato:**
    59 dei 128 canali dell'ultimo strato non si attivavano più su nessuna delle 1.584
    immagini di training. Senza normalizzazione la rete perdeva metà della capacità, e
@@ -40,8 +43,10 @@ avranno il prefisso `fase5-cuda-`.
 
 **Per il progetto**: con 33 firmatari, una CNN piccola addestrata da zero non supera
 feature scritte a mano e Random Forest. È coerente con il confronto col ResNet congelato,
-dove nemmeno un descrittore appreso su ImageNet batteva HOG. E una buona parte di quello
-che la CNN fa viene dall'architettura, non dall'addestramento.
+dove nemmeno un descrittore appreso su ImageNet batteva HOG. *Ipotesi, non verificata*:
+che una buona parte di quello che la CNN fa venga dall'architettura più che
+dall'addestramento. Per verificarla servirebbe il coseno fra embedding anche sulla rete
+addestrata, così che cambino solo i pesi.
 
 ## I risultati
 
@@ -56,11 +61,11 @@ decisioni sugli 11 firmatari di validation.
 | *soglia sul coseno di HOG, Fase 4* | *max* | *0,1090* | *0,0233* | *0,1542* | *0,1624* | *0,9504* |
 | **CNN, tentativo 2 (con BatchNorm, adottato)** | **max** | **0,1142** | **0,0443** | **0,1714** | **0,1624** | **0,9535** |
 | CNN, tentativo 2 | media | 0,1152 | 0,0528 | 0,1628 | 0,1505 | 0,9499 |
-| *stessa rete non addestrata, coseno* | *media* | *0,1195* | *0,0424* | *0,1732* | *0,1505* | *0,9442* |
-| *stessa rete non addestrata, coseno* | *max* | *0,1428* | *0,0338* | *0,2051* | *0,1341* | *0,9316* |
+| *baseline con embedding a pesi casuali, coseno* | *media* | *0,1195* | *0,0424* | *0,1732* | *0,1505* | *0,9442* |
+| *baseline con embedding a pesi casuali, coseno* | *max* | *0,1428* | *0,0338* | *0,2051* | *0,1341* | *0,9316* |
 | CNN, tentativo 1 (rete del piano) | max | 0,1913 | 0,1057 | 0,2389 | 0,1870 | 0,9027 |
 | CNN, tentativo 1 | media | 0,1913 | 0,1099 | 0,2642 | 0,2519 | 0,8863 |
-| *rete del tentativo 1 non addestrata, coseno* | *max* | *0,1723* | *0,0952* | *0,2623* | *0,1870* | *0,8969* |
+| *baseline a pesi casuali del tentativo 1, coseno* | *max* | *0,1723* | *0,0952* | *0,2623* | *0,1870* | *0,8969* |
 
 *In corsivo i metodi senza apprendimento. Le due reti non addestrate sono diverse fra
 loro: senza BatchNorm le convoluzioni hanno un bias, inizializzato a caso, che cambia
@@ -100,7 +105,7 @@ registrati come decisioni 15 e 16 in [`../docs/contesto-progetto.md`](../docs/co
 
 - **L'ingresso è la maschera binaria centrata 192 × 384, non la 128 × 256 della Fase 1.**
   È la stessa immagine che vedono HOG e la Random Forest, prodotta dalla stessa funzione
-  `features.center_on_centroid`, così il confronto cambia il modello e non l'ingresso.
+  `center_on_centroid` (oggi in `src/features/alignment.py`), così il confronto cambia il modello e non l'ingresso.
   Binaria e non grigio, perché il grigio porta ancora la sessione di scansione; non lo
   scheletro, perché butta lo spessore del tratto.
 - **L'epoca si sceglie su 7 firmatari di training, non su validation.** Il piano diceva
@@ -127,13 +132,22 @@ esplorativa, non registrata in un CSV): una rete con pesi casuali separa già le
 molto meglio del caso. Ne abbiamo fatto un controllo fisso. Non con la testa, però, che da non
 addestrata ha un verso casuale e con un altro seed potrebbe dare l'opposto: con il
 **coseno fra gli embedding del ramo**, che ha un verso definito, sulla stessa
-inizializzazione da cui parte l'addestramento. Dice quanto della prestazione viene
-dall'addestramento e quanto dall'architettura: convoluzioni, pooling e media globale
-estraggono già statistiche locali del tratto, anche con pesi casuali.
+inizializzazione da cui parte l'addestramento: una **baseline con embedding a pesi
+casuali**. Convoluzioni, pooling e media globale estraggono già statistiche locali del
+tratto, anche con pesi casuali.
+
+*Correzione del 2026-12-09, dopo una revisione esterna del codice.* La prima versione di
+questo paragrafo diceva che il controllo "dice quanto della prestazione viene
+dall'addestramento e quanto dall'architettura". Non è così: fra la CNN addestrata e
+questa baseline cambiano insieme due cose, i pesi e la funzione di confronto (la testa
+di classificazione contro il coseno). La vicinanza degli EER descrive le due
+configurazioni ma non attribuisce la differenza all'una o all'altra. Per isolare
+l'effetto dell'addestramento sugli embedding andrebbe usato il coseno anche sulla rete
+addestrata: non è stato misurato.
 
 ### I tre controlli del piano
 
-Eseguiti per entrambi i tentativi con `python -m src.train --controlli`; le celle
+Eseguiti per entrambi i tentativi con `python -m src.experiments.siamese_cnn --checks`; le celle
 permanenti del notebook rieseguono quelli del tentativo adottato.
 
 | Controllo | Tentativo 1 | Tentativo 2 |
@@ -217,7 +231,7 @@ proprio la selezione su validation che la procedura evita. Lo registriamo come l
 - **Il pilota**, eseguito due volte con lo stesso seed, dà loss identiche in entrambi i
   tentativi.
 - **Il primo tentativo è stato rieseguito per intero** dopo l'aggiunta dell'opzione
-  `--tentativo`: stessa epoca scelta, stesse loss a ogni epoca, stessi CSV di validation e
+  `--attempt`: stessa epoca scelta, stesse loss a ogni epoca, stessi CSV di validation e
   di bootstrap, **pesi identici bit per bit** al checkpoint del primo run.
 - **I tempi del primo run non sono rappresentativi.** Dall'epoca 5 della scelta le epoche
   passano da circa 58 a circa 114 secondi. In quel momento una seconda sessione di lavoro,
@@ -241,7 +255,7 @@ solo la piattaforma. Da quella dipendono soltanto tre cose:
 
 - **il dispositivo**: MPS sul Mac, CUDA sulla 3070;
 - **le impostazioni di ripetibilità**, attive solo su CUDA, vedi sotto;
-- **il batch di valutazione** (`--batch-valutazione`), che serve solo alla memoria: in
+- **il batch di valutazione** (`--eval-batch`), che serve solo alla memoria: in
   valutazione la rete non cambia stato, e il numero di coppie per passaggio non cambia i
   risultati. Sulla 3070, con 8 GB, il valore di 128 non entra; 64 sì.
 
@@ -251,7 +265,7 @@ commit del codice), `controlli.csv` e `punteggi.csv`, con i punteggi delle 737 d
 
 ### La prima prova sulla 3070, e che cosa ha mostrato
 
-Il collega ha eseguito `--controlli` sulla 3070 **con il codice del primo tentativo**, il
+Il collega ha eseguito `--checks` sulla 3070 **con il codice del primo tentativo**, il
 commit `init cnn`, senza BatchNorm, prima che il resto fosse pubblicato. *I numeri che
 seguono vengono dall'uscita del comando che ci ha mandato, non da un file del
 repository*: la prova va ripetuta con il codice nuovo, e il suo `fase5-cuda-controlli.csv`
@@ -274,7 +288,7 @@ riproducibile, e la regola 7 non lo permette.
 - **La media globale al posto di `AdaptiveAvgPool2d(1)`.** Fanno lo stesso calcolo, ma su
   CUDA il gradiente del secondo non è ripetibile. Verificato prima di cambiarlo: sul Mac
   (MPS) e sulla CPU i due danno **gli stessi bit**, in avanti e all'indietro, e c'è un
-  test che lo controlla (`tests/test_cnn.py`). Nessuno dei due ha parametri, quindi i
+  test che lo controlla (`tests/test_siamese.py`). Nessuno dei due ha parametri, quindi i
   checkpoint già salvati si caricano.
 - **Su CUDA**: cuDNN deterministico, `torch.use_deterministic_algorithms(True)` e la
   variabile `CUBLAS_WORKSPACE_CONFIG`. La seconda fa una cosa utile: se un'operazione non
@@ -321,11 +335,11 @@ I numeri di questo documento restano quelli del Mac; quelli della 3070 sono nei 
 3. Eseguire, nell'ordine:
 
 ```bash
-python -m src.train --controlli --batch-valutazione 64
+python -m src.experiments.siamese_cnn --checks --eval-batch 64
 ```
 
 ```bash
-python -m src.train --controlli --tentativo 1 --batch-valutazione 64
+python -m src.experiments.siamese_cnn --checks --attempt 1 --eval-batch 64
 ```
 
    La riga "differenza massima di loss" deve essere **0**. Se invece compare un errore che
@@ -333,11 +347,11 @@ python -m src.train --controlli --tentativo 1 --batch-valutazione 64
    com'è: è l'operazione da sostituire.
 
 ```bash
-python -m src.train --batch-valutazione 64
+python -m src.experiments.siamese_cnn --eval-batch 64
 ```
 
 ```bash
-python -m src.train --tentativo 1 --batch-valutazione 64
+python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 64
 ```
 
 4. Committare sul ramo i file `results/fase5-cuda-*.csv` e `media/fase5-cuda-*.png`. I
@@ -349,8 +363,9 @@ python -m src.train --tentativo 1 --batch-valutazione 64
   insieme alla Random Forest e alla SVM. Non si modifica più guardando validation.
 - **Il numero da leggere per primo è la condizione pulita**, ed è proprio quella in cui la
   CNN è affermabilmente dietro la Random Forest.
-- **La domanda "che cosa aggiunge l'addestramento?" ha già un controllo pronto**: la
-  stessa rete non addestrata come distanza. Al test va riportata accanto alla CNN.
+- **La baseline con embedding a pesi casuali** va riportata al test accanto alla CNN.
+  Per chiedersi che cosa aggiunga l'addestramento agli embedding serve anche il coseno
+  sulla rete addestrata, a parità di funzione di confronto.
 - **Ogni numero della CNN dichiara la macchina su cui è stato misurato.** Le due strade
   vanno avanti in parallelo, e nessuna tabella mette insieme numeri di Mac e 3070 senza
   dirlo.
@@ -363,23 +378,23 @@ python -m src.train --tentativo 1 --batch-valutazione 64
   sappiamo: è E5.
 - **11 firmatari di validation**: gli intervalli sulle abili sono larghi 14 punti.
 - **La scelta dell'epoca su 7 firmatari è rumorosa**, vedi sopra.
-- **Il confronto fra rete addestrata e non addestrata non ha un bootstrap**: i punti
-  stimati sono vicini, ma non affermiamo né che l'addestramento aiuti né che non aiuti.
+- **Il confronto con la baseline a pesi casuali non ha un bootstrap** e cambia anche la
+  funzione di confronto: non affermiamo né che l'addestramento aiuti né che non aiuti.
 - **Piattaforma**: i numeri di questo documento sono del Mac, arm64 con MPS. Quelli della
   3070 non coincideranno, ed è il confronto fra le due strade a dire di quanto.
 
 ## Riproduzione
 
 ```bash
-conda run -n signature-verification python -m src.train --controlli
+conda run -n signature-verification python -m src.experiments.siamese_cnn --checks
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train
+conda run -n signature-verification python -m src.experiments.siamese_cnn
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train --tentativo 1
+conda run -n signature-verification python -m src.experiments.siamese_cnn --attempt 1
 ```
 
 I controlli durano circa due minuti; ciascun addestramento completo fra 14 e 17 minuti

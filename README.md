@@ -108,76 +108,76 @@ segnalare l'errore.
 Poi, nell'ordine:
 
 ```bash
-conda run -n signature-verification python -m src.preprocessing
+conda run -n signature-verification python -m src.pipeline.preprocess
 ```
 
 ```bash
-conda run -n signature-verification python -m src.splits --seed 42
+conda run -n signature-verification python -m src.pipeline.make_split --seed 42
 ```
 
 ```bash
-conda run -n signature-verification python -m src.artifact_check
+conda run -n signature-verification python -m src.experiments.acquisition_artifact
 ```
 
 ```bash
-conda run -n signature-verification python -m src.figures
+conda run -n signature-verification python -m src.experiments.preprocessing_figures
 ```
 
 ```bash
-conda run -n signature-verification python -m src.baseline
+conda run -n signature-verification python -m src.experiments.threshold_baselines
 ```
 
 ```bash
-conda run -n signature-verification python -m src.shape_check
+conda run -n signature-verification python -m src.experiments.shape_diagnostics
 ```
 
 ```bash
-conda run -n signature-verification python -m src.features
+conda run -n signature-verification python -m src.pipeline.build_features
 ```
 
 ```bash
-conda run -n signature-verification python -m src.models_classic
+conda run -n signature-verification python -m src.experiments.classic_models
 ```
 
 ```bash
-conda run -n signature-verification python -m src.protocol_check
+conda run -n signature-verification python -m src.experiments.cv_protocol_composition
 ```
 
 ```bash
-conda run -n signature-verification python -m src.hog_check
+conda run -n signature-verification python -m src.experiments.hog_orientations
 ```
 
 ```bash
-conda run -n signature-verification python -m src.resnet_features
+conda run -n signature-verification python -m src.pipeline.extract_resnet
 ```
 
 ```bash
-conda run -n signature-verification python -m src.resnet_check
+conda run -n signature-verification python -m src.experiments.resnet_comparison
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train --controlli
+conda run -n signature-verification python -m src.experiments.siamese_cnn --checks
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train
+conda run -n signature-verification python -m src.experiments.siamese_cnn
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train --tentativo 1
+conda run -n signature-verification python -m src.experiments.siamese_cnn --attempt 1
 ```
 
 ```bash
-conda run -n signature-verification python -m src.confronto_piattaforme
+conda run -n signature-verification python -m src.experiments.platform_comparison
 ```
 
 ```bash
 conda run -n signature-verification python -m unittest discover -s tests
 ```
 
-`src.features` e `src.models_classic` sono la Fase 4: feature in circa 15 secondi, grid
-search e valutazione in circa 5 minuti. `--hog pieno` riproduce il primo tentativo con HOG
-non compresso (circa 25 minuti). I due comandi `src.train` sono la Fase 5: i controlli in
+`src.pipeline.build_features` e `src.experiments.classic_models` sono la Fase 4: feature in circa 15 secondi, grid
+search e valutazione in circa 5 minuti. `--hog full` riproduce il primo tentativo con HOG
+non compresso (circa 25 minuti). I due comandi `src.experiments.siamese_cnn` sono la Fase 5: i controlli in
 circa 2 minuti, ciascun addestramento completo della CNN fra 14 e 17 minuti sul Mac con GPU (MPS) libera.
 
 ## Stato

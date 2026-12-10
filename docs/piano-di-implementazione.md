@@ -53,7 +53,7 @@ Fase bloccante. È l'unica fase che può cambiare tutte le altre, perché finch�
 
 ## Fase 1 — Preprocessing e split per firmatario
 
-> **Stato: eseguita il 2026-11-25.** Risultati in [`../results/preprocessing-fase1.md`](../results/preprocessing-fase1.md). Catena implementata in `src/preprocessing.py`, split in `src/splits.py` con tutte le asserzioni passate. **Decisione presa: la variante binaria è la rappresentazione principale**, perché è l'unica in cui l'artefatto di acquisizione scende al caso (0,501 contro 0,729 della grigia e 1,000 delle originali).
+> **Stato: eseguita il 2026-11-25.** Risultati in [`../results/preprocessing-fase1.md`](../results/preprocessing-fase1.md). Catena implementata in `src/data/preprocessing.py`, split in `src/data/splits.py` con tutte le asserzioni passate. **Decisione presa: la variante binaria è la rappresentazione principale**, perché è l'unica in cui l'artefatto di acquisizione scende al caso (0,501 contro 0,729 della grigia e 1,000 delle originali).
 
 **Cosa si fa**
 
@@ -75,7 +75,7 @@ Il punto 2 ha ora una **seconda motivazione**, emersa dall'inventario: la binari
 
 **Lo split di secondo livello.** Dentro ciascun firmatario di validation e di test, le 24 autentiche vanno divise in **riferimenti** (le firme "registrate", come in un sistema reale) e **query** (le firme da verificare). Proposta: 5 riferimenti, 19 query autentiche, e tutte le 24 falsificazioni come query falsificate. Su 11 firmatari di test sono **209 decisioni su firme autentiche e 264 su falsificazioni abili**. Questa è una decisione di progetto nuova rispetto alla formulazione a immagine singola, e il numero di riferimenti diventa un piccolo esperimento gratuito nella Fase 6.
 
-**Deliverable**: `src/preprocessing.py` · `src/splits.py` · `data/splits/split_seed42.json` · `notebooks/01-preprocessing-e-split.ipynb` · figura prima/dopo in `media/`
+**Deliverable**: `src/data/preprocessing.py` · `src/data/splits.py` · `data/splits/split_seed42.json` · `notebooks/01-preprocessing-e-split.ipynb` · figura prima/dopo in `media/`
 
 **Fatta quando**: lo split è su file e rigenerabile dal seed; la figura prima/dopo è stata guardata da almeno due persone del gruppo.
 
@@ -85,7 +85,7 @@ Il punto 2 ha ora una **seconda motivazione**, emersa dall'inventario: la binari
 
 ## Fase 2 — Generazione delle coppie
 
-> **Stato: eseguita il 2026-11-25.** Codice in `src/pairs.py`, verifica in [`../notebooks/02-coppie.ipynb`](../notebooks/02-coppie.ipynb), conteggi in [`../results/conteggi-coppie.csv`](../results/conteggi-coppie.csv). Enumerazione coincidente con le formule, tutte le asserzioni passate, più una verifica indipendente calcolata dal manifest invece che dallo split. Training: **18.216 coppie bilanciate 1:1**. Validation e test: **737 decisioni ciascuno** (209 positive, 264 negative abili, 264 negative casuali), 3.685 confronti query-riferimento. Il controllo `leaky_pairs()` per l'esperimento E1 è pronto e condivide 1.986 immagini fra i due insiemi, come deve.
+> **Stato: eseguita il 2026-11-25.** Codice in `src/data/pairs.py`, verifica in [`../notebooks/02-coppie.ipynb`](../notebooks/02-coppie.ipynb), conteggi in [`../results/conteggi-coppie.csv`](../results/conteggi-coppie.csv). Enumerazione coincidente con le formule, tutte le asserzioni passate, più una verifica indipendente calcolata dal manifest invece che dallo split. Training: **18.216 coppie bilanciate 1:1**. Validation e test: **737 decisioni ciascuno** (209 positive, 264 negative abili, 264 negative casuali), 3.685 confronti query-riferimento. Il controllo `leaky_pairs()` per l'esperimento E1 è pronto e condivide 1.986 immagini fra i due insiemi, come deve.
 
 La fase più corta e la più importante. Qui si decide se il progetto è valido.
 
@@ -110,7 +110,7 @@ Una funzione che, **dato un insieme di firmatari già separato**, produce coppie
 
 Queste asserzioni restano nel codice consegnato. Sono la prova, leggibile dal docente in dieci secondi, che il protocollo è corretto.
 
-**Deliverable**: `src/pairs.py` · `notebooks/02-coppie.ipynb` con la cella di verifica · tabella dei conteggi per `results/`
+**Deliverable**: `src/data/pairs.py` · `notebooks/02-coppie.ipynb` con la cella di verifica · tabella dei conteggi per `results/`
 
 **Fatta quando**: tutte le asserzioni passano e i conteggi stampati coincidono con le formule.
 
@@ -120,7 +120,7 @@ Queste asserzioni restano nel codice consegnato. Sono la prova, leggibile dal do
 
 ## Fase 3 — Baseline a soglia
 
-> **Stato: eseguita il 2026-11-25.** Risultati in [`../results/fase3-baseline.md`](../results/fase3-baseline.md), con lo studio di approfondimento in [`../results/fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md), che ha cambiato le scelte della Fase 4 e il protocollo della Fase 7. Migliore: **IoU sulle binarie con aggregazione per massimo**, EER **0,219** combinata, **0,140** sulle casuali, **0,296** sulle abili. È il pavimento che le Fasi 4 e 5 devono battere. Metriche riusabili in `src/evaluation.py`.
+> **Stato: eseguita il 2026-11-25.** Risultati in [`../results/fase3-baseline.md`](../results/fase3-baseline.md), con lo studio di approfondimento in [`../results/fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md), che ha cambiato le scelte della Fase 4 e il protocollo della Fase 7. Migliore: **IoU sulle binarie con aggregazione per massimo**, EER **0,219** combinata, **0,140** sulle casuali, **0,296** sulle abili. È il pavimento che le Fasi 4 e 5 devono battere. Metriche riusabili in `src/evaluation/metrics.py`.
 
 **Cosa si fa**
 
@@ -131,7 +131,7 @@ Nessun apprendimento. Si calcola una distanza fra le due immagini preprocessate 
 
 **A cosa serve.** Stabilisce il pavimento. Un modello che non batte una soglia su una distanza non ha imparato niente, e saperlo *prima* di presentare una CNN è ciò che distingue una relazione con un metro di giudizio da una che riporta numeri senza riferimento.
 
-**Deliverable**: `src/baseline.py` · prime righe della tabella di confronto in `results/`
+**Deliverable**: `src/experiments/threshold_baselines.py` · prime righe della tabella di confronto in `results/`
 
 **Fatta quando**: la soglia è scelta su validation e il test non è ancora stato toccato.
 
@@ -171,7 +171,7 @@ Classificatori sulla stessa rappresentazione, per avere un confronto a parità d
 
 **Lo scaler si stima solo sulle coppie di training** e si applica alle altre due. Stimarlo su tutto il dataset è leakage che non produce nessun errore visibile.
 
-**Deliverable**: `src/features.py` · `src/models_classic.py` · `notebooks/03-feature-svm.ipynb` · righe della tabella · grafico di importanza delle feature · un'ablation su sottoinsiemi di feature (solo geometriche, solo HOG, tutte)
+**Deliverable**: `src/features/handcrafted.py` · `src/experiments/classic_models.py` · `notebooks/03-feature-svm.ipynb` · righe della tabella · grafico di importanza delle feature · un'ablation su sottoinsiemi di feature (solo geometriche, solo HOG, tutte)
 
 **Fatta quando**: la grid search è documentata con la griglia provata, i parametri scelti e la metrica di validation.
 
@@ -193,7 +193,7 @@ Classificatori sulla stessa rappresentazione, per avere un confronto a parità d
 > strato ("ReLU morte") ed era peggiore della stessa rete non addestrata. I tre controlli
 > preliminari passano per entrambi i tentativi, e l'addestramento si riproduce bit per bit
 > dal seed. **Da qui la CNN gira su due piattaforme in parallelo**, il Mac e una RTX 3070,
-> con lo stesso codice; `src/confronto_piattaforme.py` misura quanto si spostano i numeri
+> con lo stesso codice; `src/experiments/platform_comparison.py` misura quanto si spostano i numeri
 > cambiando solo la macchina (decisione 18 del contesto).
 
 **Cosa si fa**
@@ -244,7 +244,7 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 
 **Costo di addestramento.** Due rami significano due passaggi forward per coppia. Per ricampionare a ogni epoca, costruire i pool una volta con `all_training_pairs(split)` e usare `sample_from_pools(pools, seed=seed + epoca, n_pairs=8000)`. Con 8.000 coppie campionate per epoca sono circa 16.000 passaggi, contro i 1.760 di un classificatore a immagine singola sulle stesse 2.640 immagini: circa nove volte. È l'unico costo reale della formulazione a coppie, e si controlla con tre leve — numero di coppie per epoca, risoluzione, GPU Colab invece di CPU.
 
-**Deliverable**: `src/dataset.py` · `src/model_cnn.py` · `src/train.py` · `notebooks/04-cnn.ipynb` · curve di loss e metrica per epoca in `media/` · checkpoint in `results/` (non committato)
+**Deliverable**: `src/data/masks.py` · `src/models/siamese.py` · `src/experiments/siamese_cnn.py` · `notebooks/04-cnn.ipynb` · curve di loss e metrica per epoca in `media/` · checkpoint in `results/` (non committato)
 
 **Fatta quando**: le curve di training e validation sono salvate, il checkpoint migliore è riproducibile dal seed, e i tre controlli preliminari sono documentati nel notebook.
 
@@ -264,7 +264,7 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 | E4 | Prestazioni al variare del numero di **riferimenti** registrati (1, 3, 5, 10) e della regola di aggregazione (media, massimo, minimo) | Che il sistema ha un costo di registrazione e qual è | 1 mezza giornata |
 | E5 | Ripetizione con **3 seed di split diversi**, media e dispersione | Che due modelli distanti due punti percentuali non sono distinguibili su 11 firmatari di test | 1 mezza giornata |
 | E7 | Riportare per ogni modello la **condizione pulita** (positive contro negative casuali, dove entrambe le immagini vengono da dicembre 2003) accanto a quella contaminata, e l'**EER a densità appaiata** | La prima è l'unica condizione in cui i numeri sono interpretabili senza riserve sull'artefatto di sessione; la seconda dice se il modello si appoggia alla quantità di inchiostro | già nel codice |
-| E6 ✅ | *Già eseguito in Fase 1.* Classificatore sulle **sole statistiche globali di intensità** (media, deviazione standard, livelli distinti, densità di inchiostro), senza nessuna informazione di forma | Misura la dimensione dell'artefatto di sessione: se separa le classi meglio del caso, quanto del risultato non viene dalla scrittura. **Misurato**: originali 1,000 — la sola media dei pixel ne dà 0,973, rigenerabile da `src.artifact_check` insieme agli altri quattro sottoinsiemi — preprocessate grigie 0,729, binarizzate 0,501 (il caso). Da ripetere sui modelli veri | fatto |
+| E6 ✅ | *Già eseguito in Fase 1.* Classificatore sulle **sole statistiche globali di intensità** (media, deviazione standard, livelli distinti, densità di inchiostro), senza nessuna informazione di forma | Misura la dimensione dell'artefatto di sessione: se separa le classi meglio del caso, quanto del risultato non viene dalla scrittura. **Misurato**: originali 1,000 — la sola media dei pixel ne dà 0,973, rigenerabile da `src.experiments.acquisition_artifact` insieme agli altri quattro sottoinsiemi — preprocessate grigie 0,729, binarizzate 0,501 (il caso). Da ripetere sui modelli veri | fatto |
 
 > **E1 va disegnato controllato, altrimenti non misura il leakage.** La versione
 > ingenua — confrontare il k-fold sulle coppie con quello sui firmatari e leggere il

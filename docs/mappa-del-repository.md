@@ -24,6 +24,7 @@ relazione.
 │   ├── contesto-progetto.md      punto d'ingresso: formulazione, decisioni, stato
 │   ├── glossario.md              tutti i termini e gli acronimi
 │   ├── mappa-del-repository.md   questo file
+│   ├── architettura-del-codice.md  struttura di src/, scelte nel codice, registro del refactoring
 │   ├── piano-di-implementazione.md  le dieci fasi, cosa resta da fare
 │   ├── analisi-e-proposta.md     perché il progetto è impostato così
 │   └── report-template.md        il template fornito dal corso
@@ -31,7 +32,8 @@ relazione.
 ├── media/                        figure per la relazione
 ├── notebooks/                    verifiche eseguite, con output salvato
 ├── results/                      documenti di fase + tabelle CSV
-├── src/                          il codice
+├── src/                          il codice: data, features, evaluation, models, training,
+│                                 pipeline (preparazione dei dati), experiments (risultati)
 └── tests/                        controlli di protocollo, non di numeri
 ```
 
@@ -39,46 +41,61 @@ relazione.
 
 ## 2. Il codice: cosa fa, cosa scrive, dove è commentato
 
-Ogni modulo si esegue con `conda run -n signature-verification python -m src.<nome>`.
-**Ogni modulo ha una docstring iniziale che spiega a cosa serve e quali scelte
-incorpora**: è la prima cosa da leggere prima di modificarlo.
+`src/` è diviso per responsabilità: codice riutilizzabile in cinque pacchetti, script
+in `src/pipeline/` (preparano i dati) e `src/experiments/` (producono i risultati).
+Struttura, scelte e corrispondenza con i nomi usati prima del 2026-12-09 sono in
+[`architettura-del-codice.md`](architettura-del-codice.md). Le docstring sono brevi:
+le motivazioni stanno nei documenti.
 
-| Modulo | Fase | Cosa fa | Cosa scrive | Documento |
+### Codice riutilizzabile
+
+| Pacchetto | Moduli | Che cosa contiene |
+|---|---|---|
+| [`src/data/`](../src/data) | `preprocessing`, `manifest`, `splits`, `pairs`, `pair_data`, `masks` | catena per-immagine; split per firmatario con le sue asserzioni; coppie e decisioni con le asserzioni del protocollo (`verify`) e lo split sbagliato per E1 (`leaky_pairs`); `PairData`, coppie e decisioni come array; cache delle maschere centrate |
+| [`src/features/`](../src/features) | `alignment`, `handcrafted`, `pair_features`, `resnet` | centraggio sul centroide; feature nei due blocchi, cache, PCA di HOG; vettore di coppia e somiglianze dirette; embedding della ResNet congelata |
+| [`src/evaluation/`](../src/evaluation) | `metrics`, `bootstrap`, `plots` | punteggi per decisione, **le condizioni di valutazione in un solo punto** (`condition_masks`), soglie, FAR/FRR/EER, AUC; bootstrap appaiato per firmatario; figure |
+| [`src/models/`](../src/models) | `classic`, `siamese` | SVM, Random Forest, fold per firmatario, grid search; rete siamese e checkpoint, anche quelli salvati prima del refactoring |
+| [`src/training/`](../src/training) | `siamese` | dispositivo, seed, augmentation, epoche, arresto anticipato, controlli preliminari |
+| [`src/`](../src) | `config`, `tables`, `environment` | percorsi e seed; lettura e scrittura dei CSV; macchina, versioni, commit e impronta degli ingressi di un run |
+
+### Script
+
+Si eseguono con `conda run -n signature-verification python -m src.<pacchetto>.<nome>`.
+
+| Script | Fase | Cosa fa | Cosa scrive | Documento |
 |---|---|---|---|---|
-| [`src/preprocessing.py`](../src/preprocessing.py) | 1 | la catena di 6 operazioni per-immagine: grigio, Otsu, pulizia, ritaglio, resize 128×256, normalizzazione | `data/processed/images_{gray,bin,skel}.npy`, `manifest.csv` | [`preprocessing-fase1.md`](../results/preprocessing-fase1.md) |
-| [`src/splits.py`](../src/splits.py) | 1 | divide i 55 firmatari in 33/11/11 e sceglie i 5 riferimenti; contiene le asserzioni del protocollo | `data/splits/split_seed42.json` | idem |
-| [`src/artifact_check.py`](../src/artifact_check.py) | 1 (esp. E6) | misura l'artefatto di acquisizione con feature cieche alla forma, e lo scompone per sottoinsieme di feature sulle immagini originali | `results/artefatto-acquisizione.csv`, `results/artefatto-sottoinsiemi.csv` | idem |
-| [`src/figures.py`](../src/figures.py) | 1 | le tre figure del preprocessing | `media/preprocessing-prima-dopo.png`, `artefatto-istogrammi.png`, `dimensioni-originali.png` | idem |
-| [`src/pairs.py`](../src/pairs.py) | 2 | genera le coppie **dentro** ciascun insieme; `verify()` contiene le asserzioni; `leaky_pairs()` prepara l'esperimento E1 | `results/conteggi-coppie.csv` | [`02-coppie.ipynb`](../notebooks/02-coppie.ipynb) |
-| [`src/evaluation.py`](../src/evaluation.py) | 3+ | punteggi, aggregazione, soglia, FAR/FRR/EER/AUC, bootstrap appaiato. **Scritto una volta e riusato da tutte le fasi**, così i modelli si confrontano con metriche identiche | — | tutti |
-| [`src/baseline.py`](../src/baseline.py) | 3 | le 15 combinazioni distanza × variante × aggregazione, soglia da validation | `results/fase3-baseline.csv`, `media/fase3-far-frr.png` | [`fase3-baseline.md`](../results/fase3-baseline.md) |
-| [`src/shape_check.py`](../src/shape_check.py) | 3 (studio) | i tre esperimenti su forma, spessore e densità | `results/fase3-diagnosi-forma.csv` | [`fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md) |
-| [`src/features.py`](../src/features.py) | 4 | le feature per singola firma nei due blocchi, il centraggio sul centroide, la PCA di HOG, le misure di coppia | `data/processed/features.npz` | [`fase4-svm.md`](../results/fase4-svm.md) |
-| [`src/models_classic.py`](../src/models_classic.py) | 4 | grid search in GroupKFold sui firmatari, 3 SVM + Random Forest, ablation, importanze, bootstrap | i sei CSV `fase4-*`, `media/fase4-importanze.png`, modelli in `results/models/` (non versionati) | idem |
-| [`src/resnet_features.py`](../src/resnet_features.py) | 4 (proposta 1) | estrae l'embedding di un ResNet-18 **congelato**, pre-addestrato su ImageNet, in quattro varianti di ingresso. Non addestra niente | `data/processed/resnet.npz` (non versionato) | [`resnet-congelato.md`](../results/resnet-congelato.md) |
-| [`src/resnet_check.py`](../src/resnet_check.py) | 4 (proposta 1) | confronta HOG scritto a mano e ResNet congelato **a parità di tutto il resto**, su quattro livelli: coseno senza apprendimento, SVM e RF sul blocco `entrambe`, bootstrap appaiato su entrambi, e un test "una firma predice l'etichetta?" a parità di dimensioni. Rivisto il 2026-12-05: vedi il documento per il percorso | `results/resnet-congelato.csv`, `results/resnet-congelato-bootstrap.csv`, `results/resnet-artefatto.csv` | [`resnet-congelato.md`](../results/resnet-congelato.md) |
-| [`src/hog_check.py`](../src/hog_check.py) | 4 (verifica) | conta le orientazioni di HOG che ricevono voti sulle maschere binarie, ne mostra la causa e prova il rimedio sul solo descrittore. Non riesegue la Fase 4 | `results/hog-orientazioni.csv`, `results/hog-sfocatura.csv` | [`hog-orientazioni.md`](../results/hog-orientazioni.md) |
-| [`src/hog_confronti.py`](../src/hog_confronti.py) | 4 (verifica) | due confronti appaiati su validation: HOG fine con e senza sfocatura sul coseno, e coseno contro differenze assolute sullo stesso HOG ridotto a 32 componenti | `results/hog-confronti-validation.csv` | [`hog-orientazioni.md`](../results/hog-orientazioni.md) |
-| [`src/dataset.py`](../src/dataset.py) | 5 | le maschere binarie centrate su tela 192×384, le stesse della Fase 4, in cache; restringe lo split a un gruppo di firmatari di training per la scelta dell'epoca | `data/processed/maschere_centrate.npy` (non versionato) | [`fase5-cnn.md`](../results/fase5-cnn.md) |
-| [`src/model_cnn.py`](../src/model_cnn.py) | 5 | la rete a due rami del piano: tre blocchi convolutivi a pesi condivisi, `\|f_a − f_b\|`, testa con dropout | — | idem |
-| [`src/train.py`](../src/train.py) | 5 | `--controlli`: pilota, overfitting di un batch, simmetria. Senza opzioni: sceglie l'epoca su 7 firmatari di training, riaddestra su tutti i 33, valuta su validation con bootstrap contro la Fase 4. Stesso codice sul Mac e sulla 3070; su CUDA attiva le impostazioni di ripetibilità. `--batch-valutazione` riduce la memoria senza cambiare i risultati | sul Mac `results/fase5-curve.csv`, `fase5-canali-morti.csv`, `fase5-validation.csv`, `fase5-bootstrap.csv`, `fase5-punteggi.csv`, `fase5-controlli.csv`, `fase5-ambiente.csv`, `media/fase5-curve.png`, `results/models/cnn_due_rami.pt` (non versionato); con `--tentativo 1` il prefisso `fase5-tentativo1-`; sulla 3070 `fase5-cuda-` e `fase5-cuda-tentativo1-` | idem |
-| [`src/confronto_piattaforme.py`](../src/confronto_piattaforme.py) | 5 | confronta le due strade, Mac e 3070: controlli, epoca scelta, canali spenti, EER e bootstrap appaiato sulle stesse 737 decisioni. Non addestra: legge i file delle due piattaforme | `results/piattaforme-confronto.csv` | [`piattaforme-confronto.md`](../results/piattaforme-confronto.md) |
-| [`src/protocol_check.py`](../src/protocol_check.py) | 4 (correzione) | conta numerosità e composizione dei fold nei due protocolli di CV. Non addestra niente: serve a mostrare che il divario di AUC fra i protocolli non è la misura del leakage | `results/fase4-composizione-protocolli.csv` | [`risultati-consolidati.md`](../results/risultati-consolidati.md) §7 |
+| [`src/pipeline/preprocess.py`](../src/pipeline/preprocess.py) | 1 | la catena per-immagine: grigio, Otsu, pulizia, ritaglio, resize 128×256, normalizzazione | `data/processed/images_{gray,bin,skel}.npy`, `manifest.csv` | [`preprocessing-fase1.md`](../results/preprocessing-fase1.md) |
+| [`src/pipeline/make_split.py`](../src/pipeline/make_split.py) | 1 | divide i 55 firmatari in 33/11/11 e sceglie i 5 riferimenti, con le asserzioni del protocollo | `data/splits/split_seed42.json` | idem |
+| [`src/pipeline/count_pairs.py`](../src/pipeline/count_pairs.py) | 2 | genera le coppie **dentro** ciascun insieme ed esegue le asserzioni | `results/conteggi-coppie.csv` | [`02-coppie.ipynb`](../notebooks/02-coppie.ipynb) |
+| [`src/pipeline/build_features.py`](../src/pipeline/build_features.py) | 4 | le feature per singola firma nei due blocchi | `data/processed/features.npz` | [`fase4-svm.md`](../results/fase4-svm.md) |
+| [`src/pipeline/extract_resnet.py`](../src/pipeline/extract_resnet.py) | 4 (proposta 1) | l'embedding di una ResNet-18 **congelata**, pre-addestrata su ImageNet, in quattro varianti di ingresso | `data/processed/resnet.npz` (non versionato) | [`resnet-congelato.md`](../results/resnet-congelato.md) |
+| [`src/experiments/acquisition_artifact.py`](../src/experiments/acquisition_artifact.py) | 1 (esp. E6) | misura l'artefatto di acquisizione con feature cieche alla forma, e lo scompone per sottoinsieme di feature sulle originali | `results/artefatto-acquisizione.csv`, `results/artefatto-sottoinsiemi.csv` | [`preprocessing-fase1.md`](../results/preprocessing-fase1.md) |
+| [`src/experiments/preprocessing_figures.py`](../src/experiments/preprocessing_figures.py) | 1 | le tre figure del preprocessing | `media/preprocessing-prima-dopo.png`, `artefatto-istogrammi.png`, `dimensioni-originali.png` | idem |
+| [`src/experiments/threshold_baselines.py`](../src/experiments/threshold_baselines.py) | 3 | le 15 combinazioni distanza × variante × aggregazione, soglia da validation, **su test** | `results/fase3-baseline.csv`, `media/fase3-far-frr.png` | [`fase3-baseline.md`](../results/fase3-baseline.md) |
+| [`src/experiments/shape_diagnostics.py`](../src/experiments/shape_diagnostics.py) | 3 (studio) | i tre esperimenti su forma, spessore e densità | `results/fase3-diagnosi-forma.csv` | [`fase3-diagnosi-forma.md`](../results/fase3-diagnosi-forma.md) |
+| [`src/experiments/classic_models.py`](../src/experiments/classic_models.py) | 4 | grid search in GroupKFold sui firmatari, 3 SVM + Random Forest, ablation, importanze, bootstrap, confronto controllato fra protocolli di CV. `--hog full` riproduce il primo tentativo con HOG non compresso | i sei CSV `fase4-*`, `media/fase4-importanze.png`, modelli in `results/models/` (non versionati) | [`fase4-svm.md`](../results/fase4-svm.md) |
+| [`src/experiments/cv_protocol_composition.py`](../src/experiments/cv_protocol_composition.py) | 4 (correzione) | numerosità e composizione dei fold nei due protocolli di CV; non addestra niente | `results/fase4-composizione-protocolli.csv` | [`risultati-consolidati.md`](../results/risultati-consolidati.md) §7 |
+| [`src/experiments/hog_orientations.py`](../src/experiments/hog_orientations.py) | 4 (verifica) | orientazioni di HOG che ricevono voti sulle maschere binarie, causa, e rimedio sul solo descrittore | `results/hog-orientazioni.csv`, `results/hog-sfocatura.csv` | [`hog-orientazioni.md`](../results/hog-orientazioni.md) |
+| [`src/experiments/hog_ablations.py`](../src/experiments/hog_ablations.py) | 4 (verifica) | due confronti appaiati su validation: HOG fine con e senza sfocatura, coseno contro differenze assolute sullo stesso HOG compresso | `results/hog-confronti-validation.csv` | idem |
+| [`src/experiments/resnet_comparison.py`](../src/experiments/resnet_comparison.py) | 4 (proposta 1) | HOG contro ResNet congelata **a parità di tutto il resto**, su quattro livelli; `--level4-only` riesegue solo il quarto | `results/resnet-congelato.csv`, `resnet-congelato-bootstrap.csv`, `resnet-artefatto.csv` | [`resnet-congelato.md`](../results/resnet-congelato.md) |
+| [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py) | 5 | `--checks`: pilota, overfitting di un batch, simmetria. Senza opzioni: sceglie l'epoca su 7 firmatari di training, riaddestra su tutti i 33, valuta su validation con bootstrap contro la Fase 4. `--attempt 1` è la rete senza BatchNorm; `--eval-batch` riduce la memoria senza cambiare i risultati | sul Mac `results/fase5-{curve,canali-morti,validation,bootstrap,punteggi,controlli,ambiente}.csv`, `media/fase5-curve.png`, `results/models/cnn_due_rami.pt` (non versionato); con `--attempt 1` il prefisso `fase5-tentativo1-`; sulla 3070 `fase5-cuda-` | [`fase5-cnn.md`](../results/fase5-cnn.md) |
+| [`src/experiments/platform_comparison.py`](../src/experiments/platform_comparison.py) | 5 | la stessa rete su Mac e 3070: controlli, epoca scelta, canali spenti, EER e bootstrap appaiato sulle stesse 737 decisioni; non addestra | `results/piattaforme-confronto.csv` | [`piattaforme-confronto.md`](../results/piattaforme-confronto.md) |
 
 ### I controlli automatici
 
 Si eseguono con `conda run -n signature-verification python -m unittest discover -s tests`.
+Girano sulla CPU e non richiedono le immagini di CEDAR.
 
 | File | Che cosa garantisce |
 |---|---|
-| [`tests/test_protocollo_cv.py`](../tests/test_protocollo_cv.py) | che la PCA di HOG sia stimata **dentro** il fold: perturba le firme escluse e verifica che la rappresentazione delle coppie di addestramento non si muova. Usa dati sintetici, quindi gira senza il dataset |
-| [`tests/test_revisione_hog.py`](../tests/test_revisione_hog.py) | che il conteggio degli angoli di HOG usi tutto il campione, che il filtro delle colonne costanti del livello 4 sia stimato dentro il fold, e che le righe HOG del confronto col ResNet coincidano con la Fase 4 |
-| [`tests/test_cnn.py`](../tests/test_cnn.py) | che la rete a due rami sia simmetrica e abbia un solo ramo, che la data augmentation lasci la maschera binaria e dipenda solo dal seed, che i firmatari usati per scegliere l'epoca siano di training e non producano coppie fuori dal loro gruppo, che la media globale dia gli stessi bit del pooling che sostituisce, i prefissi dei file per piattaforma, e che il confronto fra piattaforme rifiuti decisioni non allineate. Gira sulla CPU, senza il dataset |
+| [`tests/test_cv_protocol.py`](../tests/test_cv_protocol.py) | che la PCA di HOG sia stimata **dentro** il fold: perturba le firme escluse e verifica che la rappresentazione delle coppie di addestramento non si muova; che le condizioni di valutazione siano quelle dichiarate |
+| [`tests/test_hog_and_resnet.py`](../tests/test_hog_and_resnet.py) | che il conteggio degli angoli di HOG usi tutto il campione, che il filtro delle colonne costanti del livello 4 sia stimato dentro il fold, e che le righe HOG del confronto col ResNet coincidano con la Fase 4 |
+| [`tests/test_siamese.py`](../tests/test_siamese.py) | che la rete siamese sia simmetrica e abbia un solo ramo, che la media globale dia gli stessi bit del pooling che sostituisce, che i checkpoint con i vecchi nomi si carichino, che la data augmentation lasci la maschera binaria e dipenda solo dal seed, che i firmatari usati per scegliere l'epoca siano di training e non producano coppie fuori dal loro gruppo, i prefissi dei file per piattaforma, e che il confronto fra piattaforme rifiuti decisioni non allineate |
 
 Verificano il **protocollo**, non i numeri: un test che fissasse un EER si romperebbe a
 ogni cambio di libreria senza dire niente di utile.
 
-Moduli previsti e non ancora scritti: `src/demo.py` (Fase 8).
+Moduli previsti e non ancora scritti: la demo della Fase 8.
 
 ### Notebook
 
@@ -145,17 +162,17 @@ Qui c'è solo cosa contiene ogni file.
 | [`resnet-artefatto.csv`](../results/resnet-artefatto.csv) | 19 | una riga per descrittore × riduzione (`nessuna`, `PCA a 32`, `PCA a 6`). Accuratezza e AUC nel predire autentica/falsificata da **una** firma, Random Forest in GroupKFold, caso 0,500; `dimensioni_usate_min` e `dimensioni_usate_max` nei cinque fold, `firmatari` (44: training e validation, test escluso), `immagini`. **Non è una misura dell'artefatto per i descrittori di forma**: in CEDAR non separa lo scanner dai tratti della falsificazione. L'unico confronto pulito è binaria contro grigio a parità di descrittore e dimensioni |
 | [`resnet-congelato-bootstrap.csv`](../results/resnet-congelato-bootstrap.csv) | 64 | bootstrap appaiato ResNet contro HOG a parità di livello, classificatore e aggregazione. `livello` è `pavimento` o `addestrato`; `diff_vs_hog` è negativa se il ResNet è migliore; `esito` vale `resnet migliore`, `hog migliore` o `non affermabile` |
 | [`fase4-composizione-protocolli.csv`](../results/fase4-composizione-protocolli.csv) | 10 | una riga per protocollo × fold. Numerosità di addestramento e valutazione, quota di positive e quota di negative casuali fra le negative in ciascuna delle due parti. Spiega che cosa i due protocolli muovono oltre al leakage |
-| `fase4-hog-pieno-*.csv` | — | gli stessi quattro file per il primo tentativo con HOG non compresso. Si rigenerano con `--hog pieno` |
+| `fase4-hog-pieno-*.csv` | — | gli stessi quattro file per il primo tentativo con HOG non compresso. Si rigenerano con `--hog full` |
 | [`fase5-curve.csv`](../results/fase5-curve.csv) | una per epoca | le curve dei due addestramenti della CNN. `addestramento` vale `A selezione` (26 firmatari, `loss_selezione` e `auc_selezione` sui 7 tenuti fuori, che decidono l'epoca) o `B finale` (33 firmatari; `loss_validation`, `EER_validation_max` ed `EER_pulita_max` registrati **solo per la curva**, non scelgono niente); `secondi` per epoca |
 | [`fase5-validation.csv`](../results/fase5-validation.csv) | 4 | **su validation**, stesse colonne di `fase4-validation.csv`. La CNN con aggregazione media e massimo, e il controllo: la stessa rete prima dell'addestramento, usata come coseno fra gli embedding del ramo |
 | [`fase5-bootstrap.csv`](../results/fase5-bootstrap.csv) | 16 | bootstrap appaiato sugli 11 firmatari di validation: CNN (media o massimo) contro la Random Forest della Fase 4 e contro la soglia sul coseno di HOG, nelle 4 condizioni. `diff` è CNN meno riferimento, negativa se la CNN è migliore; `esito` vale `cnn migliore`, `cnn peggiore` o `non affermabile` |
 | [`fase5-canali-morti.csv`](../results/fase5-canali-morti.csv) | 6 | per rete (`iniziale`, `addestrata`) e strato: `canali`, `mai_attivi` (canali che dopo la ReLU escono zero su ogni posizione di ogni immagine), `immagini` (le 1.584 di training). È la misura che ha motivato la BatchNorm |
 | [`fase5-punteggi.csv`](../results/fase5-punteggi.csv) | 737 | una riga per decisione di validation: `query`, `firmatario_dichiarato`, `tipo`, `etichetta`, `divario_inchiostro`, e i punteggi `cnn_media`, `cnn_max`, `iniziale_media`, `iniziale_max` a precisione piena. Servono al bootstrap appaiato fra piattaforme |
-| [`fase5-controlli.csv`](../results/fase5-controlli.csv) | 11 | i tre controlli del piano: loss del pilota nelle due esecuzioni e la loro differenza, secondi per epoca, overfitting di un batch, simmetria. Scritto da `--controlli` |
+| [`fase5-controlli.csv`](../results/fase5-controlli.csv) | 11 | i tre controlli del piano: loss del pilota nelle due esecuzioni e la loro differenza, secondi per epoca, overfitting di un batch, simmetria. Scritto da `--checks` |
 | [`fase5-ambiente.csv`](../results/fase5-ambiente.csv) | 12 | su che cosa ha girato: piattaforma, GPU, sistema, versioni di Python, torch, CUDA, cuDNN, NumPy e scikit-learn, batch di valutazione, commit del codice (`+modifiche` se il codice non era committato) |
-| `fase5-tentativo1-*.csv` | — | gli stessi file per il primo tentativo, la rete del piano senza normalizzazione. Si rigenerano con `python -m src.train --tentativo 1` |
+| `fase5-tentativo1-*.csv` | — | gli stessi file per il primo tentativo, la rete del piano senza normalizzazione. Si rigenerano con `python -m src.experiments.siamese_cnn --attempt 1` |
 | `fase5-cuda-*.csv`, `fase5-cuda-tentativo1-*.csv` | — | gli stessi file prodotti sulla RTX 3070, con lo stesso codice |
-| [`piattaforme-confronto.csv`](../results/piattaforme-confronto.csv) | 32 | una riga per tentativo × punteggio × condizione: EER sul Mac e sulla 3070, differenza 3070 meno Mac con IC appaiato sui firmatari, `esito`, `punteggi_identici`, `massima_differenza_punteggi`, `correlazione_di_rango` fra le due macchine, epoca scelta sulle due. Scritto da `src.confronto_piattaforme`; documento [`piattaforme-confronto.md`](../results/piattaforme-confronto.md) |
+| [`piattaforme-confronto.csv`](../results/piattaforme-confronto.csv) | 32 | una riga per tentativo × punteggio × condizione: EER sul Mac e sulla 3070, differenza 3070 meno Mac con IC appaiato sui firmatari, `esito`, `punteggi_identici`, `massima_differenza_punteggi`, `correlazione_di_rango` fra le due macchine, epoca scelta sulle due. Scritto da `src.experiments.platform_comparison`; documento [`piattaforme-confronto.md`](../results/piattaforme-confronto.md) |
 
 ---
 
@@ -216,55 +233,75 @@ cosa esiste già e dove.
 Ogni comando presuppone che i precedenti siano stati eseguiti.
 
 ```bash
-conda run -n signature-verification python -m src.preprocessing
+conda run -n signature-verification python -m src.pipeline.preprocess
 ```
 
 ```bash
-conda run -n signature-verification python -m src.splits --seed 42
+conda run -n signature-verification python -m src.pipeline.make_split --seed 42
 ```
 
 ```bash
-conda run -n signature-verification python -m src.artifact_check
+conda run -n signature-verification python -m src.pipeline.count_pairs
 ```
 
 ```bash
-conda run -n signature-verification python -m src.figures
+conda run -n signature-verification python -m src.experiments.acquisition_artifact
 ```
 
 ```bash
-conda run -n signature-verification python -m src.baseline
+conda run -n signature-verification python -m src.experiments.preprocessing_figures
 ```
 
 ```bash
-conda run -n signature-verification python -m src.shape_check
+conda run -n signature-verification python -m src.experiments.threshold_baselines
 ```
 
 ```bash
-conda run -n signature-verification python -m src.features
+conda run -n signature-verification python -m src.experiments.shape_diagnostics
 ```
 
 ```bash
-conda run -n signature-verification python -m src.models_classic
+conda run -n signature-verification python -m src.pipeline.build_features
 ```
 
 ```bash
-conda run -n signature-verification python -m src.protocol_check
+conda run -n signature-verification python -m src.experiments.classic_models
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train --controlli
+conda run -n signature-verification python -m src.experiments.cv_protocol_composition
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train
+conda run -n signature-verification python -m src.experiments.hog_orientations
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train --tentativo 1
+conda run -n signature-verification python -m src.experiments.hog_ablations
 ```
 
 ```bash
-conda run -n signature-verification python -m src.confronto_piattaforme
+conda run -n signature-verification python -m src.pipeline.extract_resnet
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.resnet_comparison
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --checks
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --attempt 1
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.platform_comparison
 ```
 
 ```bash
@@ -273,7 +310,7 @@ conda run -n signature-verification python -m unittest discover -s tests
 
 Tempi indicativi: preprocessing circa 2 minuti, feature circa 15 secondi,
 `models_classic` circa 5 minuti, gli altri meno di un minuto. Fanno eccezione i due
-comandi della Fase 5: `--controlli` circa 2 minuti, l'addestramento completo della CNN
+comandi della Fase 5: `--checks` circa 2 minuti, l'addestramento completo della CNN
 fra 14 e 17 minuti per tentativo sul Mac con GPU (MPS) libera.
 `models_classic --hog pieno` richiede circa 25 minuti e serve solo a riprodurre il primo
 tentativo. Tutti i seed sono fissati: i file si rigenerano identici.

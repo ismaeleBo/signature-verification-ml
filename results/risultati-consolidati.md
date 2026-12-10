@@ -246,7 +246,7 @@ sovrapposizione di immagini: differiscono anche per **che cosa viene valutato**.
 Nei fold per firmatario si scartano le coppie a cavallo fra i gruppi. Una negativa
 casuale ha due firmatari diversi, quindi sopravvive alla *valutazione* solo se entrambi
 cadono nel gruppo tenuto fuori: è un evento raro. Misurato con
-[`src/protocol_check.py`](../src/protocol_check.py), dati in
+[`src/experiments/cv_protocol_composition.py`](../src/experiments/cv_protocol_composition.py), dati in
 [`fase4-composizione-protocolli.csv`](fase4-composizione-protocolli.csv):
 
 | | k-fold sui firmatari | k-fold sulle coppie |
@@ -268,7 +268,7 @@ dell'addestramento (1,05×). La parte attribuibile al leakage è molto più picc
 Il disegno che isola la sovrapposizione tiene **identiche le coppie di valutazione** in
 ogni fold e pareggia i conteggi di addestramento per tipo di coppia. Viene dalla pull
 request #1, ed è stato **eseguito nel nostro ambiente** il 4 dicembre: codice in
-[`src/models_classic.py`](../src/models_classic.py), funzione `cv_pairs_vs_signers`, dati
+[`src/experiments/classic_models.py`](../src/experiments/classic_models.py), funzione `compare_cv_protocols` (prima `cv_pairs_vs_signers`), dati
 in [`fase4-cv-controllata.csv`](fase4-cv-controllata.csv).
 
 | Condizione | Differenza media di AUC | Dev. standard fra fold | Fold concordi | t appaiato, 4 gdl |
@@ -427,7 +427,7 @@ e i file `fase5-tentativo1-*` per il primo tentativo
 | *soglia sul coseno di HOG (tabella 4)* | *max* | *0,1090* | *0,0233* | *0,1542* | *0,1624* |
 | CNN con BatchNorm, adottata | max | 0,1142 | 0,0443 | 0,1714 | 0,1624 |
 | CNN con BatchNorm, adottata | media | 0,1152 | 0,0528 | 0,1628 | 0,1505 |
-| *la stessa rete non addestrata, coseno* | *media* | *0,1195* | *0,0424* | *0,1732* | *0,1505* |
+| *baseline con embedding a pesi casuali, coseno* | *media* | *0,1195* | *0,0424* | *0,1732* | *0,1505* |
 | CNN del piano, senza normalizzazione | max | 0,1913 | 0,1057 | 0,2389 | 0,1870 |
 
 Bootstrap appaiato sui firmatari, CNN adottata contro i due riferimenti: **"CNN peggiore"
@@ -436,8 +436,10 @@ in 3 confronti su 16, tutti nella condizione pulita** — contro la Random Fores
 Mai "CNN migliore".
 
 Da citare così: **una CNN piccola addestrata da zero su 33 firmatari non supera le feature
-scritte a mano con la Random Forest**, e i suoi numeri sono vicini a quelli della stessa
-rete con pesi casuali usata come distanza. La rete del piano, senza normalizzazione, era
+scritte a mano con la Random Forest**, e i suoi numeri sono vicini a quelli di una
+baseline con embedding a pesi casuali (la stessa rete non addestrata, coseno fra
+embedding). Le due configurazioni differiscono per pesi e funzione di confronto: la
+vicinanza non isola il contributo dell'addestramento. La rete del piano, senza normalizzazione, era
 peggio ancora: durante l'addestramento si spegnevano 59 canali su 128 dell'ultimo strato.
 
 ---
@@ -522,7 +524,7 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 | Il grigio aggiunge capacità di predire l'etichetta da una firma sola | da +0,073 a +0,135 di accuratezza, stesso descrittore e dimensioni | training e validation | sezione 8 |
 | Un test sull'artefatto è valido solo con feature cieche alla forma | in CEDAR etichetta e sessione coincidono | — | sezione 8 |
 | Una CNN addestrata da zero non supera la Random Forest | 0,114 contro 0,086 comb.; nella pulita peggiore, IC [+0,0125; +0,0589] | validation | sezione 8quater |
-| L'addestramento aggiunge poco ai pesi casuali | 0,1152 contro 0,1195 comb., aggregazione media, senza bootstrap fra le due | validation | sezione 8quater |
+| Una baseline con embedding a pesi casuali ottiene EER vicini alla CNN (non isola l'effetto dell'addestramento: cambia anche la funzione di confronto) | 0,1152 contro 0,1195 comb., aggregazione media, senza bootstrap fra le due | validation | sezione 8quater |
 | Senza normalizzazione la rete del piano perde metà dell'ultimo strato | 59 canali su 128 mai attivi dopo l'addestramento, 6 all'inizio | training | sezione 8quater |
 | L'addestramento della CNN si riproduce dal seed, sulla stessa macchina | rieseguito: stessi CSV, pesi identici bit per bit; pilota con differenza zero sul Mac e sulla 3070 | — | `fase5-cnn.md` |
 | Cambiare macchina sposta l'EER della CNN di alcuni punti | fino a +0,0447 in una cella; epoca scelta 3 contro 2 | validation | sezione 8quinquies |
@@ -533,51 +535,51 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 ## Come si rigenera ogni tabella
 
 ```bash
-conda run -n signature-verification python -m src.artifact_check
+conda run -n signature-verification python -m src.experiments.acquisition_artifact
 ```
 
 ```bash
-conda run -n signature-verification python -m src.baseline
+conda run -n signature-verification python -m src.experiments.threshold_baselines
 ```
 
 ```bash
-conda run -n signature-verification python -m src.shape_check
+conda run -n signature-verification python -m src.experiments.shape_diagnostics
 ```
 
 ```bash
-conda run -n signature-verification python -m src.features
+conda run -n signature-verification python -m src.pipeline.build_features
 ```
 
 ```bash
-conda run -n signature-verification python -m src.models_classic
+conda run -n signature-verification python -m src.experiments.classic_models
 ```
 
 ```bash
-conda run -n signature-verification python -m src.protocol_check
+conda run -n signature-verification python -m src.experiments.cv_protocol_composition
 ```
 
 ```bash
-conda run -n signature-verification python -m src.hog_check
+conda run -n signature-verification python -m src.experiments.hog_orientations
 ```
 
 ```bash
-conda run -n signature-verification python -m src.resnet_features
+conda run -n signature-verification python -m src.pipeline.extract_resnet
 ```
 
 ```bash
-conda run -n signature-verification python -m src.resnet_check
+conda run -n signature-verification python -m src.experiments.resnet_comparison
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train
+conda run -n signature-verification python -m src.experiments.siamese_cnn
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train --tentativo 1
+conda run -n signature-verification python -m src.experiments.siamese_cnn --attempt 1
 ```
 
 ```bash
-conda run -n signature-verification python -m src.confronto_piattaforme
+conda run -n signature-verification python -m src.experiments.platform_comparison
 ```
 
 ```bash
@@ -589,7 +591,7 @@ composizione della sezione 7, l'orientazione di HOG della sezione 8ter, l'embedd
 ResNet, le tabelle delle sezioni 8bis e dei descrittori, i due tentativi della CNN della
 sezione 8quater, il confronto fra macchine della sezione 8quinquies (che richiede anche i
 file `fase5-cuda-*` della 3070), e i controlli di protocollo. I primi quattro comandi
-richiedono che `src.preprocessing` e `src.splits` siano già stati eseguiti.
+richiedono che `src.pipeline.preprocess` e `src.pipeline.make_split` siano già stati eseguiti.
 
 Tutti i seed sono fissati e i file si rigenerano identici, con **una eccezione misurata**:
 la colonna `frazione_repliche_non_migliore` di `fase4-bootstrap.csv` si muove di qualche

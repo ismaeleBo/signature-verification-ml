@@ -1,13 +1,13 @@
 # Fase 4 — Feature esplicite, SVM e Random Forest
 
 Eseguita il 2026-11-27, **rieseguita il 2026-12-04** con la PCA stimata dentro ciascun
-fold (pull request #1). Codice: [`src/features.py`](../src/features.py),
-[`src/models_classic.py`](../src/models_classic.py); notebook eseguito:
+fold (pull request #1). Codice: [`src/features/handcrafted.py`](../src/features/handcrafted.py),
+[`src/experiments/classic_models.py`](../src/experiments/classic_models.py); notebook eseguito:
 [`notebooks/03-feature-svm.ipynb`](../notebooks/03-feature-svm.ipynb). Tabelle:
 [`fase4-validation.csv`](fase4-validation.csv), [`fase4-grid-search.csv`](fase4-grid-search.csv),
 [`fase4-bootstrap.csv`](fase4-bootstrap.csv), [`fase4-ablation.csv`](fase4-ablation.csv),
 [`fase4-importanze.csv`](fase4-importanze.csv), [`fase4-cv-controllata.csv`](fase4-cv-controllata.csv).
-Controllo di protocollo: [`tests/test_protocollo_cv.py`](../tests/test_protocollo_cv.py).
+Controllo di protocollo: [`tests/test_cv_protocol.py`](../tests/test_cv_protocol.py).
 
 **Tutto è misurato su validation.** Il piano apre il test set una volta, in Fase 6, per
 tutti i modelli insieme. I numeri di questa fase quindi **non si confrontano** con quelli
@@ -74,7 +74,7 @@ vengono scartate per quel fold. `signer_folds` e il notebook verificano che fra 
 parti non ci siano firmatari né immagini in comune.
 
 **Scaler e PCA stimati sul solo training.** Lo scaler sta dentro la `Pipeline`, quindi in
-ogni fold è stimato sulle sole coppie di addestramento. Nella prima esecuzione la PCA usava tutte le 1.584 firme di training anche per la CV interna. Nella revisione la PCA viene stimata sulle firme distinte delle sole coppie di training del fold e applicata alle singole firme prima della differenza assoluta di coppia. Il fit finale usa tutti i 33 firmatari di training. Il [test di regressione](../tests/test_protocollo_cv.py) verifica l’invarianza delle rappresentazioni di training quando si perturbano le firme escluse dal fold.
+ogni fold è stimato sulle sole coppie di addestramento. Nella prima esecuzione la PCA usava tutte le 1.584 firme di training anche per la CV interna. Nella revisione la PCA viene stimata sulle firme distinte delle sole coppie di training del fold e applicata alle singole firme prima della differenza assoluta di coppia. Il fit finale usa tutti i 33 firmatari di training. Il [test di regressione](../tests/test_cv_protocol.py) verifica l’invarianza delle rappresentazioni di training quando si perturbano le firme escluse dal fold.
 
 **Griglia.** Kernel lineare con `C` ∈ {0,01; 0,1; 1}. RBF con `C` ∈ {0,1; 1; 10; 100} e
 `gamma` ∈ {scale; 0,1; 0,01}. Random Forest da 300 alberi con `max_features` ∈ {sqrt; 0,2}
@@ -108,7 +108,7 @@ Comprimere HOG in 32 componenti principali risolve il problema. Il rimedio è st
 validation in una scelta di rappresentazione. 16 e 32 componenti danno AUC 0,905 e 0,903,
 indistinguibili con una deviazione standard fra fold di 0,04; si tiene 32, che spiega il
 68% della varianza. Il tentativo a HOG pieno resta riproducibile con
-`python -m src.models_classic --hog pieno`, e i suoi file hanno il prefisso
+`python -m src.experiments.classic_models --hog full`, e i suoi file hanno il prefisso
 `fase4-hog-pieno-`.
 
 ## Risultati su validation
@@ -217,7 +217,7 @@ indicano lo stesso modello.
 La prima esecuzione stimava la PCA di HOG **una volta**, sulle 1.584 immagini dei firmatari
 di training, e la riusava in tutti i fold della grid search: nella cross validation interna
 le immagini del gruppo tenuto fuori avevano quindi contribuito alla rappresentazione. Era
-un ottimismo che avevamo dichiarato noi stessi nella docstring di `compact`, senza però
+un ottimismo che avevamo dichiarato noi stessi nella docstring di `compact` (oggi `compress_hog`), senza però
 misurarlo. La pull request #1 lo ha chiuso — ora la PCA è stimata sulle sole firme che
 compaiono nelle coppie di addestramento del fold — e ha permesso di misurarlo.
 
@@ -238,7 +238,7 @@ identiche a quelle del 27 novembre, perché il fit finale usa legittimamente la 
 su tutti i 33 firmatari di training. L'ottimismo stava solo nel numero che guidava la grid
 search, come avevamo scritto; ora sappiamo che valeva **fra 2 e 9 millesimi di AUC**.
 
-Il controllo di non regressione è [`tests/test_protocollo_cv.py`](../tests/test_protocollo_cv.py):
+Il controllo di non regressione è [`tests/test_cv_protocol.py`](../tests/test_cv_protocol.py):
 perturba le firme escluse dal fold e verifica che la rappresentazione delle coppie di
 addestramento non si muova.
 
@@ -255,7 +255,7 @@ La stessa SVM, con gli stessi iperparametri, valutata con i due protocolli:
 > Questa sezione concludeva che i 6,1 punti *sono* la dimensione del leakage, e la stessa
 > lettura stava nell'esperimento E1 del piano. Era sbagliata. La segnalazione viene dalla
 > pull request #1, la verifica è nostra con
-> [`src/protocol_check.py`](../src/protocol_check.py). La tabella qui sopra conserva i
+> [`src/experiments/cv_protocol_composition.py`](../src/experiments/cv_protocol_composition.py). La tabella qui sopra conserva i
 > valori del 27 novembre e **nessuno script la rigenera più**: la funzione che la produceva
 > è stata sostituita dal confronto controllato descritto sotto.
 
@@ -346,15 +346,15 @@ Valori per fold in [`fase4-cv-controllata.csv`](fase4-cv-controllata.csv).
 ## Riproduzione
 
 ```bash
-conda run -n signature-verification python -m src.features
+conda run -n signature-verification python -m src.pipeline.build_features
 ```
 
 ```bash
-conda run -n signature-verification python -m src.models_classic
+conda run -n signature-verification python -m src.experiments.classic_models
 ```
 
 ```bash
-conda run -n signature-verification python -m src.models_classic --hog pieno
+conda run -n signature-verification python -m src.experiments.classic_models --hog full
 ```
 
 ```bash

@@ -1,8 +1,8 @@
 # Fase 1 — preprocessing e split
 
-Eseguita il 2026-11-25. Codice: [`src/preprocessing.py`](../src/preprocessing.py),
-[`src/splits.py`](../src/splits.py), [`src/artifact_check.py`](../src/artifact_check.py),
-[`src/figures.py`](../src/figures.py).
+Eseguita il 2026-11-25. Codice: [`src/data/preprocessing.py`](../src/data/preprocessing.py),
+[`src/data/splits.py`](../src/data/splits.py), [`src/experiments/acquisition_artifact.py`](../src/experiments/acquisition_artifact.py),
+[`src/experiments/preprocessing_figures.py`](../src/experiments/preprocessing_figures.py).
 
 ## Il problema che questa fase doveva risolvere
 
@@ -42,7 +42,7 @@ senza guardare la scrittura.
 > [`resnet-congelato.md`](resnet-congelato.md), sezione *Il percorso*.
 
 Fonte: [`artefatto-sottoinsiemi.csv`](artefatto-sottoinsiemi.csv), prodotto da
-[`src/artifact_check.py`](../src/artifact_check.py) insieme alla tabella per stadio più
+[`src/experiments/acquisition_artifact.py`](../src/experiments/acquisition_artifact.py) insieme alla tabella per stadio più
 sotto. Tutti e cinque i sottoinsiemi usano lo stesso classificatore, gli stessi fold e lo
 stesso seed, quindi le righe si confrontano fra loro.
 

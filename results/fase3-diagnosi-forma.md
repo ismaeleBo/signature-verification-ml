@@ -1,7 +1,7 @@
 # Che cosa distingue due firme: forma, spessore o densità?
 
 Studio di Fase 3, eseguito il 2026-11-25.
-Codice: [`src/shape_check.py`](../src/shape_check.py) · Dati: [`fase3-diagnosi-forma.csv`](fase3-diagnosi-forma.csv)
+Codice: [`src/experiments/shape_diagnostics.py`](../src/experiments/shape_diagnostics.py) · Dati: [`fase3-diagnosi-forma.csv`](fase3-diagnosi-forma.csv)
 
 **Tutto su validation.** Il test set è stato aperto una volta in Fase 3 e non si riapre
 per una diagnosi: sarebbe esattamente il riuso ripetuto del test che il piano elenca fra
@@ -50,7 +50,7 @@ Sul test set:
 | `iou` (massimo) | 0,219 | **0,231** | regge |
 
 IoU non si appoggiava alla densità. Il controllo funziona ed è ora una **condizione
-standard** di [`src/evaluation.py`](../src/evaluation.py): ogni modello dalla Fase 4 in
+standard** di [`src/evaluation/metrics.py`](../src/evaluation/metrics.py): ogni modello dalla Fase 4 in
 poi lo riporta senza che nessuno debba ricordarsene.
 
 ---
@@ -233,7 +233,7 @@ Questo studio ha corretto sé stesso due volte, e vale la pena lasciarne traccia
 In entrambi i casi la correzione è arrivata da una misura, non da un ragionamento. È il
 motivo per cui i controlli vanno integrati nel codice invece che eseguiti una volta: il
 controllo a densità appaiata è in `evaluate()`, e i tre esperimenti sono in
-`src/shape_check.py`, rieseguibili con un comando.
+`src/experiments/shape_diagnostics.py`, rieseguibili con un comando.
 
 ## Nota sulla varianza
 

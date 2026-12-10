@@ -1,7 +1,7 @@
 # Fase 3 — Baseline a soglia
 
-Eseguita il 2026-11-25. Codice: [`src/baseline.py`](../src/baseline.py),
-metriche in [`src/evaluation.py`](../src/evaluation.py). Tabella completa:
+Eseguita il 2026-11-25. Codice: [`src/experiments/threshold_baselines.py`](../src/experiments/threshold_baselines.py),
+metriche in [`src/evaluation/metrics.py`](../src/evaluation/metrics.py). Tabella completa:
 [`fase3-baseline.csv`](fase3-baseline.csv).
 
 **Nessun apprendimento.** Una distanza fra due immagini preprocessate e una soglia
