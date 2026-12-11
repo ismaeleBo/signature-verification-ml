@@ -1,6 +1,0 @@
-sottoinsieme,n_feature,accuratezza,auc,feature_principali
-tutte,15,1.0000,1.0000,p95=0.209; p50=0.197; p75=0.19; p25=0.175; media=0.109
-solo intensita',10,1.0000,1.0000,p75=0.256; p95=0.232; p50=0.21; p25=0.196; media=0.073
-solo geometria e byte del file,5,0.7602,0.8355,byte_file=0.38; n_pixel=0.229; larghezza=0.137; altezza=0.134; proporzioni=0.121
-solo la media dei pixel,1,0.9731,0.9903,media=1.0
-solo i livelli di grigio distinti,1,0.8333,0.8773,livelli_distinti=1.0

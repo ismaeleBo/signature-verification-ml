@@ -1,0 +1,20 @@
+descriptor,original_dims,non_constant_dims,used_dims_min,used_dims_max,reduction,accuracy,auc,signers,images
+ours: hog,648,249,247,249,none,0.6075,0.6448,44,2112
+ours: hog,648,249,32,32,PCA 32,0.6122,0.6706,44,2112
+ours: hog,648,249,6,6,PCA 6,0.571,0.6153,44,2112
+ours: geometry,58,55,53,55,none,0.6056,0.6791,44,2112
+ours: geometry,58,55,32,32,PCA 32,0.5677,0.605,44,2112
+ours: geometry,58,55,6,6,PCA 6,0.5331,0.5678,44,2112
+ours: thickness_pressure,6,6,6,6,none,0.5914,0.6382,44,2112
+resnet bin_native,512,512,512,512,none,0.6695,0.7311,44,2112
+resnet bin_native,512,512,32,32,PCA 32,0.6615,0.7082,44,2112
+resnet bin_native,512,512,6,6,PCA 6,0.6193,0.6511,44,2112
+resnet bin_224,512,512,512,512,none,0.6567,0.7108,44,2112
+resnet bin_224,512,512,32,32,PCA 32,0.6373,0.679,44,2112
+resnet bin_224,512,512,6,6,PCA 6,0.5767,0.6066,44,2112
+resnet gray_native,512,512,512,512,none,0.8049,0.8973,44,2112
+resnet gray_native,512,512,32,32,PCA 32,0.7732,0.8561,44,2112
+resnet gray_native,512,512,6,6,PCA 6,0.6927,0.7572,44,2112
+resnet gray_224,512,512,512,512,none,0.7614,0.8531,44,2112
+resnet gray_224,512,512,32,32,PCA 32,0.7188,0.79,44,2112
+resnet gray_224,512,512,6,6,PCA 6,0.59,0.622,44,2112

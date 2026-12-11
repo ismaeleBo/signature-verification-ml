@@ -1,0 +1,5 @@
+sigma,live_orientations,distinct_angles_millidegree,pixel_share_in_4_bins,magnitude_share_in_4_bins,live_coarse_hog_columns,coarse_hog_columns,images
+0.0,4,4,1.0,1.0,233,648,300
+0.5,9,42182,0.7672,0.7313,530,648,300
+1.0,9,178526,0.5841,0.4723,551,648,300
+2.0,9,179998,0.5053,0.455,554,648,300

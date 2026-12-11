@@ -1,0 +1,7 @@
+attempt,network,layer,channels,never_active,images
+1,initial,1,32,2,1584
+1,initial,2,64,2,1584
+1,initial,3,128,6,1584
+1,trained,1,32,2,1584
+1,trained,2,64,8,1584
+1,trained,3,128,51,1584

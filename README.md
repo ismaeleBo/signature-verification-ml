@@ -37,11 +37,11 @@ Dataset: **CEDAR**, 55 firmatari, 24 firme autentiche e 24 falsificazioni abili 
 ```
 
 Mappa completa, con il contenuto di ogni file e le colonne di ogni tabella:
-[`docs/mappa-del-repository.md`](docs/mappa-del-repository.md).
+[`docs/repository-map.md`](docs/repository-map.md).
 
 ## Documenti
 
-**Si parte da [`docs/contesto-progetto.md`](docs/contesto-progetto.md).** Se si legge un
+**Si parte da [`docs/project-context.md`](docs/project-context.md).** Se si legge un
 solo file, è quello: contiene la formulazione esatta del problema, le decisioni già prese
 con il loro perché, lo stato delle fasi e i debiti aperti.
 
@@ -49,34 +49,34 @@ con il loro perché, lo stato delle fasi e i debiti aperti.
 
 | File | Contenuto |
 |---|---|
-| [`docs/contesto-progetto.md`](docs/contesto-progetto.md) | **Punto d'ingresso**: formulazione, decisioni prese, stato, proposte aperte |
-| [`results/risultati-consolidati.md`](results/risultati-consolidati.md) | **Tutti i numeri in un posto**, con l'insieme su cui sono misurati e il file che li contiene |
-| [`docs/glossario.md`](docs/glossario.md) | Ogni termine, acronimo e libreria spiegati in italiano |
-| [`docs/mappa-del-repository.md`](docs/mappa-del-repository.md) | Quale file produce cosa, le colonne dei CSV, la mappa verso le sezioni della relazione |
+| [`docs/project-context.md`](docs/project-context.md) | **Punto d'ingresso**: formulazione, decisioni prese, stato, proposte aperte |
+| [`results/consolidated-results.md`](results/consolidated-results.md) | **Tutti i numeri in un posto**, con l'insieme su cui sono misurati e il file che li contiene |
+| [`docs/glossary.md`](docs/glossary.md) | Ogni termine, acronimo e libreria spiegati in italiano |
+| [`docs/repository-map.md`](docs/repository-map.md) | Quale file produce cosa, le colonne dei CSV, la mappa verso le sezioni della relazione |
 | [`CLAUDE.md`](CLAUDE.md) | Le regole operative: cosa non si viola, come si scrive, come si committa |
 
 ### Progettazione
 
 | File | Contenuto |
 |---|---|
-| [`docs/analisi-e-proposta.md`](docs/analisi-e-proposta.md) | Analisi del problema, dei dataset e degli approcci, con la proposta motivata |
-| [`docs/piano-di-implementazione.md`](docs/piano-di-implementazione.md) | Piano di lavoro in dieci fasi: cosa resta da fare |
+| [`docs/analysis-and-proposal.md`](docs/analysis-and-proposal.md) | Analisi del problema, dei dataset e degli approcci, con la proposta motivata |
+| [`docs/implementation-plan.md`](docs/implementation-plan.md) | Piano di lavoro in dieci fasi: cosa resta da fare |
 | [`docs/report-template.md`](docs/report-template.md) | Il template della relazione fornito dal corso |
 
 ### Relazioni di fase
 
 | File | Contenuto |
 |---|---|
-| [`results/inventario-cedar.md`](results/inventario-cedar.md) | Fase 0 — verifica del dataset sui file reali |
-| [`results/preprocessing-fase1.md`](results/preprocessing-fase1.md) | Fase 1 — preprocessing, misura dell'artefatto di acquisizione, split |
-| [`results/fase3-baseline.md`](results/fase3-baseline.md) | Fase 3 — baseline a soglia: il pavimento da battere |
-| [`results/fase3-diagnosi-forma.md`](results/fase3-diagnosi-forma.md) | Fase 3 — forma, spessore o densità: che cosa distingue davvero due firme |
-| [`results/fase4-svm.md`](results/fase4-svm.md) | Fase 4 — feature esplicite, SVM e Random Forest, con bootstrap sui firmatari |
-| [`results/hog-orientazioni.md`](results/hog-orientazioni.md) | Fase 4 — il nostro HOG usa 4 orientazioni su 9 sulle maschere binarie: causa, misura e rimedio non ancora provato |
-| [`results/resnet-congelato.md`](results/resnet-congelato.md) | Fase 4 — HOG scritto a mano contro ResNet-18 congelato: la rappresentazione è il collo di bottiglia? |
+| [`results/cedar-inventory.md`](results/cedar-inventory.md) | Fase 0 — verifica del dataset sui file reali |
+| [`results/phase1-preprocessing.md`](results/phase1-preprocessing.md) | Fase 1 — preprocessing, misura dell'artefatto di acquisizione, split |
+| [`results/phase3-baseline.md`](results/phase3-baseline.md) | Fase 3 — baseline a soglia: il pavimento da battere |
+| [`results/phase3-shape-diagnostics.md`](results/phase3-shape-diagnostics.md) | Fase 3 — forma, spessore o densità: che cosa distingue davvero due firme |
+| [`results/phase4-svm.md`](results/phase4-svm.md) | Fase 4 — feature esplicite, SVM e Random Forest, con bootstrap sui firmatari |
+| [`results/hog-orientations.md`](results/hog-orientations.md) | Fase 4 — il nostro HOG usa 4 orientazioni su 9 sulle maschere binarie: causa, misura e rimedio non ancora provato |
+| [`results/frozen-resnet.md`](results/frozen-resnet.md) | Fase 4 — HOG scritto a mano contro ResNet-18 congelato: la rappresentazione è il collo di bottiglia? |
 
-Le verifiche eseguite stanno nei notebook: [`02-coppie.ipynb`](notebooks/02-coppie.ipynb)
-(generazione delle coppie) e [`03-feature-svm.ipynb`](notebooks/03-feature-svm.ipynb)
+Le verifiche eseguite stanno nei notebook: [`02-pairs.ipynb`](notebooks/02-pairs.ipynb)
+(generazione delle coppie) e [`03-features-svm.ipynb`](notebooks/03-features-svm.ipynb)
 (feature, fold, grid search, bootstrap).
 
 ## Ambiente
@@ -108,76 +108,88 @@ segnalare l'errore.
 Poi, nell'ordine:
 
 ```bash
-conda run -n signature-verification python -m src.preprocessing
+conda run -n signature-verification python -m src.pipeline.preprocess
 ```
 
 ```bash
-conda run -n signature-verification python -m src.splits --seed 42
+conda run -n signature-verification python -m src.pipeline.make_split --seed 42
 ```
 
 ```bash
-conda run -n signature-verification python -m src.artifact_check
+conda run -n signature-verification python -m src.pipeline.count_pairs
 ```
 
 ```bash
-conda run -n signature-verification python -m src.figures
+conda run -n signature-verification python -m src.experiments.acquisition_artifact
 ```
 
 ```bash
-conda run -n signature-verification python -m src.baseline
+conda run -n signature-verification python -m src.experiments.preprocessing_figures
 ```
 
 ```bash
-conda run -n signature-verification python -m src.shape_check
+conda run -n signature-verification python -m src.experiments.threshold_baselines
 ```
 
 ```bash
-conda run -n signature-verification python -m src.features
+conda run -n signature-verification python -m src.experiments.shape_diagnostics
 ```
 
 ```bash
-conda run -n signature-verification python -m src.models_classic
+conda run -n signature-verification python -m src.pipeline.build_features
 ```
 
 ```bash
-conda run -n signature-verification python -m src.protocol_check
+conda run -n signature-verification python -m src.experiments.classic_models
 ```
 
 ```bash
-conda run -n signature-verification python -m src.hog_check
+conda run -n signature-verification python -m src.experiments.cv_protocol_composition
 ```
 
 ```bash
-conda run -n signature-verification python -m src.resnet_features
+conda run -n signature-verification python -m src.experiments.hog_orientations
 ```
 
 ```bash
-conda run -n signature-verification python -m src.resnet_check
+conda run -n signature-verification python -m src.experiments.hog_ablations
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train --controlli
+conda run -n signature-verification python -m src.pipeline.extract_resnet
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train
+conda run -n signature-verification python -m src.experiments.resnet_comparison
 ```
 
 ```bash
-conda run -n signature-verification python -m src.train --tentativo 1
+conda run -n signature-verification python -m src.experiments.siamese_cnn --checks
 ```
 
 ```bash
-conda run -n signature-verification python -m src.confronto_piattaforme
+conda run -n signature-verification python -m src.experiments.siamese_cnn --checks --attempt 1
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --attempt 1
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.platform_comparison
 ```
 
 ```bash
 conda run -n signature-verification python -m unittest discover -s tests
 ```
 
-`src.features` e `src.models_classic` sono la Fase 4: feature in circa 15 secondi, grid
-search e valutazione in circa 5 minuti. `--hog pieno` riproduce il primo tentativo con HOG
-non compresso (circa 25 minuti). I due comandi `src.train` sono la Fase 5: i controlli in
+`src.pipeline.build_features` e `src.experiments.classic_models` sono la Fase 4: feature in circa 10 secondi, grid
+search e valutazione in circa 7 minuti. `--hog full` riproduce il primo tentativo con HOG
+non compresso (circa 30 minuti). Tempi misurati sul Mac il 2026-12-10. I due comandi `src.experiments.siamese_cnn` sono la Fase 5: i controlli in
 circa 2 minuti, ciascun addestramento completo della CNN fra 14 e 17 minuti sul Mac con GPU (MPS) libera.
 
 ## Stato
@@ -199,7 +211,7 @@ Dove siamo: il meglio che abbiamo, **su validation**, è una Random Forest sui d
 di feature con aggregazione per massimo — EER 0,086 sulla condizione combinata, 0,009
 sulla condizione pulita. Il margine sul miglior metodo senza apprendimento è di 2,3 punti
 e, su 11 firmatari, non è statisticamente affermabile tranne che nella condizione pulita.
-Dettagli e intervalli in [`results/risultati-consolidati.md`](results/risultati-consolidati.md).
+Dettagli e intervalli in [`results/consolidated-results.md`](results/consolidated-results.md).
 
 > I numeri della Fase 3 sono su test, quelli della Fase 4 su validation: **non si
 > confrontano fra loro.** Il test si riapre una volta sola, in Fase 6.
