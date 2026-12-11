@@ -6,7 +6,7 @@ group importance; bootstrap against the HOG cosine; controlled comparison of
 signer-level and pair-level CV.
 
     python -m src.experiments.classic_models              # HOG compressed with PCA
-    python -m src.experiments.classic_models --hog full   # 648 HOG columns: files phase4-full-hog-*
+    python -m src.experiments.classic_models --hog full   # 648 HOG columns, files tagged full-hog
 """
 from __future__ import annotations
 

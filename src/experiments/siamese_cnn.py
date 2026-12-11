@@ -4,8 +4,8 @@
     python -m src.experiments.siamese_cnn               epoch selection, training, evaluation
     python -m src.experiments.siamese_cnn --attempt 1   variant without BatchNorm
 
-The RTX 3070 (8 GB) needs `--eval-batch 32`. Output files start with phase5-
-on the Mac and phase5-cuda- on CUDA; the first attempt adds attempt1-.
+The RTX 3070 (8 GB) needs `--eval-batch 32`. Output file names come from
+`siamese_prefix` in src/config.py.
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ class CnnRun:
 def reference_model_scores(split: dict, data: PairData) -> dict[str, np.ndarray]:
     """Validation decision scores (max) of the saved Random Forest and of the HOG cosine threshold.
 
-    Asserts that both reproduce their rows in phase4-validation.csv.
+    Asserts that both reproduce their rows in the classic models' validation CSV.
     """
     features = compress_hog(add_pair_maps(load_features()), train_images(split))
     val_vectors, _ = pair_matrix(features, data.val_left, data.val_right, "both")

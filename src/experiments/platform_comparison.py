@@ -1,8 +1,8 @@
 """The same siamese network on two machines (Mac with MPS, RTX 3070 with CUDA): how much the numbers move.
 
-Reads the phase5-* and phase5-cuda-* files of both attempts and compares
-checks, chosen epoch, dead channels and EER, with a paired bootstrap on the
-same 737 decisions. Trains nothing.
+Reads the Mac and CUDA result files of both attempts and compares checks,
+chosen epoch, dead channels and EER, with a paired bootstrap on the same
+737 decisions. Trains nothing.
 
     python -m src.experiments.platform_comparison
 """

@@ -48,6 +48,8 @@ Versione integrale e motivata in `docs/implementation-plan.md`, sezione
 - **Commenti e docstring brevi.** Descrivono il comportamento, il significato
   dei dati o un vincolo tecnico. Riferimenti a fasi, prompt, risultati storici e
   motivazioni sperimentali stanno nei documenti Markdown, non nel codice.
+  Anche i nomi dei file dei risultati, che contengono la fase, stanno solo nel
+  codice che li legge o li scrive, non nelle docstring.
 - **I file scritti prima della traduzione restano leggibili.** I nomi vecchi
   stanno in una sola tabella, `src/legacy.py`; checkpoint, modelli e cache con
   i nomi italiani si caricano ancora.

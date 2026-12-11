@@ -526,7 +526,8 @@ fatto tre osservazioni; le abbiamo verificate qui e accolte tutte.
 
    *Corretto*: le docstring dicono che cosa fa la funzione e che cosa
    controlla. Il nome del file che la funzione legge resta, perché è
-   comportamento. `phase4_references` è diventata `reference_model_scores`.
+   comportamento (scelta rivista nel secondo giro, sotto).
+   `phase4_references` è diventata `reference_model_scores`.
    *Non cambiati, di proposito*: le etichette scritte nei CSV
    (`rf phase 4 (both, max)`, `hog (phase 4)`, la chiave `rf_phase4`
    nell'ambiente) e l'opzione `--attempt`. Cambiarli avrebbe cambiato
@@ -643,3 +644,33 @@ notebook `04` ha impiegato 943,9 secondi invece dei soliti 7, con la stessa
 loss fino alla quinta cifra. È compatibile con lo stop del Mac già descritto
 nel §6. Il notebook `04` è stato rieseguito con `caffeinate`: 122 secondi in
 tutto, epoche fra 7,2 e 7,5 secondi contro 7,4–7,7 nella versione pubblicata.
+
+### Secondo giro (2026-12-11)
+
+Il collega ha ricontrollato il commit `7d4aaea`: nomi e import sono a posto.
+Ha segnalato ancora sei docstring che nominavano file con la fase nel nome
+(`phase5-*`, `phase4-validation.csv`, `phase4-full-hog-*`): in `config.py`
+(`siamese_prefix`), in `siamese_cnn.py` (il modulo e `reference_model_scores`),
+in `platform_comparison.py`, in `resnet_comparison.py` e nell'esempio d'uso di
+`classic_models.py`.
+
+*Verificato*: erano tutti nomi di file che il codice legge o scrive, non
+contesto sulle fasi; tenerli era una scelta dichiarata nel punto 2 sopra.
+*Deciso*: toglierli comunque dalle docstring, per due ragioni:
+
+- le docstring del modulo `siamese_cnn` e di `platform_comparison` ripetevano
+  il formato dei nomi che `siamese_prefix` definisce, e avrebbero potuto
+  smettere di coincidere con il codice;
+- una docstring descrive il compito; il nome del file sta già nel codice che
+  lo usa.
+
+Ora la docstring del modulo `siamese_cnn` rimanda a `siamese_prefix`, e la
+regola in `CLAUDE.md` lo dice esplicitamente. *Non cambiati, di proposito*:
+`src/legacy.py`, che esiste per convertire i nomi storici, e le etichette
+scritte nei CSV, per la ragione del punto 2.
+
+*Verificato senza rieseguire*: la modifica tocca solo docstring. L'albero
+sintattico (modulo `ast`) dei cinque file, con le docstring tolte, è identico
+a quello di `7d4aaea`; `compileall` e i 23 test passano. Il collega non ha
+potuto eseguire i test, perché nel suo ambiente mancano PyTorch e
+scikit-image: il loro esito è verificato solo sul Mac.

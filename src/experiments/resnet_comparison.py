@@ -6,7 +6,8 @@ Four levels, on validation except the fourth:
   3. paired bootstrap of ResNet against HOG at the same level and classifier;
   4. label prediction from a single signature, at 512, 32 and 6 dimensions,
      on the training and validation signers (test excluded).
-The recomputed HOG rows are checked against phase4-validation.csv.
+The recomputed HOG rows are checked against the saved validation rows of the
+classic models.
 
     python -m src.experiments.resnet_comparison
     python -m src.experiments.resnet_comparison --level4-only
