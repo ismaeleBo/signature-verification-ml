@@ -70,7 +70,12 @@ def far_frr(scores: np.ndarray, labels: np.ndarray, threshold: float) -> tuple[f
 
 
 def _candidate_thresholds(scores: np.ndarray) -> np.ndarray:
-    unique = np.unique(scores)
+    """Midpoints between adjacent distinct scores, plus one threshold beyond each end.
+
+    Computed in float64: in float32 a midpoint can round onto one of its two scores
+    and the 1e-9 margins vanish.
+    """
+    unique = np.unique(np.asarray(scores, dtype=np.float64))
     if unique.size == 1:
         return np.array([unique[0], unique[0] + 1e-9])
     midpoints = (unique[:-1] + unique[1:]) / 2.0
