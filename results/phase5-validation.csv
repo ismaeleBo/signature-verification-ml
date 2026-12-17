@@ -1,0 +1,5 @@
+model,aggregation,AUC_pairs,EER_combined,AUC_combined,EER_clean,AUC_clean,EER_skilled,AUC_skilled,EER_density_matched,AUC_density_matched
+siamese cnn,mean,0.9209,0.1152,0.9499,0.0528,0.989,0.1628,0.9108,0.1505,0.9158
+siamese cnn,max,0.9209,0.1142,0.9535,0.0443,0.9923,0.1714,0.9147,0.1624,0.9224
+"random-weight embedding, cosine",mean,0.9138,0.1195,0.9442,0.0424,0.9894,0.1732,0.899,0.1505,0.9345
+"random-weight embedding, cosine",max,0.9138,0.1428,0.9316,0.0338,0.9942,0.2051,0.8691,0.1341,0.9274

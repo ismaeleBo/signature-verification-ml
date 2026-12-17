@@ -1,0 +1,23 @@
+level,descriptor,model,aggregation,params,AUC_pairs,EER_combined,AUC_combined,EER_clean,AUC_clean,EER_skilled,AUC_skilled,EER_density_matched,AUC_density_matched
+no learning,hog (phase 4),cosine threshold,mean,,0.9224,0.1142,0.9434,0.0295,0.9971,0.1732,0.8898,0.1952,0.9031
+no learning,hog (phase 4),cosine threshold,max,,0.9224,0.109,0.9504,0.0233,0.9981,0.1542,0.9027,0.1624,0.9128
+no learning,resnet bin_native,cosine threshold,mean,,0.917,0.1195,0.9513,0.0148,0.9995,0.1923,0.903,0.1423,0.9341
+no learning,resnet bin_native,cosine threshold,max,,0.917,0.1299,0.95,0.0105,0.9992,0.1966,0.9009,0.1505,0.9212
+no learning,resnet bin_224,cosine threshold,mean,,0.9209,0.1152,0.9513,0.019,0.9984,0.1714,0.9042,0.1341,0.9288
+no learning,resnet bin_224,cosine threshold,max,,0.9209,0.1195,0.9543,0.0148,0.9989,0.1775,0.9097,0.1341,0.9314
+no learning,resnet gray_native,cosine threshold,mean,,0.9399,0.0961,0.9703,0.0105,0.9991,0.1204,0.9415,0.1177,0.96
+no learning,resnet gray_native,cosine threshold,max,,0.9399,0.1057,0.9619,0.0148,0.9992,0.1628,0.9246,0.0976,0.9564
+no learning,resnet gray_224,cosine threshold,mean,,0.9367,0.1195,0.9617,0.019,0.999,0.1523,0.9244,0.1587,0.9386
+no learning,resnet gray_224,cosine threshold,max,,0.9367,0.0961,0.9697,0.0148,0.9994,0.1333,0.9401,0.1177,0.954
+trained,hog (phase 4),svm,mean,"{""C"": 1.0, ""kernel"": ""linear""}",0.9332,0.0961,0.9582,0.0105,0.9992,0.1585,0.9172,0.1587,0.914
+trained,hog (phase 4),svm,max,"{""C"": 1.0, ""kernel"": ""linear""}",0.9332,0.1057,0.9592,0.019,0.9982,0.1437,0.9202,0.1505,0.9208
+trained,hog (phase 4),rf,mean,"{""max_features"": 0.2, ""min_samples_leaf"": 5}",0.9397,0.0919,0.9627,0.0105,0.9985,0.1437,0.927,0.1587,0.929
+trained,hog (phase 4),rf,max,"{""max_features"": 0.2, ""min_samples_leaf"": 5}",0.9397,0.0857,0.971,0.0086,0.9997,0.1333,0.9422,0.1259,0.9538
+trained,resnet bin_native,svm,mean,"{""C"": 0.01, ""kernel"": ""linear""}",0.9498,0.0719,0.9766,0.0043,0.9999,0.1142,0.9534,0.1177,0.9479
+trained,resnet bin_native,svm,max,"{""C"": 0.01, ""kernel"": ""linear""}",0.9498,0.0804,0.976,0.0043,0.9999,0.1204,0.9521,0.114,0.9504
+trained,resnet bin_native,rf,mean,"{""max_features"": 0.2, ""min_samples_leaf"": 5}",0.9486,0.0762,0.9745,0.0,1.0,0.1247,0.9489,0.114,0.944
+trained,resnet bin_native,rf,max,"{""max_features"": 0.2, ""min_samples_leaf"": 5}",0.9486,0.0814,0.9776,0.0,1.0,0.1185,0.9552,0.1058,0.9604
+trained,resnet gray_native,svm,mean,"{""C"": 0.1, ""kernel"": ""linear""}",0.9577,0.0571,0.9832,0.0,1.0,0.0909,0.9664,0.1058,0.962
+trained,resnet gray_native,svm,max,"{""C"": 0.1, ""kernel"": ""linear""}",0.9577,0.0709,0.9808,0.0,1.0,0.0995,0.9615,0.1058,0.9628
+trained,resnet gray_native,rf,mean,"{""max_features"": 0.2, ""min_samples_leaf"": 5}",0.9549,0.0823,0.9794,0.0,1.0,0.1185,0.9588,0.1177,0.9571
+trained,resnet gray_native,rf,max,"{""max_features"": 0.2, ""min_samples_leaf"": 5}",0.9549,0.0857,0.9786,0.0,1.0,0.1333,0.9573,0.1058,0.9704

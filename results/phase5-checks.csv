@@ -1,0 +1,11 @@
+check,value
+"pilot, run 1, epoch 1: loss",0.65212
+"pilot, run 1, epoch 2: loss",0.56706
+"pilot, run 2, epoch 1: loss",0.65212
+"pilot, run 2, epoch 2: loss",0.56706
+pilot: max loss difference between the two runs,0.0
+"pilot: seconds per 1,000-pair epoch, mean",8.0
+overfitting: loss at step 300,0.00022
+overfitting: final loss without dropout,9e-05
+overfitting: final accuracy,1.0
+"symmetry: max difference, initialized network",0.0
