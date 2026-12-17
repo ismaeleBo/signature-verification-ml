@@ -369,6 +369,12 @@ python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 64
 - **Ogni numero della CNN dichiara la macchina su cui è stato misurato.** Le due strade
   vanno avanti in parallelo, e nessuna tabella mette insieme numeri di Mac e 3070 senza
   dirlo.
+- **Il confronto si fa anche a parità d'informazione** (decisione 19 di
+  [`project-context.md`](../docs/project-context.md), 2026-12-17). La CNN resta sulla sola
+  maschera; accanto alla Random Forest su entrambi i blocchi, che resta il modello
+  principale, vanno al test la SVM e una Random Forest sul solo blocco forma, che vedono la
+  stessa informazione della CNN. Si aggiunge una ResNet-18 pre-addestrata e fine-tunata
+  (decisione 20).
 
 ## Limiti
 
@@ -382,6 +388,18 @@ python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 64
   funzione di confronto: non affermiamo né che l'addestramento aiuti né che non aiuti.
 - **Piattaforma**: i numeri di questo documento sono del Mac, arm64 con MPS. Quelli della
   3070 non coincideranno, ed è il confronto fra le due strade a dire di quanto.
+- **La CNN e la Random Forest non vedono la stessa informazione.** *Osservato il
+  2026-12-17.* La scelta dell'ingresso, sopra, dice che la maschera è "la stessa immagine
+  che vedono HOG e la Random Forest". Vale per il blocco forma, non per l'altro: la Random
+  Forest riceve anche due colonne di pressione, media e deviazione standard
+  dell'intensità del grigio dentro il tratto, che la CNN non vede. Il confronto CNN–RF
+  cambia quindi insieme il modello e l'informazione. A parità d'informazione il termine
+  di paragone è il solo blocco forma: su validation, aggregazione per massimo, la SVM solo
+  forma ha EER combinata 0,1109, pulita 0,0295 e abili 0,1775
+  ([`phase4-validation.csv`](phase4-validation.csv)); la CNN 0,1142, 0,0443 e 0,1714
+  ([`phase5-validation.csv`](phase5-validation.csv)). Sono vicine, e una parte del
+  vantaggio della Random Forest potrebbe venire dalla pressione. *Ipotesi, non testata*:
+  fra queste due non è stato fatto un bootstrap.
 
 ## Riproduzione
 
