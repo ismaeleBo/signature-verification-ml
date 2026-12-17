@@ -397,9 +397,16 @@ python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 64
   di paragone è il solo blocco forma: su validation, aggregazione per massimo, la SVM solo
   forma ha EER combinata 0,1109, pulita 0,0295 e abili 0,1775
   ([`phase4-validation.csv`](phase4-validation.csv)); la CNN 0,1142, 0,0443 e 0,1714
-  ([`phase5-validation.csv`](phase5-validation.csv)). Sono vicine, e una parte del
-  vantaggio della Random Forest potrebbe venire dalla pressione. *Ipotesi, non testata*:
-  fra queste due non è stato fatto un bootstrap.
+  ([`phase5-validation.csv`](phase5-validation.csv)). Sono vicine, e l'ipotesi era che
+  il vantaggio della Random Forest venisse soprattutto dalla pressione. Lo stesso giorno
+  l'abbiamo misurata con una Random Forest sul solo blocco forma
+  ([`phase4-svm.md`](phase4-svm.md)): 0,1057, 0,019 e 0,1523, meglio della CNN in tutte e
+  tre le condizioni. Il vantaggio della Random Forest sulla CNN viene quindi in parte dal
+  modello e in parte dalla pressione, in proporzioni diverse per condizione: in combinata
+  pesa di più la pressione (2,0 punti contro 0,85), nella pulita il modello (2,5 contro
+  1,0), sulle abili le due parti si equivalgono (1,9 e 1,9). *Osservato su validation, non
+  testato*: fra la CNN e i modelli sul solo blocco forma non è stato fatto un bootstrap; il
+  confronto si fa al test.
 
 ## Riproduzione
 

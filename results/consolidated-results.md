@@ -129,21 +129,28 @@ centrate. Fonte: [`phase4-validation.csv`](phase4-validation.csv) · documento: 
 | Random Forest, entrambi | media | 0,092 | 0,011 | 0,144 | 0,159 | 0,963 |
 | SVM entrambi (lineare, C = 1) | media | 0,096 | 0,011 | 0,159 | 0,159 | 0,958 |
 | SVM entrambi (lineare, C = 1) | max | 0,106 | 0,019 | 0,144 | 0,150 | 0,959 |
+| Random Forest, solo forma ¹ | max | 0,106 | 0,019 | 0,152 | 0,150 | 0,958 |
 | *soglia su coseno di HOG* | *max* | *0,109* | *0,023* | *0,154* | *0,162* | *0,950* |
 | *soglia su chamfer* | *max* | *0,110* | *0,034* | *0,186* | *0,171* | *0,946* |
 | SVM forma (lineare, C = 1) | max | 0,111 | 0,029 | 0,177 | 0,162 | 0,950 |
 | SVM forma (lineare, C = 1) | media | 0,125 | 0,029 | 0,192 | 0,207 | 0,943 |
+| Random Forest, solo forma ¹ | media | 0,125 | 0,034 | 0,177 | 0,207 | 0,950 |
 | *soglia su IoU* | *max* | *0,148* | *0,076* | *0,186* | *0,142* | *0,933* |
 | SVM spessore/pressione (RBF, C = 10, γ = 0,01) | max | 0,152 | 0,095 | 0,186 | 0,207 | 0,927 |
 | SVM spessore/pressione (RBF) | media | 0,158 | 0,087 | 0,201 | 0,215 | 0,918 |
+
+¹ Aggiunta il 2026-12-17 come controllo per la Fase 6 (decisione 19 di
+[`project-context.md`](../docs/project-context.md)): vede la stessa informazione della
+CNN, la sola maschera. Lettura in [`phase4-svm.md`](phase4-svm.md).
 
 **Il pavimento su validation** è la soglia sul **coseno di HOG con aggregazione per
 massimo**: 0,109 combinata. Il miglior modello addestrato lo batte di **2,3 punti**.
 
 Tre letture, tutte importanti per la relazione:
 
-1. **La sola forma, imparata, non batte la soglia sul coseno di HOG** (0,111 contro
-   0,109). Il guadagno arriva solo combinando forma e spessore/pressione.
+1. **La sola forma, imparata, non batte la soglia sul coseno di HOG** (SVM 0,111,
+   Random Forest 0,106, contro 0,109; per la Random Forest la differenza non è
+   affermabile, §5). Il guadagno arriva solo combinando forma e spessore/pressione.
 2. **Il solo spessore/pressione è chiaramente peggiore del pavimento** (0,152). È
    segnale vero, ma funziona *in aggiunta* alla forma, non al suo posto.
 3. L'IoU senza centraggio, il migliore della Fase 3, vale su validation 0,171. **Il solo
@@ -170,6 +177,8 @@ Fonte: [`phase4-bootstrap.csv`](phase4-bootstrap.csv)
 | Random Forest, max | densità appaiata | −0,036 | [−0,127; +0,029] | no |
 | SVM entrambi, media | pulita | −0,013 | [−0,030; 0,000] | al limite |
 | SVM forma, max | combinata | +0,002 | [−0,014; +0,028] | no, ed è peggiore |
+| Random Forest forma, max ¹ | combinata | −0,003 | [−0,031; +0,024] | no |
+| Random Forest forma, max ¹ | pulita | −0,004 | [−0,014; +0,013] | no |
 | SVM spessore/pressione, max | pulita | +0,072 | [+0,036; +0,104] | sì, **peggiore** |
 
 **L'unico miglioramento dimostrato è quello della Random Forest nella condizione

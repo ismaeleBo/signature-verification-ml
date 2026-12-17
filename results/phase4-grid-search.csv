@@ -48,3 +48,7 @@ rf_both,"{""max_features"": ""sqrt"", ""min_samples_leaf"": 1}",0.9073,0.0312,3,
 rf_both,"{""max_features"": ""sqrt"", ""min_samples_leaf"": 5}",0.9067,0.0304,4,20.6
 rf_both,"{""max_features"": 0.2, ""min_samples_leaf"": 1}",0.909,0.0322,2,45.2
 rf_both,"{""max_features"": 0.2, ""min_samples_leaf"": 5}",0.9109,0.0316,1,37.7
+rf_shape,"{""max_features"": ""sqrt"", ""min_samples_leaf"": 1}",0.8554,0.0302,4,23.3
+rf_shape,"{""max_features"": ""sqrt"", ""min_samples_leaf"": 5}",0.8558,0.0291,3,21.2
+rf_shape,"{""max_features"": 0.2, ""min_samples_leaf"": 1}",0.8564,0.0289,2,39.7
+rf_shape,"{""max_features"": 0.2, ""min_samples_leaf"": 5}",0.858,0.0279,1,32.9
