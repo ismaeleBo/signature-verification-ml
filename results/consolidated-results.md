@@ -131,8 +131,10 @@ centrate. Fonte: [`phase4-validation.csv`](phase4-validation.csv) · documento: 
 | SVM entrambi (lineare, C = 1) | max | 0,106 | 0,019 | 0,144 | 0,150 | 0,959 |
 | Random Forest, solo forma ¹ | max | 0,106 | 0,019 | 0,152 | 0,150 | 0,958 |
 | *soglia su coseno di HOG* | *max* | *0,109* | *0,023* | *0,154* | *0,162* | *0,950* |
+| Random Forest, senza pressione ² | max | 0,109 | 0,015 | 0,167 | 0,150 | 0,958 |
 | *soglia su chamfer* | *max* | *0,110* | *0,034* | *0,186* | *0,171* | *0,946* |
 | SVM forma (lineare, C = 1) | max | 0,111 | 0,029 | 0,177 | 0,162 | 0,950 |
+| Random Forest, senza pressione ² | media | 0,118 | 0,019 | 0,173 | 0,171 | 0,954 |
 | SVM forma (lineare, C = 1) | media | 0,125 | 0,029 | 0,192 | 0,207 | 0,943 |
 | Random Forest, solo forma ¹ | media | 0,125 | 0,034 | 0,177 | 0,207 | 0,950 |
 | *soglia su IoU* | *max* | *0,148* | *0,076* | *0,186* | *0,142* | *0,933* |
@@ -140,8 +142,13 @@ centrate. Fonte: [`phase4-validation.csv`](phase4-validation.csv) · documento: 
 | SVM spessore/pressione (RBF) | media | 0,158 | 0,087 | 0,201 | 0,215 | 0,918 |
 
 ¹ Aggiunta il 2026-12-17 come controllo per la Fase 6 (decisione 19 di
-[`project-context.md`](../docs/project-context.md)): vede la stessa informazione della
-CNN, la sola maschera. Lettura in [`phase4-svm.md`](phase4-svm.md).
+[`project-context.md`](../docs/project-context.md)). Vede il solo blocco forma. La prima
+versione di questa nota diceva "la stessa informazione della CNN": ne vede meno, perché
+quattro colonne del secondo blocco si calcolano dalla maschera (corretto il 2026-12-18).
+
+² Aggiunta il 2026-12-18: entrambi i blocchi senza `pressure` e `pressure_sd`, le due
+colonne calcolate sul grigio. Vede tutto ciò che si calcola dalla maschera, ed è il
+controllo a parità d'informazione con le reti. Lettura in [`phase4-svm.md`](phase4-svm.md).
 
 **Il pavimento su validation** è la soglia sul **coseno di HOG con aggregazione per
 massimo**: 0,109 combinata. Il miglior modello addestrato lo batte di **2,3 punti**.
@@ -150,7 +157,10 @@ Tre letture, tutte importanti per la relazione:
 
 1. **La sola forma, imparata, non batte la soglia sul coseno di HOG** (SVM 0,111,
    Random Forest 0,106, contro 0,109; per la Random Forest la differenza non è
-   affermabile, §5). Il guadagno arriva solo combinando forma e spessore/pressione.
+   affermabile, §5). Neanche tutto ciò che si calcola dalla maschera basta: la Random
+   Forest senza le due colonne di pressione dà 0,109, quanto il pavimento. Il guadagno
+   arriva aggiungendo `pressure` e `pressure_sd`, calcolate sul grigio, e se venga dalla
+   mano o dallo scanner su CEDAR non si può separare.
 2. **Il solo spessore/pressione è chiaramente peggiore del pavimento** (0,152). È
    segnale vero, ma funziona *in aggiunta* alla forma, non al suo posto.
 3. L'IoU senza centraggio, il migliore della Fase 3, vale su validation 0,171. **Il solo
@@ -179,6 +189,8 @@ Fonte: [`phase4-bootstrap.csv`](phase4-bootstrap.csv)
 | SVM forma, max | combinata | +0,002 | [−0,014; +0,028] | no, ed è peggiore |
 | Random Forest forma, max ¹ | combinata | −0,003 | [−0,031; +0,024] | no |
 | Random Forest forma, max ¹ | pulita | −0,004 | [−0,014; +0,013] | no |
+| Random Forest senza pressione, max ² | combinata | 0,000 | [−0,028; +0,028] | no |
+| Random Forest senza pressione, max ² | pulita | −0,009 | [−0,026; +0,002] | no |
 | SVM spessore/pressione, max | pulita | +0,072 | [+0,036; +0,104] | sì, **peggiore** |
 
 **L'unico miglioramento dimostrato è quello della Random Forest nella condizione

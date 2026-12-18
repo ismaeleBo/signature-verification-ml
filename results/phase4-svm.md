@@ -311,11 +311,16 @@ Valori per fold in [`phase4-controlled-cv.csv`](phase4-controlled-cv.csv).
 
 ## La Random Forest sul solo blocco forma (aggiunta il 2026-12-17)
 
+> *Corretta il 2026-12-18.* La prima versione di questa sezione presentava la Random
+> Forest forma come il controllo a parità d'informazione con la CNN, e attribuiva alla
+> pressione la sua distanza dalla Random Forest su entrambi i blocchi. Nessuna delle due
+> cose era esatta: la correzione e la misura giusta sono nella
+> [sezione successiva](#la-random-forest-senza-le-due-colonne-di-pressione-aggiunta-il-2026-12-18).
+
 Aggiunta come controllo per la Fase 6 (decisione 19 di
 [`project-context.md`](../docs/project-context.md)). La CNN della Fase 5 vede solo la
 maschera binaria, mentre la Random Forest su entrambi i blocchi riceve anche le due
-colonne di pressione calcolate sul grigio: per confrontare i modelli a parità
-d'informazione serve un modello classico sul solo blocco forma. La SVM c'era già, la
+colonne di pressione calcolate sul grigio. La SVM sul solo blocco forma c'era già, la
 Random Forest no. Stessa griglia, stessi fold per firmatario, stessa PCA di HOG stimata
 dentro ciascun fold; la CV sceglie `max_features` 0,2 e `min_samples_leaf` 5, come per la
 Random Forest su entrambi i blocchi. Le righe già pubblicate dei CSV non cambiano: le nuove
@@ -335,25 +340,105 @@ Che cosa si osserva, tutto su validation:
 - **A parità d'informazione la Random Forest va meglio della SVM** in tutte e quattro le
   condizioni, da 0,5 punti di EER in combinata a 2,5 sulle abili.
 - **Spessore e pressione aggiungono** alla Random Forest 2,0 punti in combinata, 1,0 nella
-  pulita, 1,9 sulle abili e 2,5 a densità appaiata.
+  pulita, 1,9 sulle abili e 2,5 a densità appaiata. È l'intero blocco di sei colonne, non
+  la sola pressione.
 - **Contro il pavimento**, la soglia sul coseno di HOG, la Random Forest forma non è
   affermabilmente diversa in nessuna condizione: combinata −0,003 [−0,031; +0,024], pulita
   −0,004 [−0,014; +0,013], abili −0,002 [−0,056; +0,031], densità appaiata −0,012
   [−0,090; +0,048]. Conferma che la sola forma, imparata, non batte il coseno.
-- **Contro la CNN**, che vede la stessa informazione, la Random Forest forma ha l'EER più
-  basso in tutte le condizioni: 0,85 punti in combinata, 2,5 nella pulita, 1,9 sulle abili.
-  Il vantaggio della Random Forest su entrambi i blocchi rispetto alla CNN viene quindi in
-  parte dal modello e in parte dalla pressione.
+- **Contro la CNN** la Random Forest forma ha l'EER più basso in tutte le condizioni: 0,85
+  punti in combinata, 2,5 nella pulita, 1,9 sulle abili, pur vedendo meno informazione
+  della CNN. Nella prima versione questo punto diceva che la CNN "vede la stessa
+  informazione" e ne deduceva che il vantaggio della Random Forest su entrambi i blocchi
+  venisse "in parte dal modello e in parte dalla pressione".
 
 *Osservato, non testato*: fra la Random Forest forma e la SVM forma, e fra la Random
-Forest forma e la CNN, non è stato fatto un bootstrap. Il confronto a parità
-d'informazione si fa al test, in Fase 6.
+Forest forma e la CNN, non è stato fatto un bootstrap.
+
+## La Random Forest senza le due colonne di pressione (aggiunta il 2026-12-18)
+
+**Perché.** Rispondendo alla domanda "come si confrontano modelli che vedono feature
+diverse?" abbiamo riletto da dove viene ciascuna colonna (`ink_vector` in
+[`src/features/handcrafted.py`](../src/features/handcrafted.py)). Delle sei colonne del
+blocco spessore e pressione, **quattro si calcolano dalla maschera binaria**: quantità
+d'inchiostro, lunghezza dello scheletro, spessore medio del tratto, componenti connesse.
+**Solo `pressure` e `pressure_sd`**, media e deviazione standard del grigio dentro il
+tratto, vengono dal grigio. Ne seguono due errori nella sezione precedente:
+
+- la Random Forest forma non vede la stessa informazione della CNN, ne vede **meno**: le
+  mancano le quattro colonne calcolate dalla maschera, che la CNN, guardando la maschera,
+  può ricavare da sola;
+- la distanza fra la Random Forest forma e quella su entrambi i blocchi misura **l'intero
+  blocco**, non la pressione. Attribuirla alla pressione era un'ipotesi scritta come se
+  fosse una misura.
+
+**Che cosa.** Una Random Forest su entrambi i blocchi **senza le due colonne calcolate sul
+grigio**: vede tutto ciò che si ricava dalla maschera, la stessa informazione della CNN, e
+differisce dalla Random Forest su entrambi i blocchi solo per quelle due colonne. Stessa
+griglia, stessi fold per firmatario, stessa PCA di HOG dentro ciascun fold; la CV sceglie
+ancora `max_features` 0,2 e `min_samples_leaf` 5. Nei CSV è `rf_no_pressure`, blocco
+`both_no_pressure`; le colonne escluse sono `GRAY_LEVEL_NAMES` in `handcrafted.py`, e lo
+script si ferma con un errore se non le trova. Le righe già pubblicate non cambiano, e i
+modelli già salvati sono identici byte per byte.
+
+Su validation, aggregazione per massimo:
+
+| Modello | Che cosa vede | EER comb. | EER pulita | EER abili | EER dens. app. | AUC comb. |
+|---|---|---|---|---|---|---|
+| CNN, Fase 5, Mac | la maschera | 0,114 | 0,044 | 0,171 | 0,162 | 0,954 |
+| Random Forest forma | il blocco forma, dalla maschera | 0,106 | 0,019 | 0,152 | 0,150 | 0,958 |
+| **Random Forest senza pressione** | tutto ciò che si calcola dalla maschera | **0,109** | **0,015** | **0,167** | **0,150** | **0,958** |
+| Random Forest entrambi | la maschera e due colonne dal grigio | 0,086 | 0,009 | 0,133 | 0,126 | 0,971 |
+
+Scomposizione, in punti di EER guadagnati a ogni passo (negativo = peggiora):
+
+| Passo | Che cosa cambia | Combinata | Pulita | Abili | Dens. app. |
+|---|---|---|---|---|---|
+| CNN → Random Forest senza pressione | solo il modello | 0,52 | 2,95 | 0,43 | 1,19 |
+| Random Forest senza pressione → entrambi | solo le due colonne dal grigio | 2,33 | 0,62 | 3,38 | 2,46 |
+| Random Forest forma → senza pressione | le quattro colonne dalla maschera | −0,33 | +0,42 | −1,48 | 0,00 |
+
+Che cosa si osserva, tutto su validation:
+
+- **A parità esatta d'informazione la CNN è vicina alla Random Forest** in combinata (0,5
+  punti) e sulle abili (0,4). Il modello conta nella condizione pulita, 3,0 punti.
+- **Il vantaggio della Random Forest completa sulla CNN viene soprattutto dalle due colonne
+  di pressione** in combinata (2,3 punti su 2,85), sulle abili (3,4 su 3,8) e a densità
+  appaiata (2,5 su 3,65); nella pulita viene soprattutto dal modello (3,0 su 3,6). La frase
+  del 2026-12-17 indicava la direzione giusta, ma solo ora è una misura.
+- **Su validation le quattro colonne dalla maschera non portano niente di leggibile**:
+  aggiunte al blocco forma spostano l'EER di meno di 1,5 punti, con segno diverso a seconda
+  della condizione. Nella CV sui firmatari di training invece aiutano: l'AUC media sale da
+  0,858 a 0,879, e con le due colonne di pressione a 0,911
+  ([`phase4-grid-search.csv`](phase4-grid-search.csv), configurazione scelta). Due insiemi,
+  due metriche diverse (AUC sulle coppie contro EER per query): non si contraddicono, ma
+  l'effetto delle quattro colonne su firmatari nuovi resta incerto.
+- **Dove aiuta la pressione.** Aiuta meno nella pulita (0,6 punti), dove le negative sono
+  firme autentiche della stessa sessione e lo scanner non può agire; aiuta di più sulle
+  abili (3,4) e a densità appaiata (2,5), dove entrano le falsificazioni, scansionate in
+  un'altra sessione. È compatibile con due spiegazioni che su CEDAR non si separano: la
+  traccia dello scanner, oppure una pressione davvero diversa di chi falsifica. Nella
+  pulita inoltre l'EER senza pressione è già 0,015, e lo spazio per migliorare è poco.
+  *Ipotesi, non conclusione*: il posto per separarle è la Fase 7, con le firme del gruppo
+  acquisite in una sola sessione.
+- **Contro il pavimento**, la soglia sul coseno di HOG, nessun intervallo esclude lo zero:
+  combinata 0,000 [−0,028; +0,028], pulita −0,009 [−0,026; +0,002], abili +0,013
+  [−0,042; +0,059], densità appaiata −0,012 [−0,084; +0,061]
+  ([`phase4-bootstrap.csv`](phase4-bootstrap.csv)). Sulle abili la stima è peggiore del
+  coseno.
+
+*Osservato, non testato*: le scomposizioni sono differenze fra EER misurati su 11
+firmatari, senza bootstrap fra i modelli. Il confronto fra la CNN e la Random Forest senza
+pressione, e fra le due Random Forest, si fa al test, in Fase 6.
 
 ## Che cosa porta alla Fase 6
 
-- **Va al test anche la Random Forest sul solo blocco forma**, come controllo a parità
-  d'informazione con le reti (decisione 19), con aggregazione per massimo come la Random
-  Forest su entrambi i blocchi.
+- **Il controllo a parità d'informazione con le reti è la Random Forest senza le due
+  colonne di pressione** (decisione 19, corretta il 2026-12-18), con aggregazione per
+  massimo come la Random Forest su entrambi i blocchi. Sul test, la differenza fra le due
+  misura il contributo della pressione. La prima versione indicava la Random Forest sul
+  solo blocco forma, che vede meno delle reti; se porti anche quella al test lo decide il
+  protocollo della Fase 6.
 - **Al test vanno due modelli**: la Random Forest su entrambi i blocchi con aggregazione
   per massimo, il migliore in ogni condizione, e la SVM su entrambi i blocchi, il modello
   richiesto dal programma. La SVM si porta con l'aggregazione per **media**, migliore

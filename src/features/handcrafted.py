@@ -26,6 +26,9 @@ HOG_FINE = dict(orientations=9, pixels_per_cell=(16, 16),
 HOG_COARSE = dict(orientations=9, pixels_per_cell=(32, 32),
                   cells_per_block=(1, 1), feature_vector=True)
 HOG_PCA_COMPONENTS = 32
+# Columns of the thickness and pressure block computed from the gray image;
+# all the other features come from the binary mask.
+GRAY_LEVEL_NAMES = ("pressure", "pressure_sd")
 
 N_ROW_BINS = 16      # row profile: 192 rows -> 16 bands of 12
 N_COL_BINS = 32      # column profile: 384 columns -> 32 bands of 12
