@@ -120,6 +120,12 @@ class TestPlatforms(unittest.TestCase):
         self.assertEqual(siamese_prefix("cuda", 2), "phase5-cuda-")
         self.assertEqual(siamese_prefix("cuda", 1), "phase5-cuda-attempt1-")
 
+    def test_seed_in_file_names(self):
+        self.assertEqual(siamese_prefix("mps", 2, 42), "phase5-")
+        self.assertEqual(siamese_prefix("mps", 2, 1042), "phase5-seed1042-")
+        self.assertEqual(siamese_prefix("cuda", 2, 1042), "phase5-cuda-seed1042-")
+        self.assertEqual(siamese_prefix("cuda", 1, 2042), "phase5-cuda-seed2042-attempt1-")
+
     def _decisions(self, scores):
         rng = np.random.default_rng(0)
         rows = []
