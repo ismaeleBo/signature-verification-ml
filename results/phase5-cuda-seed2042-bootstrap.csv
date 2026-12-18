@@ -1,0 +1,17 @@
+cnn_aggregation,against,condition,EER_cnn,EER_cnn_ci95,diff,diff_ci95,outcome
+mean,"rf phase 4 (both, max)",combined,0.1152,"[0.0762, 0.1714]",0.0295,"[-0.009, 0.0748]",not significant
+mean,"rf phase 4 (both, max)",clean,0.0485,"[0.0259, 0.096]",0.04,"[0.021, 0.0809]",cnn worse
+mean,"rf phase 4 (both, max)",skilled,0.1714,"[0.0952, 0.2647]",0.0381,"[-0.0233, 0.1019]",not significant
+mean,"rf phase 4 (both, max)",density_matched,0.1788,"[0.0651, 0.2812]",0.0529,"[-0.0338, 0.1465]",not significant
+mean,hog cosine threshold (max),combined,0.1152,"[0.0762, 0.1714]",0.0062,"[-0.0412, 0.0609]",not significant
+mean,hog cosine threshold (max),clean,0.0485,"[0.0259, 0.096]",0.0252,"[0.0106, 0.0602]",cnn worse
+mean,hog cosine threshold (max),skilled,0.1714,"[0.0952, 0.2647]",0.0171,"[-0.0781, 0.1038]",not significant
+mean,hog cosine threshold (max),density_matched,0.1788,"[0.0651, 0.2812]",0.0164,"[-0.1362, 0.1516]",not significant
+max,"rf phase 4 (both, max)",combined,0.128,"[0.0717, 0.1806]",0.0424,"[-0.0096, 0.0852]",not significant
+max,"rf phase 4 (both, max)",clean,0.0485,"[0.0199, 0.0872]",0.04,"[0.0192, 0.0726]",cnn worse
+max,"rf phase 4 (both, max)",skilled,0.1775,"[0.0928, 0.2703]",0.0443,"[-0.0233, 0.1271]",not significant
+max,"rf phase 4 (both, max)",density_matched,0.1505,"[0.0569, 0.2529]",0.0246,"[-0.0388, 0.1379]",not significant
+max,hog cosine threshold (max),combined,0.128,"[0.0717, 0.1806]",0.019,"[-0.0388, 0.0706]",not significant
+max,hog cosine threshold (max),clean,0.0485,"[0.0199, 0.0872]",0.0252,"[0.0084, 0.0551]",cnn worse
+max,hog cosine threshold (max),skilled,0.1775,"[0.0928, 0.2703]",0.0233,"[-0.0762, 0.1247]",not significant
+max,hog cosine threshold (max),density_matched,0.1505,"[0.0569, 0.2529]",-0.0119,"[-0.1438, 0.1404]",not significant

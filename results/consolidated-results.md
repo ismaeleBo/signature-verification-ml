@@ -476,6 +476,19 @@ Da citare così: **cambiare soltanto la macchina sposta l'EER della CNN quanto l
 differenze fra modelli che stavamo leggendo**. Il bootstrap sui firmatari non contiene
 questa variabilità: per la CNN servono più addestramenti con seed diversi.
 
+**Tre seed per macchina (2026-12-18).** Seed 42, 1042 e 2042 su entrambe le macchine. Dati:
+[`phase5-seeds.csv`](phase5-seeds.csv), [`phase5-seed-spread.csv`](phase5-seed-spread.csv) ·
+documenti: [`phase5-cnn.md`](phase5-cnn.md), [`platform-comparison.md`](platform-comparison.md)
+
+| Rete adottata, massimo, EER | Mac, media ± dev. std. | 3070, media ± dev. std. | Cambia solo il seed | Cambia solo la macchina |
+|---|---|---|---|---|
+| combinata | 0,124 ± 0,010 | 0,116 ± 0,012 | 1,4 punti | 0,8 punti |
+| pulita | 0,048 ± 0,008 | 0,046 ± 0,008 | 1,0 punti | 0,7 punti |
+
+Sui sei addestramenti la combinata va da 0,105 a 0,133; lo 0,114 del Mac è il migliore dei
+tre seed del Mac. Da citare così: **cambiare macchina sposta l'EER della CNN quanto cambiare
+seed, non di più**; descrizione su tre seed per macchina, non un test.
+
 ---
 
 ## 9. Conteggi del dataset, degli split e delle coppie
@@ -535,9 +548,10 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 | Una CNN addestrata da zero non supera la Random Forest | 0,114 contro 0,086 comb.; nella pulita peggiore, IC [+0,0125; +0,0589] | validation | sezione 8quater |
 | Una baseline con embedding a pesi casuali ottiene EER vicini alla CNN (non isola l'effetto dell'addestramento: cambia anche la funzione di confronto) | 0,1152 contro 0,1195 comb., aggregazione media, senza bootstrap fra le due | validation | sezione 8quater |
 | Senza normalizzazione la rete del piano perde metà dell'ultimo strato | 59 canali su 128 mai attivi dopo l'addestramento, 6 all'inizio | training | sezione 8quater |
-| L'addestramento della CNN si riproduce dal seed, sulla stessa macchina | rieseguito: stessi CSV, pesi identici bit per bit; pilota con differenza zero sul Mac e sulla 3070 | — | `phase5-cnn.md` |
+| L'addestramento della CNN si riproduce dal seed, sulla stessa macchina | rieseguito: stessi CSV, pesi identici bit per bit; pilota con differenza zero sul Mac e sulla 3070; il 2026-12-18 anche l'addestramento completo sulla 3070 | — | `phase5-cnn.md`, `platform-comparison.md` |
 | Cambiare macchina sposta l'EER della CNN di alcuni punti | fino a +0,0447 in una cella; epoca scelta 3 contro 2 | validation | sezione 8quinquies |
 | …ma non le conclusioni della Fase 5 | su entrambe la CNN non batte mai un riferimento ed è peggiore della RF nella pulita | validation | sezione 8quinquies |
+| Cambiare seed sposta l'EER della CNN quanto cambiare macchina | massimo, combinata: 1,4 punti cambiando solo il seed, 0,8 solo la macchina; sei addestramenti da 0,105 a 0,133 | validation | sezione 8quinquies |
 
 ---
 

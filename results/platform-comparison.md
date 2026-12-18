@@ -1,6 +1,7 @@
 # La stessa CNN su due macchine: Mac contro RTX 3070
 
-Misurato il 2026-12-09, **su validation**. Codice: [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py), lo
+Misurato il 2026-12-09, **su validation**; tre seed per macchina il 2026-12-18, nella
+[sezione dedicata](#tre-seed-per-macchina-2026-12-18). Codice: [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py), lo
 stesso sulle due macchine, e [`src/experiments/platform_comparison.py`](../src/experiments/platform_comparison.py).
 Tabella completa: [`platform-comparison.csv`](platform-comparison.csv). File delle due
 strade: `phase5-*` per il Mac, `phase5-cuda-*` per la 3070. Il contesto della decisione è in
@@ -214,11 +215,70 @@ seed diversi.
    dimostra già che gli ingressi coincidevano. Le impronte saranno registrate dai run
    della Fase 6.
 
+## Tre seed per macchina (2026-12-18)
+
+La domanda lasciata aperta qui sotto, nei *Limiti*, era se cambiare macchina sposti i
+numeri più o meno che cambiare seed. Il 2026-12-18 la rete adottata è stata addestrata con
+i seed 42, 1042 e 2042 su entrambe le macchine: sei addestramenti, valutati sulle stesse
+737 decisioni. La tabella per addestramento è in [`phase5-cnn.md`](phase5-cnn.md); qui il
+confronto fra le due fonti di variabilità. Fonte:
+[`phase5-seed-spread.csv`](phase5-seed-spread.csv).
+
+**Prima, la ripetibilità dell'addestramento completo.** Con il codice nuovo e il seed 42
+ciascuna macchina ha ridato i propri file pubblicati. Sul Mac il checkpoint è identico byte
+per byte. Sulla 3070, dove nel 2026-12-09 la ripetibilità era verificata solo sul pilota,
+cambiano solo i secondi per epoca e il file dell'ambiente: le loss di tutte le epoche, la
+scelta dell'epoca e gli EER coincidono. I numeri pubblicati della 3070 venivano da un codice
+precedente alla traduzione, al refactoring e alla correzione delle soglie `float32`: nessuna
+di queste modifiche li ha cambiati.
+
+EER della CNN su validation, aggregazione per massimo, in punti per le ultime due colonne:
+
+| Condizione | Mac, media ± dev. std. | 3070, media ± dev. std. | Cambia solo il seed | Cambia solo la macchina |
+|---|---|---|---|---|
+| combinata | 0,124 ± 0,010 | 0,116 ± 0,012 | 1,4 | 0,8 |
+| pulita | 0,048 ± 0,008 | 0,046 ± 0,008 | 1,0 | 0,7 |
+| abili | 0,180 ± 0,010 | 0,168 ± 0,009 | 1,1 | 1,2 |
+| densità appaiata | 0,168 ± 0,005 | 0,160 ± 0,010 | 0,9 | 0,8 |
+
+Le ultime due colonne sono la differenza assoluta media fra due addestramenti che
+differiscono **solo** per il seed (sei coppie, sulla stessa macchina) o **solo** per la
+macchina (tre coppie, con lo stesso seed). La deviazione standard è campionaria, su tre
+valori.
+
+- **Cambiare macchina sposta l'EER quanto cambiare seed, non di più.** Con il massimo, da
+  0,7 a 1,2 punti cambiando macchina, da 0,9 a 1,4 cambiando seed; con la media da 1,8 a 3,0
+  punti in entrambi i casi. L'ipotesi lasciata da verificare è confermata in modo
+  descrittivo: per la CNN la macchina è una fonte di variabilità come un'altra, non un
+  errore da correggere.
+- **I 4,5 punti del 2026-12-09 non erano un'anomalia della piattaforma.** Erano nella
+  densità appaiata con la media: nella stessa cella, sui sei addestramenti, l'EER va da
+  0,150 a 0,195, e cambiare seed la sposta in media di 3,0 punti, quanto cambiare macchina.
+- **La rete non addestrata è identica sulle due macchine con tutti e tre i seed**:
+  differenza zero in ogni cella. È la stessa prova del 2026-12-09 che gli ingressi sono gli
+  stessi, ripetuta tre volte.
+- **La scelta dell'epoca si scambia**: sul Mac 3, 5 e 2 per i tre seed, sulla 3070 2, 2 e
+  5.
+
+**Un'impronta diversa, senza effetto sui numeri.** I file dell'ambiente registrano ora
+l'impronta degli ingressi. Maschere e Random Forest della Fase 4 sono identiche sulle due
+macchine; `features.npz` no (`fa10ba928397bd6f` sulla 3070, `73da391deec5385a` sul Mac).
+Quello che la CNN ne usa coincide: la differenza d'inchiostro di ogni decisione è uguale
+nei sei file di punteggi, e `platform_comparison` si ferma se non lo è; il controllo di
+parità con la Fase 4, che ricalcola Random Forest e coseno di HOG dalle feature, è passato
+su entrambe. L'ipotesi è che il file della 3070 sia stato scritto prima della traduzione,
+con i nomi delle feature in italiano che `load_features` traduce al caricamento. *Da
+verificare* con un'impronta del contenuto, che sul Mac vale `803ec212fa91f9a6` (comando in
+*Riproduzione*).
+
+*Osservato su validation, con tre seed per macchina*: descrizione, non test.
+
 ## Che cosa cambia per la Fase 6
 
 - **La CNN va addestrata più volte, con seed diversi, e riportata con la sua
   dispersione.** Il bootstrap sui firmatari da solo sottostima l'incertezza di una rete
   neurale. Sulla 3070 un addestramento completo dura pochi minuti, quindi è fattibile.
+  *Fatto su validation il 2026-12-18*: tre seed per macchina, sezione sopra.
 - **Gli addestramenti della Fase 6 si fanno sulla 3070**, con il Mac come controllo.
 - **Nessuna tabella mette insieme numeri di due macchine senza dirlo**, come già previsto.
 - **L'aggregazione della CNN va fissata prima del test.** Nella Fase 4 vince il massimo su
@@ -230,12 +290,15 @@ seed diversi.
 - **Una sola rete per macchina.** Non sappiamo se la differenza fra Mac e 3070 sia più
   grande o più piccola di quella fra due seed sulla stessa macchina: per dirlo servono più
   seed per macchina. L'ipotesi più semplice è che cambiare macchina equivalga a cambiare
-  seed, **da verificare**.
+  seed, **da verificare**. *Superato il 2026-12-18*: con tre seed per macchina l'ipotesi è
+  confermata in modo descrittivo (sezione sopra). Tre seed restano pochi per un test.
 - **11 firmatari di validation**, intervalli larghi.
 - **16 confronti fra le due reti addestrate**, uno al limite della significatività: nessuna
   correzione per confronti multipli.
 - **Sulla 3070 la ripetibilità è verificata sul pilota**, non sull'addestramento completo,
-  e i controlli del primo tentativo non sono stati eseguiti.
+  e i controlli del primo tentativo non sono stati eseguiti. *Il 2026-12-18 è verificata
+  anche sull'addestramento completo della rete adottata*; i controlli del primo tentativo
+  restano non eseguiti.
 
 ## Riproduzione
 
@@ -257,8 +320,25 @@ python -m src.experiments.siamese_cnn
 python -m src.experiments.siamese_cnn --attempt 1
 ```
 
-Sulla 3070 si aggiunge `--eval-batch 32`. Poi, dove ci sono i file di entrambe:
+Sulla 3070 si aggiunge `--eval-batch 32`. I seed 1042 e 2042, su ciascuna macchina:
+
+```bash
+python -m src.experiments.siamese_cnn --seed 1042
+```
+
+```bash
+python -m src.experiments.siamese_cnn --seed 2042
+```
+
+Poi, dove ci sono i file di entrambe:
 
 ```bash
 conda run -n signature-verification python -m src.experiments.platform_comparison
+```
+
+L'impronta del contenuto delle feature, uguale se le feature sono le stesse anche quando il
+file è stato scritto con i nomi in italiano:
+
+```bash
+conda run -n signature-verification python -c "import hashlib, numpy as np; from src.features.handcrafted import load_features; f = load_features(); h = hashlib.sha256(); [h.update(k.encode() + np.ascontiguousarray(f[k]).tobytes()) for k in sorted(f)]; print(h.hexdigest()[:16])"
 ```

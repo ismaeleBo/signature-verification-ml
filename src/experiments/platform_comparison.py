@@ -2,27 +2,32 @@
 
 Reads the Mac and CUDA result files of both attempts and compares checks,
 chosen epoch, dead channels and EER, with a paired bootstrap on the same
-737 decisions. Trains nothing.
+737 decisions. With the adopted network trained on every seed of
+TRAINING_SEEDS on both machines, it also compares how much the EER moves
+between two trainings that differ only in the seed and between two that differ
+only in the machine. Trains nothing.
 
     python -m src.experiments.platform_comparison
 """
 from __future__ import annotations
 
 import sys
+from itertools import combinations
 
 import numpy as np
 
-from src.config import RESULTS_DIR, siamese_prefix
+from src.config import RESULTS_DIR, SEED, TRAINING_SEEDS, siamese_prefix
 from src.evaluation.bootstrap import bootstrap_eer_diff, outcome
 from src.evaluation.metrics import condition_masks, eer
 from src.tables import read_csv, write_csv
 
 PLATFORMS = {"mac": "mps", "3070": "cuda"}
 SCORE_COLUMNS = ("cnn_mean", "cnn_max", "initial_mean", "initial_max")
+CONDITIONS = ("combined", "clean", "skilled", "density_matched")
 
 
-def file_name(platform_name: str, attempt: int, kind: str) -> str:
-    return f"{siamese_prefix(PLATFORMS[platform_name], attempt)}{kind}.csv"
+def file_name(platform_name: str, attempt: int, kind: str, seed: int = SEED) -> str:
+    return f"{siamese_prefix(PLATFORMS[platform_name], attempt, seed)}{kind}.csv"
 
 
 def missing_files(kinds=("curves", "scores", "dead-channels")) -> list[str]:
@@ -81,6 +86,54 @@ def chosen_epoch(curve: list[dict]) -> int:
     return int(min(selection, key=lambda r: float(r["loss_selection"]))["epoch"])
 
 
+def missing_seed_files() -> list[str]:
+    expected = [file_name(platform_name, 2, kind, seed) for platform_name in PLATFORMS
+                for seed in TRAINING_SEEDS for kind in ("validation", "scores", "curves")]
+    return [name for name in expected if not (RESULTS_DIR / name).exists()]
+
+
+def seed_runs() -> list[dict]:
+    """EER of the adopted network for every machine and training seed, on the same decisions."""
+    reference = read_csv(RESULTS_DIR / file_name("mac", 2, "scores"))
+    rows = []
+    for platform_name in PLATFORMS:
+        for seed in TRAINING_SEEDS:
+            check_alignment(reference, read_csv(RESULTS_DIR / file_name(platform_name, 2, "scores", seed)))
+            epoch = chosen_epoch(read_csv(RESULTS_DIR / file_name(platform_name, 2, "curves", seed)))
+            for r in read_csv(RESULTS_DIR / file_name(platform_name, 2, "validation", seed)):
+                rows.append({"platform": platform_name, "seed": seed, "model": r["model"],
+                             "aggregation": r["aggregation"], "chosen_epoch": epoch,
+                             **{f"EER_{c}": float(r[f"EER_{c}"]) for c in CONDITIONS},
+                             "AUC_combined": float(r["AUC_combined"])})
+    return rows
+
+
+def seed_spread(runs: list[dict]) -> list[dict]:
+    """Per model, aggregation and condition: mean and standard deviation over the seeds on each
+    machine, and the mean absolute EER difference between two trainings that differ only in the
+    seed (same machine) or only in the machine (same seed)."""
+    rows = []
+    for model, aggregation in dict.fromkeys((r["model"], r["aggregation"]) for r in runs):
+        selected = {(r["platform"], r["seed"]): r for r in runs
+                    if (r["model"], r["aggregation"]) == (model, aggregation)}
+        for condition in CONDITIONS:
+            values = {key: r[f"EER_{condition}"] for key, r in selected.items()}
+            row = {"model": model, "aggregation": aggregation, "condition": condition}
+            for platform_name in PLATFORMS:
+                per_seed = np.array([values[platform_name, seed] for seed in TRAINING_SEEDS])
+                row[f"mean_{platform_name}"] = round(float(per_seed.mean()), 4)
+                row[f"sd_{platform_name}"] = round(float(per_seed.std(ddof=1)), 4)
+            every = np.array(list(values.values()))
+            row["min_all"], row["max_all"] = float(every.min()), float(every.max())
+            row["abs_diff_between_seeds"] = round(float(np.mean(
+                [abs(values[p, s] - values[p, t]) for p in PLATFORMS
+                 for s, t in combinations(TRAINING_SEEDS, 2)])), 4)
+            row["abs_diff_between_machines"] = round(float(np.mean(
+                [abs(values["mac", s] - values["3070", s]) for s in TRAINING_SEEDS])), 4)
+            rows.append(row)
+    return rows
+
+
 def print_side_by_side(title: str, mac: list[dict], cuda: list[dict], key: str, value: str) -> None:
     print(f"\n{title}")
     mac_values = {r[key]: r[value] for r in mac}
@@ -129,6 +182,22 @@ def main() -> None:
                   f"[{r['ci95_low']:+.4f}; {r['ci95_high']:+.4f}]  {r['outcome']}")
         rows += attempt_rows
     write_csv(rows, RESULTS_DIR / "platform-comparison.csv")
+
+    missing = missing_seed_files()
+    if missing:
+        print(f"\nseed comparison skipped, missing: {', '.join(missing)}")
+        return
+    runs = seed_runs()
+    spread = seed_spread(runs)
+    print(f"\nadopted network, seeds {TRAINING_SEEDS}: EER mean ± sd per machine; "
+          "mean |difference| changing only the seed or only the machine")
+    for r in spread:
+        print(f"  {r['model'][:31]:31s} {r['aggregation']:4s} {r['condition']:16s} "
+              f"mac {r['mean_mac']:.4f} ± {r['sd_mac']:.4f}  "
+              f"3070 {r['mean_3070']:.4f} ± {r['sd_3070']:.4f}  "
+              f"seed {r['abs_diff_between_seeds']:.4f}  machine {r['abs_diff_between_machines']:.4f}")
+    write_csv(runs, RESULTS_DIR / "phase5-seeds.csv")
+    write_csv(spread, RESULTS_DIR / "phase5-seed-spread.csv")
 
 
 if __name__ == "__main__":

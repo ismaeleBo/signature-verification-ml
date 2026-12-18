@@ -1,0 +1,25 @@
+platform,seed,model,aggregation,chosen_epoch,EER_combined,EER_clean,EER_skilled,EER_density_matched,AUC_combined
+mac,42,siamese cnn,mean,3,0.1152,0.0528,0.1628,0.1505,0.9499
+mac,42,siamese cnn,max,3,0.1142,0.0443,0.1714,0.1624,0.9535
+mac,42,"random-weight embedding, cosine",mean,3,0.1195,0.0424,0.1732,0.1505,0.9442
+mac,42,"random-weight embedding, cosine",max,3,0.1428,0.0338,0.2051,0.1341,0.9316
+mac,1042,siamese cnn,mean,5,0.1247,0.0485,0.1775,0.1788,0.9452
+mac,1042,siamese cnn,max,5,0.1238,0.0424,0.1775,0.1706,0.9497
+mac,1042,"random-weight embedding, cosine",mean,5,0.129,0.0338,0.1966,0.1624,0.9405
+mac,1042,"random-weight embedding, cosine",max,5,0.1342,0.0338,0.1966,0.1624,0.9342
+mac,2042,siamese cnn,mean,2,0.1447,0.0804,0.2009,0.1952,0.9354
+mac,2042,siamese cnn,max,2,0.1333,0.0571,0.1904,0.1706,0.9439
+mac,2042,"random-weight embedding, cosine",mean,2,0.1437,0.0424,0.2156,0.1423,0.9333
+mac,2042,"random-weight embedding, cosine",max,2,0.1299,0.0295,0.1966,0.1058,0.9362
+3070,42,siamese cnn,mean,2,0.1395,0.0719,0.1966,0.1952,0.9397
+3070,42,siamese cnn,max,2,0.1047,0.0528,0.1628,0.1587,0.9515
+3070,42,"random-weight embedding, cosine",mean,2,0.1195,0.0424,0.1732,0.1505,0.9442
+3070,42,"random-weight embedding, cosine",max,2,0.1428,0.0338,0.2051,0.1341,0.9316
+3070,1042,siamese cnn,mean,2,0.1099,0.0528,0.1628,0.1505,0.9509
+3070,1042,siamese cnn,max,2,0.1152,0.0381,0.1628,0.1706,0.9553
+3070,1042,"random-weight embedding, cosine",mean,2,0.129,0.0338,0.1966,0.1624,0.9405
+3070,1042,"random-weight embedding, cosine",max,2,0.1342,0.0338,0.1966,0.1624,0.9342
+3070,2042,siamese cnn,mean,5,0.1152,0.0485,0.1714,0.1788,0.9458
+3070,2042,siamese cnn,max,5,0.128,0.0485,0.1775,0.1505,0.9484
+3070,2042,"random-weight embedding, cosine",mean,5,0.1437,0.0424,0.2156,0.1423,0.9333
+3070,2042,"random-weight embedding, cosine",max,5,0.1299,0.0295,0.1966,0.1058,0.9362

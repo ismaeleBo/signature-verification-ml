@@ -167,8 +167,12 @@ def train_model(setup: TrainingSetup, pools, images, device, epochs: int, seed: 
     return model, rows, best_state
 
 
-def select_epoch(setup: TrainingSetup, split, images, device) -> tuple[int, list[dict], list[int]]:
-    """Run A: the epoch with the lowest loss on held-out training signers."""
+def select_epoch(setup: TrainingSetup, split, images, device,
+                 seed: int = SEED) -> tuple[int, list[dict], list[int]]:
+    """Run A: the epoch with the lowest loss on held-out training signers.
+
+    The held-out signers and their pairs depend only on SEED; `seed` drives the training.
+    """
     kept, held_out = hold_out_signers(split, N_SELECTION_SIGNERS, SEED)
     pools = all_training_pairs(restrict_to_signers(split, kept))
     selection_left, selection_right, selection_labels = pair_arrays(sample_from_pools(
@@ -181,14 +185,15 @@ def select_epoch(setup: TrainingSetup, split, images, device) -> tuple[int, list
         return {"loss_selection": round(bce_loss(logits, selection_labels), 5),
                 "auc_selection": round(float(roc_auc_score(selection_labels, logits)), 4)}
 
-    _, rows, _ = train_model(setup, pools, images, device, MAX_EPOCHS, SEED, monitor, PATIENCE,
+    _, rows, _ = train_model(setup, pools, images, device, MAX_EPOCHS, seed, monitor, PATIENCE,
                              "A selection")
     best_epoch = min(rows, key=lambda r: r["loss_selection"])["epoch"]
     print(f"  chosen epoch: {best_epoch}")
     return best_epoch, rows, held_out
 
 
-def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data: PairData):
+def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data: PairData,
+                seed: int = SEED):
     """Run B: all training signers for `n_epochs`; validation only for the curves."""
     pools = all_training_pairs(split)
     print(f"B. final: 33 signers, {n_epochs} epochs")
@@ -202,7 +207,7 @@ def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data
                 "EER_validation_max": report["EER_combined"],
                 "EER_clean_max": report["EER_clean"]}
 
-    model, rows, _ = train_model(setup, pools, images, device, n_epochs, SEED, monitor, None, "B final")
+    model, rows, _ = train_model(setup, pools, images, device, n_epochs, seed, monitor, None, "B final")
     return model, rows
 
 

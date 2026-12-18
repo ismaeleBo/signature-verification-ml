@@ -1,0 +1,16 @@
+key,value
+platform,mps
+gpu,Apple GPU (MPS)
+system,macOS-27.0-arm64-arm-64bit
+architecture,arm64
+python,3.10.22
+torch,2.13.0
+cuda,
+cudnn,
+numpy,2.2.6
+scikit_learn,1.7.2
+eval_batch,128
+commit,7a7834d
+sha256_centered_masks,13884e999b4c74ca
+sha256_features,73da391deec5385a
+sha256_rf_phase4,e829d528e3a5db8a

@@ -1,0 +1,11 @@
+run,epoch,loss_training,loss_selection,auc_selection,seconds,loss_validation,EER_validation_max,EER_clean_max
+A selection,1,0.47073,0.49097,0.8526,68.4,,,
+A selection,2,0.32129,0.47451,0.8731,66.9,,,
+A selection,3,0.29388,0.51979,0.8675,67.9,,,
+A selection,4,0.2831,0.51624,0.867,67.3,,,
+A selection,5,0.26731,0.49523,0.8722,66.4,,,
+A selection,6,0.24733,0.4938,0.8739,68.2,,,
+A selection,7,0.23846,0.48692,0.8838,66.5,,,
+A selection,8,0.22192,0.53305,0.8833,67.5,,,
+B final,1,0.49557,,,66.9,0.42417,0.1195,0.0571
+B final,2,0.36161,,,69.5,0.39122,0.1333,0.0571
