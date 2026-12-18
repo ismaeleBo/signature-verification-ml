@@ -10,6 +10,7 @@ MODELS_DIR = RESULTS_DIR / "models"      # untracked: regenerated from the seed
 MEDIA_DIR = Path("media")
 
 SEED = 42
+TRAINING_SEEDS = (SEED, 1042, 2042)   # spaced apart: epoch e draws its pairs with seed + e
 
 
 def siamese_prefix(platform_name: str, attempt: int, seed: int = SEED) -> str:
