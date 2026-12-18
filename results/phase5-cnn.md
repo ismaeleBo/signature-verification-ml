@@ -442,9 +442,11 @@ un test.
 - **Il confronto si fa anche a parità d'informazione** (decisione 19 di
   [`project-context.md`](../docs/project-context.md), 2026-12-17). La CNN resta sulla sola
   maschera; accanto alla Random Forest su entrambi i blocchi, che resta il modello
-  principale, vanno al test la SVM e una Random Forest sul solo blocco forma, che vedono la
-  stessa informazione della CNN. Si aggiunge una ResNet-18 pre-addestrata e fine-tunata
-  (decisione 20).
+  principale, va al test una Random Forest senza le due colonne di pressione, che vede
+  tutto ciò che si calcola dalla maschera: la stessa informazione della CNN. *Corretto il
+  2026-12-18*: la prima versione indicava la SVM e la Random Forest sul solo blocco forma,
+  che vedono meno della CNN (vedi *Limiti*). Si aggiunge una ResNet-18 pre-addestrata e
+  fine-tunata (decisione 20).
 
 ## Limiti
 
@@ -463,20 +465,28 @@ un test.
   che vedono HOG e la Random Forest". Vale per il blocco forma, non per l'altro: la Random
   Forest riceve anche due colonne di pressione, media e deviazione standard
   dell'intensità del grigio dentro il tratto, che la CNN non vede. Il confronto CNN–RF
-  cambia quindi insieme il modello e l'informazione. A parità d'informazione il termine
-  di paragone è il solo blocco forma: su validation, aggregazione per massimo, la SVM solo
-  forma ha EER combinata 0,1109, pulita 0,0295 e abili 0,1775
-  ([`phase4-validation.csv`](phase4-validation.csv)); la CNN 0,1142, 0,0443 e 0,1714
-  ([`phase5-validation.csv`](phase5-validation.csv)). Sono vicine, e l'ipotesi era che
-  il vantaggio della Random Forest venisse soprattutto dalla pressione. Lo stesso giorno
-  l'abbiamo misurata con una Random Forest sul solo blocco forma
-  ([`phase4-svm.md`](phase4-svm.md)): 0,1057, 0,019 e 0,1523, meglio della CNN in tutte e
-  tre le condizioni. Il vantaggio della Random Forest sulla CNN viene quindi in parte dal
-  modello e in parte dalla pressione, in proporzioni diverse per condizione: in combinata
-  pesa di più la pressione (2,0 punti contro 0,85), nella pulita il modello (2,5 contro
-  1,0), sulle abili le due parti si equivalgono (1,9 e 1,9). *Osservato su validation, non
-  testato*: fra la CNN e i modelli sul solo blocco forma non è stato fatto un bootstrap; il
-  confronto si fa al test.
+  cambia quindi insieme il modello e l'informazione.
+
+  *Prima lettura, 2026-12-17.* Come termine di paragone a parità d'informazione avevamo
+  preso il solo blocco forma. Su validation, aggregazione per massimo, la SVM solo forma ha
+  EER combinata 0,1109, pulita 0,0295 e abili 0,1775
+  ([`phase4-validation.csv`](phase4-validation.csv)), la CNN 0,1142, 0,0443 e 0,1714
+  ([`phase5-validation.csv`](phase5-validation.csv)). Una Random Forest sul solo blocco
+  forma dava 0,1057, 0,019 e 0,1523, e ne avevamo concluso che il vantaggio della Random
+  Forest venisse in parte dal modello e in parte dalla pressione (in combinata 0,85 punti
+  contro 2,0).
+
+  *Corretta il 2026-12-18.* Quattro delle sei colonne del secondo blocco si calcolano
+  dalla maschera: quantità d'inchiostro, lunghezza dello scheletro, spessore del tratto,
+  componenti connesse. Solo due, `pressure` e `pressure_sd`, vengono dal grigio. Il solo
+  blocco forma vede quindi meno della CNN, e i 2,0 punti erano dell'intero blocco, non
+  della pressione. Il termine di paragone esatto è una Random Forest senza quelle due
+  colonne ([`phase4-svm.md`](phase4-svm.md)): 0,1090, 0,0148 e 0,1671. A parità
+  d'informazione la CNN è vicina alla Random Forest in combinata (0,5 punti) e sulle abili
+  (0,4), lontana nella pulita (3,0). Il resto del vantaggio della Random Forest completa
+  viene dalle due colonne di pressione: 2,3 punti in combinata, 0,6 nella pulita, 3,4
+  sulle abili. *Osservato su validation, non testato*: fra la CNN e le Random Forest non è
+  stato fatto un bootstrap; il confronto si fa al test.
 
 ## Riproduzione
 

@@ -1,9 +1,10 @@
 """Handcrafted features with SVM and Random Forest, on validation.
 
 Three SVMs (shape block, thickness and pressure block, both) and a Random
-Forest on both; with compressed HOG, also a Random Forest on the shape block,
-which sees the same information as the siamese networks (the mask only);
-grid search with CV on signers; ablation of the shape block;
+Forest on both; with compressed HOG, also a Random Forest on the shape block
+and one on both blocks without the two gray-level columns, which sees
+everything computed from the binary mask, the same information as the siamese
+networks; grid search with CV on signers; ablation of the shape block;
 group importance; bootstrap against the HOG cosine; controlled comparison of
 signer-level and pair-level CV.
 
@@ -26,7 +27,8 @@ from src.data.splits import load_split, train_images
 from src.evaluation.bootstrap import bootstrap_eer_diff
 from src.evaluation.metrics import aggregate_rows, condition_masks, validation_report
 from src.evaluation.plots import plot_importance
-from src.features.handcrafted import HOG_PCA_COMPONENTS, add_pair_maps, compress_hog, load_features
+from src.features.handcrafted import (GRAY_LEVEL_NAMES, HOG_PCA_COMPONENTS, add_pair_maps, compress_hog,
+                                      load_features)
 from src.features.pair_features import BLOCKS, GROUPS, PAIR_NAMES, group_of, pair_matrix, pair_similarities
 from src.models.classic import (RF_GRID, SVM_GRID, decision_scores, fold_hog_embedding, fold_matrix,
                                 grid_search, pair_scores, rf_model, signer_folds, svm_pipeline,
@@ -196,6 +198,21 @@ def main(hog: str = "pca") -> None:
                                        json.dumps(shape_best))
         joblib.dump(shape_forest, MODELS_DIR / "rf_shape.joblib")
 
+    mask_forest = None
+    if hog == "pca":
+        print("\nRandom Forest on both blocks without the gray-level columns (same folds)")
+        mask_cols = [i for i, n in enumerate(names) if n not in GRAY_LEVEL_NAMES]
+        if len(mask_cols) != len(names) - len(GRAY_LEVEL_NAMES):
+            raise ValueError(f"gray-level columns {GRAY_LEVEL_NAMES} not found in the pair vector")
+        mask_val_vectors = val_vectors[:, mask_cols]
+        mask_forest, mask_best, rows = grid_search(rf_model(), RF_GRID, train_vectors[:, mask_cols],
+                                                   [names[i] for i in mask_cols], data, folds, embeddings,
+                                                   "rf_no_pressure")
+        grid_rows += rows
+        result_rows += validation_rows("rf_no_pressure", "both_no_pressure", mask_forest, mask_val_vectors,
+                                       data, json.dumps(mask_best))
+        joblib.dump(mask_forest, MODELS_DIR / "rf_no_pressure.joblib")
+
     write_csv(compare_cv_protocols(raw_features, train_vectors, names, data, folds, embeddings,
                                    fitted["svm_both"][3]),
               RESULTS_DIR / f"{tag}-controlled-cv.csv")
@@ -228,6 +245,8 @@ def main(hog: str = "pca") -> None:
     bootstrap_models["rf_both"] = (forest, both_val_vectors)
     if shape_forest is not None:
         bootstrap_models["rf_shape"] = (shape_forest, shape_val_vectors)
+    if mask_forest is not None:
+        bootstrap_models["rf_no_pressure"] = (mask_forest, mask_val_vectors)
     bootstrap_rows = bootstrap_against_cosine(features, data, bootstrap_models)
     for r in bootstrap_rows:
         print(f"  {r['model']:24s} {r['aggregation']:4s} {r['condition']:17s} "
