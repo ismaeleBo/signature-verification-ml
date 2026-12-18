@@ -309,8 +309,51 @@ sicurezza che non ha.
 
 Valori per fold in [`phase4-controlled-cv.csv`](phase4-controlled-cv.csv).
 
+## La Random Forest sul solo blocco forma (aggiunta il 2026-12-17)
+
+Aggiunta come controllo per la Fase 6 (decisione 19 di
+[`project-context.md`](../docs/project-context.md)). La CNN della Fase 5 vede solo la
+maschera binaria, mentre la Random Forest su entrambi i blocchi riceve anche le due
+colonne di pressione calcolate sul grigio: per confrontare i modelli a parità
+d'informazione serve un modello classico sul solo blocco forma. La SVM c'era già, la
+Random Forest no. Stessa griglia, stessi fold per firmatario, stessa PCA di HOG stimata
+dentro ciascun fold; la CV sceglie `max_features` 0,2 e `min_samples_leaf` 5, come per la
+Random Forest su entrambi i blocchi. Le righe già pubblicate dei CSV non cambiano: le nuove
+sono in fondo a `phase4-validation.csv`, `phase4-grid-search.csv` e `phase4-bootstrap.csv`.
+
+Su validation, aggregazione per massimo:
+
+| Modello | Informazione | EER comb. | EER pulita | EER abili | EER dens. app. | AUC comb. |
+|---|---|---|---|---|---|---|
+| SVM forma | maschera | 0,111 | 0,029 | 0,177 | 0,162 | 0,950 |
+| **Random Forest forma** | maschera | **0,106** | **0,019** | **0,152** | **0,150** | **0,958** |
+| Random Forest entrambi | maschera, spessore e pressione | 0,086 | 0,009 | 0,133 | 0,126 | 0,971 |
+| CNN, Fase 5, Mac | maschera | 0,114 | 0,044 | 0,171 | 0,162 | 0,954 |
+
+Che cosa si osserva, tutto su validation:
+
+- **A parità d'informazione la Random Forest va meglio della SVM** in tutte e quattro le
+  condizioni, da 0,5 punti di EER in combinata a 2,5 sulle abili.
+- **Spessore e pressione aggiungono** alla Random Forest 2,0 punti in combinata, 1,0 nella
+  pulita, 1,9 sulle abili e 2,5 a densità appaiata.
+- **Contro il pavimento**, la soglia sul coseno di HOG, la Random Forest forma non è
+  affermabilmente diversa in nessuna condizione: combinata −0,003 [−0,031; +0,024], pulita
+  −0,004 [−0,014; +0,013], abili −0,002 [−0,056; +0,031], densità appaiata −0,012
+  [−0,090; +0,048]. Conferma che la sola forma, imparata, non batte il coseno.
+- **Contro la CNN**, che vede la stessa informazione, la Random Forest forma ha l'EER più
+  basso in tutte le condizioni: 0,85 punti in combinata, 2,5 nella pulita, 1,9 sulle abili.
+  Il vantaggio della Random Forest su entrambi i blocchi rispetto alla CNN viene quindi in
+  parte dal modello e in parte dalla pressione.
+
+*Osservato, non testato*: fra la Random Forest forma e la SVM forma, e fra la Random
+Forest forma e la CNN, non è stato fatto un bootstrap. Il confronto a parità
+d'informazione si fa al test, in Fase 6.
+
 ## Che cosa porta alla Fase 6
 
+- **Va al test anche la Random Forest sul solo blocco forma**, come controllo a parità
+  d'informazione con le reti (decisione 19), con aggregazione per massimo come la Random
+  Forest su entrambi i blocchi.
 - **Al test vanno due modelli**: la Random Forest su entrambi i blocchi con aggregazione
   per massimo, il migliore in ogni condizione, e la SVM su entrambi i blocchi, il modello
   richiesto dal programma. La SVM si porta con l'aggregazione per **media**, migliore
@@ -336,7 +379,8 @@ Valori per fold in [`phase4-controlled-cv.csv`](phase4-controlled-cv.csv).
   orientazione sono sempre vuoti: 399 colonne su 648 nel HOG grossolano, 5.734 su 9.108
   nel fine. I numeri di questa pagina restano veri, ma il pavimento della soglia sul
   coseno di HOG è ottenuto con un descrittore a quattro orientazioni. Misura in
-  [`hog-orientations.md`](hog-orientations.md); il rimedio è la proposta 5 del contesto.
+  [`hog-orientations.md`](hog-orientations.md). Il rimedio, la proposta 5 del contesto,
+  non è stato eseguito: decisione del 2026-12-17, il limite si dichiara.
 - La colonna `share_not_better` del bootstrap **non è stabile fra
   esecuzioni**: fra il 27 novembre e il 4 dicembre EER, intervalli dell'EER e differenze
   osservate coincidono tutti, mentre quella frazione si muove di qualche millesimo in 30

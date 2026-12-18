@@ -1,7 +1,9 @@
 """Handcrafted features with SVM and Random Forest, on validation.
 
 Three SVMs (shape block, thickness and pressure block, both) and a Random
-Forest on both; grid search with CV on signers; ablation of the shape block;
+Forest on both; with compressed HOG, also a Random Forest on the shape block,
+which sees the same information as the siamese networks (the mask only);
+grid search with CV on signers; ablation of the shape block;
 group importance; bootstrap against the HOG cosine; controlled comparison of
 signer-level and pair-level CV.
 
@@ -182,15 +184,24 @@ def main(hog: str = "pca") -> None:
     result_rows += validation_rows("rf_both", "both", forest, val_vectors, data, json.dumps(best))
     joblib.dump(forest, MODELS_DIR / f"rf_both{model_suffix}.joblib")
 
+    _, shape_val_vectors, shape_names, shape_params = fitted["svm_shape"]
+    shape_vectors, _ = pair_matrix(features, data.train_left, data.train_right, "shape")
+    shape_forest = None
+    if hog == "pca":
+        print("\nRandom Forest on the shape block (same folds)")
+        shape_forest, shape_best, rows = grid_search(rf_model(), RF_GRID, shape_vectors, shape_names, data,
+                                                     folds, embeddings, "rf_shape")
+        grid_rows += rows
+        result_rows += validation_rows("rf_shape", "shape", shape_forest, shape_val_vectors, data,
+                                       json.dumps(shape_best))
+        joblib.dump(shape_forest, MODELS_DIR / "rf_shape.joblib")
+
     write_csv(compare_cv_protocols(raw_features, train_vectors, names, data, folds, embeddings,
                                    fitted["svm_both"][3]),
               RESULTS_DIR / f"{tag}-controlled-cv.csv")
 
     # ablation with the svm_shape hyperparameters: subsets compared with the same model
     print("\nablation of the shape block (svm_shape hyperparameters)")
-    _, _, shape_names, shape_params = fitted["svm_shape"]
-    shape_vectors, _ = pair_matrix(features, data.train_left, data.train_right, "shape")
-    shape_val_vectors, _ = pair_matrix(features, data.val_left, data.val_right, "shape")
     ablation_rows = []
     for subset_name, groups in ABLATION_SUBSETS.items():
         cols = [i for i, n in enumerate(shape_names) if group_of(n) in groups]
@@ -215,6 +226,8 @@ def main(hog: str = "pca") -> None:
     print("\npaired bootstrap on validation signers against the HOG cosine threshold (max)")
     bootstrap_models = {k: (v[0], v[1]) for k, v in fitted.items()}
     bootstrap_models["rf_both"] = (forest, both_val_vectors)
+    if shape_forest is not None:
+        bootstrap_models["rf_shape"] = (shape_forest, shape_val_vectors)
     bootstrap_rows = bootstrap_against_cosine(features, data, bootstrap_models)
     for r in bootstrap_rows:
         print(f"  {r['model']:24s} {r['aggregation']:4s} {r['condition']:17s} "

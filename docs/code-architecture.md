@@ -437,6 +437,39 @@ IoU) sono `float32`; quelli di SVM, Random Forest, CNN e baseline della Fase 3
 sono `float64`. *Correzione*: in un commit separato dopo il refactoring, con un
 test di regressione, verificando se cambia qualche numero pubblicato.
 
+*Corretto il 2026-12-17.* Le soglie candidate si calcolano ora in `float64`,
+qualunque sia il tipo dei punteggi; per punteggi già `float64` il calcolo è
+identico a prima. I tre test di regressione in `tests/test_metrics.py` sono stati
+scritti prima della correzione, e con il codice vecchio fallivano tutti e tre:
+
+- tre punteggi `float32` adiacenti e separabili devono dare EER 0: davano 0,25;
+- le soglie estreme devono accettare e rifiutare tutto anche in `float32`: la più
+  alta coincideva con il punteggio massimo, e lasciava un FRR di 0,5 invece di 1;
+- gli stessi punteggi in `float32` e in `float64` devono dare lo stesso EER e la
+  stessa soglia: la soglia differiva all'ottava cifra decimale.
+
+*Verificato se cambia qualche numero pubblicato.* Tutti gli esperimenti sono stati
+rieseguiti sul Mac con la correzione, compresi `classic_models --hog full` e i due
+addestramenti della CNN, registrando il tipo dei punteggi che arrivano alle soglie.
+Punteggi `float32` arrivano in sei punti del codice:
+
+- le soglie senza apprendimento in `classic_models`, anche con `--hog full`;
+- il bootstrap contro il coseno di HOG, sempre in `classic_models`;
+- il riferimento e il bootstrap della CNN in `siamese_cnn`;
+- il confronto appaiato di `hog_ablations`, che calcola un suo coseno in `float32`;
+- il livello 1 di `resnet_comparison`;
+- il bootstrap del coseno, sempre in `resnet_comparison`.
+
+In tutto oltre 300.000 calcoli di soglia (conteggio di una verifica una tantum,
+fatta con uno script non incluso nel repository). **Nessun numero pubblicato
+cambia**: tutti i CSV e le figure sono identici byte per byte, salvo tempi e
+ambiente come in ogni riesecuzione, e modelli e checkpoint sono identici. La
+baseline della Fase 3, l'unica misurata sul test, riceve solo punteggi `float64`.
+*Osservato, non indagato oltre*: la condizione che fa scattare il bug, due
+punteggi a un'unità di arrotondamento con le etichette divise proprio lì, nei
+nostri dati non si è presentata, o non ha spostato l'EER alla quarta cifra a cui
+lo riportiamo.
+
 **(b) Le cache sono valide solo in base all'esistenza del file.**
 `data/processed/features.npz` e `centered_masks.npy` si riusano se esistono,
 anche se gli array da cui derivano sono stati rigenerati. *Osservato* dalla
