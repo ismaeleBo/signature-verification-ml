@@ -1,0 +1,7 @@
+seed,pairs,batch_small,batch_large,identical_logits,max_logit_difference,final_model_selection_loss_difference,max_eer_auc_difference,published_batch,published_metrics_reproduced
+42,validation,16,32,False,1.91e-06,,0.0,32,True
+42,selection,16,32,False,1.91e-06,1.3e-10,,,
+1042,validation,16,32,False,9.54e-07,,0.0,32,True
+1042,selection,16,32,False,9.54e-07,3.99e-10,,,
+2042,validation,16,32,False,9.54e-07,,0.0,32,True
+2042,selection,16,32,False,9.54e-07,1.09e-09,,,

@@ -318,10 +318,18 @@ scelta sia stabile, ma non lo dimostra, perché nessuna misura limita la perturb
 logit nelle reti della corsa A. Per dimostrarlo bisognerebbe ripetere la sola corsa A con
 i due batch, early stopping compreso; non l'abbiamo fatto. *Corretto il 2026-12-21, dopo
 il secondo giro della revisione*: la prima versione concludeva che «l'arrotondamento non
-poteva cambiare l'epoca scelta». Sulla 3070 l'effetto del batch non è misurato, e un
-confronto 16/32 lì resterebbe distinto da quello 32/128 sul Mac. I file pubblicati della
-CNN restano con 128 sul Mac, perché si riproducano identici; i modelli nuovi usano 32 su
-entrambe le macchine.
+poteva cambiare l'epoca scelta». I file pubblicati della CNN restano con 128 sul Mac,
+perché si riproducano identici; i modelli nuovi usano 32 su entrambe le macchine.
+
+**Sulla 3070**, misurato il 2026-12-21 dal collega con 16 e 32 coppie per passaggio
+([`phase5-cuda-eval-batch.csv`](phase5-cuda-eval-batch.csv), trascritto dal suo output
+con lo stesso formato che scrive lo script): i logit cambiano al più di 1,9·10⁻⁶, e qui
+cambiano anche quelli delle coppie di selezione, che sul Mac restavano identici; la loss
+della rete finale su quelle coppie cambia al più di 1,1·10⁻⁹. EER e AUC coincidono alla
+precisione pubblicata, e con 32, il batch dei file pubblicati, le tre reti ridanno le
+metriche pubblicate. È un confronto 16/32, distinto dal 32/128 del Mac: dice che sulla
+3070 il batch sposta i punteggi solo per arrotondamento, non che cosa darebbe 128, che la
+3070 non usa. Valgono le stesse riserve sulle reti finali.
 
 **Un'impronta diversa, senza effetto sui numeri.** I file dell'ambiente registrano ora
 l'impronta degli ingressi. Maschere e Random Forest della Fase 4 sono identiche sulle due
@@ -330,9 +338,12 @@ Quello che la CNN ne usa coincide: la differenza d'inchiostro di ogni decisione 
 nei sei file di punteggi, e `platform_comparison` si ferma se non lo è; il controllo di
 parità con la Fase 4, che ricalcola Random Forest e coseno di HOG dalle feature, è passato
 su entrambe. L'ipotesi è che il file della 3070 sia stato scritto prima della traduzione,
-con i nomi delle feature in italiano che `load_features` traduce al caricamento. *Da
-verificare* con un'impronta del contenuto, che sul Mac vale `803ec212fa91f9a6` (comando in
-*Riproduzione*): **resta aperto** finché non lo si esegue sulla 3070. Gli addestramenti
+con i nomi delle feature in italiano che `load_features` traduce al caricamento.
+*Verificato il 2026-12-21*: l'impronta del contenuto (comando in *Riproduzione*), calcolata
+dopo che `load_features` ha tradotto i nomi, vale `803ec212fa91f9a6` sul Mac e, eseguita
+dal collega, anche sulla 3070. Le feature sono le stesse: la differenza sta nel file, non
+nei valori. Che venga proprio dai nomi in italiano resta l'ipotesi più semplice, non
+verificata; per i numeri non cambia niente. Gli addestramenti
 nuovi registrano nel file dell'ambiente anche il seed (`training_seed`); quelli del
 2026-12-18 lo hanno solo nel nome del file.
 
@@ -351,9 +362,9 @@ punto sui CSV prima di cambiare qualcosa. Che cosa ha osservato e che cosa abbia
 | 1 | «Cambiare macchina sposta l'EER quanto cambiare seed, non di più» non regge: in tre celle su otto la macchina sposta di più | frase corretta in «dello stesso ordine di grandezza», con la tabella completa; corretta anche la frase sui 4,5 punti | fatto |
 | 2 | Le differenze assolute nascondono il verso | colonne `mean_diff_3070_minus_mac`, `seeds_3070_lower` e `seeds_mac_lower` in `phase5-seed-spread.csv`; il verso è nella tabella sopra | fatto |
 | 3 | La rete non addestrata non è identica: i punteggi differiscono fino a 4,6·10⁻⁶ | frasi corrette qui e in `phase5-cnn.md`; nuovo `phase5-seed-score-agreement.csv`; distinte la vicinanza dei punteggi e l'impronta delle maschere | fatto |
-| 4 | Batch di valutazione 128 sul Mac, 32 sulla 3070, e la frase «non cambia i risultati» non era verificata | misurato sul Mac (`eval_batch`, sopra): nessun effetto su loss di selezione, EER e AUC; batch 32 su entrambe le macchine per i modelli nuovi | fatto sul Mac; sulla 3070 non misurato; *ridimensionato nel secondo giro* |
+| 4 | Batch di valutazione 128 sul Mac, 32 sulla 3070, e la frase «non cambia i risultati» non era verificata | misurato sul Mac (`eval_batch`, sopra): nessun effetto su loss di selezione, EER e AUC; batch 32 su entrambe le macchine per i modelli nuovi | fatto sul Mac; *ridimensionato nel secondo giro*; sulla 3070 misurato il 2026-12-21, con 16 e 32 |
 | 5 | `seed_runs` legge le metriche senza confrontarle con i punteggi; duplicati sovrascritti in silenzio; file mancanti saltati | `check_metrics` ricalcola EER e AUC dai punteggi e si ferma se differiscono; `seed_spread` si ferma se la griglia macchina × seed × modello è incompleta o ha duplicati; senza i file dei seed lo script si ferma, salvo `--skip-seeds`; tre test nuovi, accanto a quello già esistente sull'allineamento | fatto |
-| 6 | Impronta di `features.npz`; seed nel file dell'ambiente; metadati dei run di riproduzione | seed registrato (`training_seed`) negli addestramenti futuri. I file dell'ambiente e i secondi dei run di riproduzione del seed 42 non sono stati conservati: dopo il confronto si sono rimessi i file pubblicati | impronta **aperta**, serve la 3070 |
+| 6 | Impronta di `features.npz`; seed nel file dell'ambiente; metadati dei run di riproduzione | seed registrato (`training_seed`) negli addestramenti futuri. I file dell'ambiente e i secondi dei run di riproduzione del seed 42 non sono stati conservati: dopo il confronto si sono rimessi i file pubblicati | fatto; impronta del contenuto uguale sulle due macchine, verificata il 2026-12-21 |
 | 7 | 0,114 non è una stima scelta a posteriori: il seed 42 era fissato prima | frase corretta in `phase5-cnn.md`, *Che cosa cambia per la Fase 6* | fatto |
 
 Nessun numero pubblicato cambia: `platform-comparison.csv` e `phase5-seeds.csv` si
@@ -384,6 +395,14 @@ sono stati prodotti con 32, come registrano i file dell'ambiente. Corrette.
 Nessun numero pubblicato cambia: `platform-comparison.csv`, `phase5-seeds.csv`,
 `phase5-seed-spread.csv` e `phase5-seed-score-agreement.csv` si rigenerano identici;
 `phase5-eval-batch.csv` ha gli stessi valori, con una colonna rinominata e due nuove.
+
+### I due controlli rimasti sulla 3070 (2026-12-21)
+
+Dopo l'unione della PR il collega ha eseguito sulla 3070 i due controlli lasciati aperti,
+entrambi descritti sopra: l'impronta del contenuto di `features.npz` coincide con quella
+del Mac, e il batch di valutazione, fra 16 e 32, sposta i punteggi solo per
+arrotondamento e ridà le metriche pubblicate. Non resta niente di aperto da questa
+revisione.
 
 ## Che cosa cambia per la Fase 6
 

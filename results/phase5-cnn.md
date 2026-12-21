@@ -262,8 +262,9 @@ solo la piattaforma. Da quella dipendono soltanto tre cose:
   punteggi solo per arrotondamento. Le esecuzioni pubblicate hanno usato 128 sul Mac e 32
   sulla 3070, come registrano i file dell'ambiente. Sul Mac, fra 32 e 128, EER e AUC delle
   reti finali coincidono alla precisione pubblicata; se il batch potesse cambiare l'epoca
-  scelta non è dimostrato, e sulla 3070 non è misurato
-  ([`platform-comparison.md`](platform-comparison.md), sezione dei tre seed). *Corretto il
+  scelta non è dimostrato. Sulla 3070, fra 16 e 32, EER e AUC coincidono allo stesso
+  modo (misurato il 2026-12-21; [`platform-comparison.md`](platform-comparison.md), sezione
+  dei tre seed). *Corretto il
   2026-12-21*: qui c'era scritto che il batch «serve solo alla memoria» e «non cambia i
   risultati», senza averlo misurato, e che sulla 3070 si usava 64.
 
