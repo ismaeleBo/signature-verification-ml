@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from src.config import siamese_prefix
+from src.config import finetuned_resnet_checkpoint, finetuned_resnet_prefix, siamese_prefix
 from src.data.pairs import POSITIVE, RANDOM, SKILLED, all_training_pairs
 from src.data.splits import hold_out_signers, load_split, restrict_to_signers
 from src.evaluation.bootstrap import NOT_SIGNIFICANT, outcome
@@ -15,8 +15,9 @@ from src.evaluation.metrics import validation_report
 from src.experiments.platform_comparison import (CONDITIONS, PLATFORMS, SCORE_COLUMNS, VALIDATION_MODELS,
                                                  check_metrics, compare_scores, score_agreement,
                                                  seed_spread)
-from src.models.siamese import GlobalAvgPool, SiameseNet, load_checkpoint
-from src.training.siamese import augment
+from src.models.siamese import (FINETUNED_RESNET, FROZEN_RESNET_MODULES, FinetunedResNet, GlobalAvgPool,
+                                SiameseNet, load_checkpoint, n_parameters, save_checkpoint)
+from src.training.siamese import LEARNING_RATE, PRETRAINED_LEARNING_RATE, TrainingSetup, augment
 
 
 class TestSiameseNet(unittest.TestCase):
@@ -77,6 +78,78 @@ class TestSiameseNet(unittest.TestCase):
         self.assertEqual(info["selection_signers"], [8, 27])
         for key, value in net.state_dict().items():
             self.assertTrue(torch.equal(value, loaded.state_dict()[key]), key)
+
+
+class TestFinetunedResNet(unittest.TestCase):
+    """Random weights (`pretrained=False`): the tests need neither the download nor the GPU."""
+
+    def setUp(self):
+        torch.manual_seed(0)
+        self.net = FinetunedResNet(pretrained=False)
+        self.left = (torch.rand(3, 1, 64, 128, generator=torch.Generator().manual_seed(1)) > 0.9).float()
+        self.right = (torch.rand(3, 1, 64, 128, generator=torch.Generator().manual_seed(2)) > 0.9).float()
+
+    def test_parameter_counts_of_the_protocol(self):
+        frozen = sum(p.numel() for name in FROZEN_RESNET_MODULES
+                     for p in getattr(self.net.branch.net, name).parameters())
+        self.assertEqual(frozen, 157_504)
+        self.assertEqual(n_parameters(self.net.branch, trainable_only=True), 11_019_008)
+        self.assertEqual(n_parameters(self.net.head), 263_169)
+        self.assertEqual(n_parameters(self.net) - n_parameters(self.net, trainable_only=True), frozen)
+
+    def test_symmetric_by_construction(self):
+        self.net.head[2].p = 0.0
+        for mode in (False, True):
+            self.net.train(mode)
+            with torch.no_grad():
+                self.assertTrue(torch.allclose(self.net(self.left, self.right),
+                                               self.net(self.right, self.left), atol=1e-5), mode)
+
+    def test_frozen_layers_stay_fixed_in_training(self):
+        frozen_state = {k: v.clone() for k, v in self.net.branch.net.layer1.state_dict().items()}
+        first_bn = self.net.branch.net.bn1.running_mean.clone()
+        self.net.train()
+        frozen_modules = [getattr(self.net.branch.net, name) for name in FROZEN_RESNET_MODULES]
+        self.assertTrue(all(not module.training for module in frozen_modules))
+        self.assertTrue(self.net.branch.net.layer2.training)
+        optimizer = TrainingSetup(architecture=FINETUNED_RESNET).new_optimizer(self.net)
+        loss = self.net(self.left, self.right).pow(2).mean()
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        for key, value in self.net.branch.net.layer1.state_dict().items():
+            self.assertTrue(torch.equal(value, frozen_state[key]), key)
+        self.assertTrue(torch.equal(self.net.branch.net.bn1.running_mean, first_bn))
+
+    def test_optimizer_groups(self):
+        groups = TrainingSetup(architecture=FINETUNED_RESNET).new_optimizer(self.net).param_groups
+        self.assertEqual([g["lr"] for g in groups], [PRETRAINED_LEARNING_RATE, LEARNING_RATE])
+        in_groups = {id(p) for g in groups for p in g["params"]}
+        trainable = {id(p) for p in self.net.parameters() if p.requires_grad}
+        self.assertEqual(in_groups, trainable)
+        self.assertEqual(sum(p.numel() for p in groups[1]["params"]), 263_169)
+
+    def test_checkpoint_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "resnet.pt"
+            save_checkpoint(path, self.net, 4, 1042, True, [8, 27], FINETUNED_RESNET)
+            loaded, info = load_checkpoint(path)
+        self.assertIsInstance(loaded, FinetunedResNet)
+        self.assertEqual((info["architecture"], info["epochs"], info["seed"]), (FINETUNED_RESNET, 4, 1042))
+        for key, value in self.net.state_dict().items():
+            self.assertTrue(torch.equal(value, loaded.state_dict()[key]), key)
+
+    def test_cnn_checkpoint_has_no_architecture_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cnn.pt"
+            save_checkpoint(path, SiameseNet(True), 3, 42, True, [8, 27])
+            self.assertNotIn("architecture", torch.load(path))
+
+    def test_file_names(self):
+        self.assertEqual(finetuned_resnet_prefix("mps"), "finetuned-resnet-")
+        self.assertEqual(finetuned_resnet_prefix("cuda", 1042), "finetuned-resnet-cuda-seed1042-")
+        self.assertEqual(finetuned_resnet_checkpoint("cuda", 2042).name, "finetuned_resnet_cuda_seed2042.pt")
+        self.assertEqual(finetuned_resnet_checkpoint("mps").name, "finetuned_resnet.pt")
 
 
 class TestAugmentation(unittest.TestCase):

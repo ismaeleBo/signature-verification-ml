@@ -10,7 +10,7 @@ dati e vincoli tecnici. Le convenzioni di scrittura sono in [`../CLAUDE.md`](../
 
 ```
 src/
-├── config.py          percorsi, seed e prefisso dei file della rete siamese
+├── config.py          percorsi, seed, prefissi dei file e checkpoint delle reti siamesi
 ├── tables.py          lettura, scrittura e stampa dei CSV
 ├── environment.py     macchina, versioni, commit e impronta degli ingressi di un run
 ├── legacy.py          nomi in uso prima della traduzione in inglese (file, colonne, valori, feature)
@@ -32,7 +32,7 @@ src/
 │   └── plots.py           figure per la relazione
 ├── models/
 │   ├── classic.py         SVM, Random Forest, fold per firmatario, grid search
-│   └── siamese.py         rete siamese, checkpoint
+│   └── siamese.py         reti siamesi (CNN da zero, ResNet-18 fine-tunata), checkpoint
 ├── training/
 │   └── siamese.py         dispositivo, seed, augmentation, epoche, arresto anticipato, controlli
 ├── pipeline/          script che preparano i dati
@@ -52,7 +52,7 @@ src/
     ├── hog_orientations.py         orientazioni vive di HOG (verifica di Fase 4)
     ├── hog_ablations.py            sfocatura di HOG e funzione di coppia (verifica di Fase 4)
     ├── resnet_comparison.py        HOG contro ResNet congelata (proposta 1)
-    ├── siamese_cnn.py              rete siamese (Fase 5)
+    ├── siamese_cnn.py              rete siamese (Fase 5) e ResNet-18 fine-tunata (decisione 20)
     └── platform_comparison.py      la stessa rete su Mac e RTX 3070 (Fase 5)
 ```
 
@@ -202,6 +202,34 @@ Per ogni area, il vincolo che il codice rispetta e dove è motivato per esteso.
 - **Baseline con embedding a pesi casuali**: la stessa rete prima
   dell'addestramento, usata come distanza (coseno fra gli embedding del ramo).
   Vedi §7, punto (d), per che cosa può dire e che cosa no.
+
+**La ResNet-18 fine-tunata** (dal 2026-12-21) usa la stessa procedura e lo
+stesso script, con `--architecture finetuned-resnet`. Le scelte sono quelle del
+[protocollo](finetuned-resnet-protocol.md), fissate prima di scrivere il codice.
+Nel codice:
+
+- **Una sola classe per la coppia**, `PairNet`: ramo condiviso e testa su
+  `|left − right|`. `SiameseNet` (la CNN) e `FinetunedResNet` cambiano solo il
+  ramo e la larghezza dell'embedding. La CNN costruisce ramo e testa nello
+  stesso ordine di prima, quindi consuma i numeri casuali nello stesso ordine.
+- **`ResNetBranch`** ripete la maschera su 3 canali e la normalizza con le
+  statistiche di ImageNet *dentro* la rete: l'augmentation lavora ancora sulla
+  maschera binaria, e lo sfondo aggiunto dalla trasformazione affine vale carta.
+  `avgpool` è sostituito dalla media globale, come nella CNN.
+- **Strati congelati**: `conv1`, `bn1` e `layer1` non hanno gradiente e restano in
+  modalità di valutazione anche quando la rete è in addestramento (`train` è
+  ridefinito), così le loro BatchNorm non aggiornano le statistiche.
+- **Due learning rate**: `TrainingSetup.new_optimizer` dà ad Adam un gruppo per
+  gli strati pre-addestrati che si addestrano (1·10⁻⁴) e uno per la testa
+  (1·10⁻³). Per la CNN resta `Adam(model.parameters())`, come prima.
+- **Checkpoint**: quelli della ResNet hanno la chiave `architecture`; quelli
+  della CNN no, così restano identici byte per byte a quelli già salvati.
+  `load_checkpoint` ricostruisce la ResNet senza scaricare i pesi di ImageNet.
+- **Controllo di parità**: con `--checks`, la rete prima del fine-tuning, con il
+  coseno fra gli embedding, deve ridare le righe `resnet bin_native` di
+  `frozen-resnet.csv`. Sul Mac, se una metrica differisce di più di un'unità
+  nell'ultima cifra pubblicata, lo script si ferma.
+- I canali spenti si misurano solo per la CNN.
 
 ## 4. Corrispondenza fra vecchi e nuovi nomi
 

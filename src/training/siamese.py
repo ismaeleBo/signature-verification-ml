@@ -25,11 +25,12 @@ from src.data.pair_data import PairData  # noqa: E402
 from src.data.pairs import all_training_pairs, pair_arrays, sample_from_pools  # noqa: E402
 from src.data.splits import hold_out_signers, restrict_to_signers  # noqa: E402
 from src.evaluation.metrics import validation_report  # noqa: E402
-from src.models.siamese import SiameseNet  # noqa: E402
+from src.models.siamese import CNN, FINETUNED_RESNET, FinetunedResNet, PairNet, SiameseNet  # noqa: E402
 
 PAIRS_PER_EPOCH = 8000
 BATCH_SIZE = 32
 LEARNING_RATE = 1e-3
+PRETRAINED_LEARNING_RATE = 1e-4   # fine-tuned ResNet: the trainable pretrained layers
 MAX_EPOCHS = 30
 PATIENCE = 6
 N_SELECTION_SIGNERS = 7
@@ -37,15 +38,27 @@ ROTATION_DEGREES = 5.0
 TRANSLATION = 0.05       # fraction of the side
 SCALING = 0.05
 EVAL_BATCH = 128         # pairs per forward pass at evaluation
+RESNET_EVAL_BATCH = 32
 
 
 @dataclass
 class TrainingSetup:
     batchnorm: bool = True
     eval_batch: int = EVAL_BATCH
+    architecture: str = CNN
 
-    def new_model(self) -> SiameseNet:
+    def new_model(self) -> PairNet:
+        if self.architecture == FINETUNED_RESNET:
+            return FinetunedResNet()
         return SiameseNet(self.batchnorm)
+
+    def new_optimizer(self, model: PairNet) -> torch.optim.Optimizer:
+        """Adam; for the fine-tuned ResNet a lower rate on the pretrained layers, frozen ones excluded."""
+        if self.architecture == FINETUNED_RESNET:
+            pretrained = [p for p in model.branch.parameters() if p.requires_grad]
+            return torch.optim.Adam([{"params": pretrained, "lr": PRETRAINED_LEARNING_RATE},
+                                     {"params": list(model.head.parameters()), "lr": LEARNING_RATE}])
+        return torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
 
 def choose_device() -> torch.device:
@@ -142,7 +155,7 @@ def train_model(setup: TrainingSetup, pools, images, device, epochs: int, seed: 
     seed_everything(seed)
     generator = torch.Generator().manual_seed(seed)
     model = setup.new_model().to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    optimizer = setup.new_optimizer(model)
     rows, best, best_state, waited = [], math.inf, None, 0
     for epoch in range(1, epochs + 1):
         start = time.time()
@@ -217,12 +230,17 @@ def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data
 
 
 @torch.no_grad()
+def branch_embeddings(model, images, ids: np.ndarray, batch: int) -> np.ndarray:
+    """Branch output for the images `ids`, as float64."""
+    model.eval()
+    return torch.cat([model.embedding(image_batch(images, ids[i:i + batch])).cpu()
+                      for i in range(0, len(ids), batch)]).numpy().astype(np.float64)
+
+
 def embedding_cosine(model, images, left, right, batch: int) -> np.ndarray:
     """Cosine between the branch embeddings, without the head."""
-    model.eval()
     ids, inverse = np.unique(np.concatenate([left, right]), return_inverse=True)
-    embeddings = torch.cat([model.embedding(image_batch(images, ids[i:i + batch])).cpu()
-                            for i in range(0, len(ids), batch)]).numpy().astype(np.float64)
+    embeddings = branch_embeddings(model, images, ids, batch)
     embeddings /= np.linalg.norm(embeddings, axis=1, keepdims=True) + 1e-12
     left_rows, right_rows = np.split(inverse, 2)
     return (embeddings[left_rows] * embeddings[right_rows]).sum(axis=1)
@@ -257,7 +275,7 @@ def overfit_check(setup: TrainingSetup, split, images, device, steps: int = 300)
     left, right, labels = pair_arrays(sample_from_pools(all_training_pairs(split), seed=SEED,
                                                         n_pairs=BATCH_SIZE))
     model = setup.new_model().to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    optimizer = setup.new_optimizer(model)
     left_batch, right_batch = image_batch(images, left), image_batch(images, right)
     targets = torch.as_tensor(labels, device=device)
     history = []

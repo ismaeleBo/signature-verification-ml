@@ -25,3 +25,16 @@ def siamese_checkpoint(platform_name: str, attempt: int, seed: int = SEED) -> Pa
     name = ("siamese_cnn" + ("" if platform_name == "mps" else f"_{platform_name}")
             + ("" if seed == SEED else f"_seed{seed}") + ("" if attempt == 2 else "_attempt1"))
     return MODELS_DIR / f"{name}.pt"
+
+
+def finetuned_resnet_prefix(platform_name: str, seed: int = SEED) -> str:
+    """Prefix of the fine-tuned ResNet result files for a platform and a training seed."""
+    tag = "" if platform_name == "mps" else f"{platform_name}-"
+    return f"finetuned-resnet-{tag}" + ("" if seed == SEED else f"seed{seed}-")
+
+
+def finetuned_resnet_checkpoint(platform_name: str, seed: int = SEED) -> Path:
+    """Checkpoint of the fine-tuned ResNet for a platform and a training seed."""
+    name = ("finetuned_resnet" + ("" if platform_name == "mps" else f"_{platform_name}")
+            + ("" if seed == SEED else f"_seed{seed}"))
+    return MODELS_DIR / f"{name}.pt"

@@ -1,10 +1,16 @@
-"""Siamese network (two branches with shared weights) for pair verification.
+"""Siamese networks (two branches with shared weights) for pair verification.
 
-Branch: three 3x3 convolutional blocks (32, 64, 128 channels), max pooling after
-the first two, global average -> 128 values. Head: |f(left) - f(right)| ->
-Linear -> ReLU -> Dropout(0.5) -> Linear -> one logit (high = same hand). The
-network is symmetric by construction. `batchnorm=False` builds the variant
-without normalization.
+Head: |f(left) - f(right)| -> Linear -> ReLU -> Dropout(0.5) -> Linear -> one
+logit (high = same hand); the network is symmetric by construction.
+
+CNN branch: three 3x3 convolutional blocks (32, 64, 128 channels), max pooling
+after the first two, global average -> 128 values. `batchnorm=False` builds the
+variant without normalization.
+
+Fine-tuned ResNet branch: ResNet-18 with ImageNet weights, `fc` removed, global
+average -> 512 values; the mask is repeated on 3 channels and normalized with
+the ImageNet statistics. `conv1`, `bn1` and `layer1` are frozen, their
+BatchNorm layers always in evaluation mode.
 """
 from __future__ import annotations
 
@@ -12,9 +18,17 @@ from pathlib import Path
 
 import torch
 from torch import nn
+from torchvision.models import ResNet18_Weights, resnet18
+
+from src.features.resnet import IMAGENET_MEAN, IMAGENET_STD
 
 CHANNELS = (32, 64, 128)
 DROPOUT = 0.5
+CNN = "cnn"
+FINETUNED_RESNET = "finetuned-resnet"
+RESNET_WIDTH = 512
+RESNET_WEIGHTS = ResNet18_Weights.IMAGENET1K_V1
+FROZEN_RESNET_MODULES = ("conv1", "bn1", "layer1")
 
 # Module prefixes in checkpoints saved before the refactoring.
 _LEGACY_PREFIXES = {"ramo.strati.": "branch.layers.", "testa.": "head."}
@@ -50,11 +64,36 @@ class Branch(nn.Module):
         return self.layers(masks)
 
 
-class SiameseNet(nn.Module):
-    def __init__(self, batchnorm: bool = True) -> None:
+class ResNetBranch(nn.Module):
+    """From a (1, H, W) mask to the 512 values of a ResNet-18; `pretrained=False` leaves it random."""
+
+    def __init__(self, pretrained: bool = True) -> None:
         super().__init__()
-        self.branch = Branch(batchnorm)
-        width = CHANNELS[-1]
+        self.net = resnet18(weights=RESNET_WEIGHTS if pretrained else None)
+        self.net.avgpool = GlobalAvgPool()
+        self.net.fc = nn.Identity()
+        self.register_buffer("mean", torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1), persistent=False)
+        self.register_buffer("std", torch.tensor(IMAGENET_STD).view(1, 3, 1, 1), persistent=False)
+        for name in FROZEN_RESNET_MODULES:
+            for parameter in getattr(self.net, name).parameters():
+                parameter.requires_grad_(False)
+
+    def train(self, mode: bool = True) -> "ResNetBranch":
+        super().train(mode)
+        for name in FROZEN_RESNET_MODULES:
+            getattr(self.net, name).eval()
+        return self
+
+    def forward(self, masks: torch.Tensor) -> torch.Tensor:
+        return self.net((masks.repeat(1, 3, 1, 1) - self.mean) / self.std)
+
+
+class PairNet(nn.Module):
+    """A branch applied to both images and the head on |left - right|."""
+
+    def __init__(self, branch: nn.Module, width: int) -> None:
+        super().__init__()
+        self.branch = branch
         self.head = nn.Sequential(nn.Linear(width, width), nn.ReLU(), nn.Dropout(DROPOUT),
                                   nn.Linear(width, 1))
 
@@ -69,8 +108,20 @@ class SiameseNet(nn.Module):
         return self.head((left_features - right_features).abs()).squeeze(1)
 
 
-def n_parameters(model: nn.Module) -> int:
-    return sum(p.numel() for p in model.parameters())
+class SiameseNet(PairNet):
+    """The CNN trained from scratch."""
+
+    def __init__(self, batchnorm: bool = True) -> None:
+        super().__init__(Branch(batchnorm), CHANNELS[-1])
+
+
+class FinetunedResNet(PairNet):
+    def __init__(self, pretrained: bool = True) -> None:
+        super().__init__(ResNetBranch(pretrained), RESNET_WIDTH)
+
+
+def n_parameters(model: nn.Module, trainable_only: bool = False) -> int:
+    return sum(p.numel() for p in model.parameters() if p.requires_grad or not trainable_only)
 
 
 def upgrade_state_dict(state: dict) -> dict:
@@ -85,13 +136,15 @@ def upgrade_state_dict(state: dict) -> dict:
     return out
 
 
-def save_checkpoint(path: Path, model: SiameseNet, epochs: int, seed: int, batchnorm: bool,
-                    selection_signers: list[int]) -> None:
+def save_checkpoint(path: Path, model: PairNet, epochs: int, seed: int, batchnorm: bool,
+                    selection_signers: list[int], architecture: str = CNN) -> None:
+    """CNN checkpoints carry no architecture key, as before the fine-tuned ResNet existed."""
+    extra = {} if architecture == CNN else {"architecture": architecture}
     torch.save({"state": model.state_dict(), "epochs": epochs, "seed": seed,
-                "batchnorm": batchnorm, "selection_signers": selection_signers}, path)
+                "batchnorm": batchnorm, "selection_signers": selection_signers, **extra}, path)
 
 
-def load_checkpoint(path: Path, device: torch.device | str = "cpu") -> tuple[SiameseNet, dict]:
+def load_checkpoint(path: Path, device: torch.device | str = "cpu") -> tuple[PairNet, dict]:
     """Network and metadata; checkpoints saved with Italian keys are accepted too."""
     checkpoint = torch.load(path, map_location="cpu")
     if "stato" in checkpoint:
@@ -101,6 +154,9 @@ def load_checkpoint(path: Path, device: torch.device | str = "cpu") -> tuple[Sia
                       "batchnorm": checkpoint.get("batchnorm",
                                                   any("running_mean" in k for k in state)),
                       "selection_signers": checkpoint["firmatari_selezione"]}
-    model = SiameseNet(checkpoint["batchnorm"])
+    if checkpoint.get("architecture", CNN) == FINETUNED_RESNET:
+        model = FinetunedResNet(pretrained=False)
+    else:
+        model = SiameseNet(checkpoint["batchnorm"])
     model.load_state_dict(upgrade_state_dict(checkpoint["state"]))
     return model.to(device), {k: v for k, v in checkpoint.items() if k != "state"}
