@@ -69,6 +69,16 @@ def choose_device() -> torch.device:
     return torch.device("cpu")
 
 
+def configure_precision(architecture: str) -> None:
+    """Full float32 on CUDA for the fine-tuned ResNet: no TF32 in convolutions or matrix products.
+
+    The CNN keeps PyTorch's defaults, with which its published files were produced.
+    """
+    if architecture == FINETUNED_RESNET:
+        torch.backends.cudnn.allow_tf32 = False
+        torch.backends.cuda.matmul.allow_tf32 = False
+
+
 def seed_everything(seed: int) -> None:
     """Seed Python, NumPy and torch; on CUDA also require deterministic algorithms (error if missing)."""
     random.seed(seed)

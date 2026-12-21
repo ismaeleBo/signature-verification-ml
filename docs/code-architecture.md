@@ -230,6 +230,13 @@ Nel codice:
   `frozen-resnet.csv`. Sul Mac, se una metrica differisce di più di un'unità
   nell'ultima cifra pubblicata, lo script si ferma.
 - I canali spenti si misurano solo per la CNN.
+- **Niente TF32**: `configure_precision` disattiva il TF32 nelle convoluzioni di
+  cuDNN e nei prodotti fra matrici quando l'architettura è la ResNet. Sulle GPU
+  Ampere, come la 3070, PyTorch lo permette per impostazione predefinita, e
+  sulla 3070 spostava gli embedding fino a 0,00694; con il TF32 la parità con
+  la ResNet congelata non tornava. La CNN mantiene le impostazioni predefinite,
+  con cui sono stati prodotti i suoi file. È la prima deviazione dal
+  [protocollo](finetuned-resnet-protocol.md).
 
 ## 4. Corrispondenza fra vecchi e nuovi nomi
 

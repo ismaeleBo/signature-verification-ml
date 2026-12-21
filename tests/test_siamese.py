@@ -17,7 +17,8 @@ from src.experiments.platform_comparison import (CONDITIONS, PLATFORMS, SCORE_CO
                                                  seed_spread)
 from src.models.siamese import (FINETUNED_RESNET, FROZEN_RESNET_MODULES, FinetunedResNet, GlobalAvgPool,
                                 SiameseNet, load_checkpoint, n_parameters, save_checkpoint)
-from src.training.siamese import LEARNING_RATE, PRETRAINED_LEARNING_RATE, TrainingSetup, augment
+from src.training.siamese import (LEARNING_RATE, PRETRAINED_LEARNING_RATE, TrainingSetup, augment,
+                                  configure_precision)
 
 
 class TestSiameseNet(unittest.TestCase):
@@ -144,6 +145,17 @@ class TestFinetunedResNet(unittest.TestCase):
             path = Path(tmp) / "cnn.pt"
             save_checkpoint(path, SiameseNet(True), 3, 42, True, [8, 27])
             self.assertNotIn("architecture", torch.load(path))
+
+    def test_no_tf32_for_the_resnet_only(self):
+        saved = torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32
+        try:
+            torch.backends.cudnn.allow_tf32 = torch.backends.cuda.matmul.allow_tf32 = True
+            configure_precision("cnn")
+            self.assertTrue(torch.backends.cudnn.allow_tf32 and torch.backends.cuda.matmul.allow_tf32)
+            configure_precision(FINETUNED_RESNET)
+            self.assertFalse(torch.backends.cudnn.allow_tf32 or torch.backends.cuda.matmul.allow_tf32)
+        finally:
+            torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = saved
 
     def test_file_names(self):
         self.assertEqual(finetuned_resnet_prefix("mps"), "finetuned-resnet-")

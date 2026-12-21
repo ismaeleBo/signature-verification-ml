@@ -108,4 +108,17 @@ ambiente in `results/`, la figura delle curve in `media/`, il checkpoint in
 
 ## Deviazioni
 
-Nessuna, al momento della scrittura.
+**2026-12-21 — sulla 3070 niente TF32.** Visto nei controlli, prima di qualunque
+addestramento e senza nessun numero di validation della rete fine-tunata. Sulla 3070 la
+parità con la ResNet congelata differiva di 0,0009 in EER o AUC, mentre sul Mac era
+esatta, embedding compresi. Con il TF32 disattivato nelle convoluzioni di cuDNN la
+differenza è zero; il TF32 sposta gli embedding di validation fino a 0,00694
+([`finetuned-resnet.md`](../results/finetuned-resnet.md), *Controlli sulla 3070*). Il TF32
+è un formato con la mantissa ridotta che PyTorch lascia usare a cuDNN sulle GPU Ampere,
+come la 3070, per impostazione predefinita: la riga *Precisione* qui sopra chiedeva il
+float32 senza precisione ridotta, e non avevamo previsto che sulla 3070 non lo fosse. La
+ResNet si esegue quindi con il TF32 disattivato nelle convoluzioni e nei prodotti fra
+matrici (`configure_precision` in `src/training/siamese.py`), su tutte le macchine e per
+tutti i seed; il file dell'ambiente lo registra (`cudnn_allow_tf32`, `matmul_allow_tf32`).
+Il costo in tempo lo misura il pilota. La CNN della Fase 5 resta com'è: i suoi file
+pubblicati sulla 3070 sono stati prodotti con il TF32 permesso.

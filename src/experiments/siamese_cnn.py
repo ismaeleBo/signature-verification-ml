@@ -48,8 +48,8 @@ from src.models.classic import decision_scores
 from src.models.siamese import CNN, FINETUNED_RESNET, RESNET_WEIGHTS, n_parameters, save_checkpoint
 from src.tables import print_validation_table, read_csv, write_csv
 from src.training.siamese import (EVAL_BATCH, RESNET_EVAL_BATCH, TrainingSetup, branch_embeddings,
-                                  choose_device, dead_channels, embedding_cosine, overfit_check,
-                                  pair_logits, pilot_run, seed_everything, select_epoch,
+                                  choose_device, configure_precision, dead_channels, embedding_cosine,
+                                  overfit_check, pair_logits, pilot_run, seed_everything, select_epoch,
                                   symmetry_check, to_device, train_final)
 
 RF_MODEL = MODELS_DIR / "rf_both.joblib"
@@ -205,7 +205,7 @@ def tf32_effect(setup: TrainingSetup, images, data: PairData, batch: int) -> dic
             embeddings[tf32] = branch_embeddings(model, images, ids, batch)
     finally:
         torch.backends.cudnn.allow_tf32 = allowed
-    return {"cudnn_tf32_by_default": allowed, "max_metric_difference_tf32": parity[True],
+    return {"cudnn_tf32_in_run": allowed, "max_metric_difference_tf32": parity[True],
             "max_metric_difference_without_tf32": parity[False],
             "max_embedding_difference_tf32_vs_not":
                 float(f"{np.abs(embeddings[True] - embeddings[False]).max():.3g}")}
@@ -257,7 +257,7 @@ def run_checks(run: CnnRun) -> None:
             print("\n5. the same parity with and without TF32 in cuDNN convolutions")
             tf32 = tf32_effect(setup, images, data, 2 * run.eval_batch)
             print("  ", tf32)
-            rows += [{"check": "cuDNN TF32 allowed by default", "value": tf32["cudnn_tf32_by_default"]},
+            rows += [{"check": "cuDNN TF32 allowed in this run", "value": tf32["cudnn_tf32_in_run"]},
                      {"check": "parity, cuDNN TF32 allowed: max EER or AUC difference",
                       "value": tf32["max_metric_difference_tf32"]},
                      {"check": "parity, cuDNN TF32 disabled: max EER or AUC difference",
@@ -332,4 +332,5 @@ if __name__ == "__main__":
     cnn_run = CnnRun(attempt=args.attempt, platform=choose_device().type,
                      eval_batch=args.eval_batch or default_batch, seed=args.seed,
                      architecture=args.architecture)
+    configure_precision(args.architecture)
     run_checks(cnn_run) if args.checks else run_training(cnn_run)

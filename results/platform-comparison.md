@@ -433,6 +433,13 @@ revisione.
   e i controlli del primo tentativo non sono stati eseguiti. *Il 2026-12-18 è verificata
   anche sull'addestramento completo della rete adottata*; i controlli del primo tentativo
   restano non eseguiti.
+- **Sulla 3070 le convoluzioni potevano usare il TF32**, un formato a precisione ridotta che
+  PyTorch permette per impostazione predefinita sulle GPU Ampere. L'abbiamo scoperto il
+  2026-12-21 con i controlli della ResNet fine-tunata, dove spostava gli embedding fino a
+  0,00694 ([`finetuned-resnet.md`](finetuned-resnet.md)). Se cuDNN lo abbia usato per la
+  CNN, e quanto pesi nella differenza fra le due macchine, **non è misurato**: la rete non
+  addestrata della CNN differisce fra le macchine solo di 10⁻⁶. È un candidato concreto
+  per una parte della differenza, non una spiegazione.
 
 ## Riproduzione
 

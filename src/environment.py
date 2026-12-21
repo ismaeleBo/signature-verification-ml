@@ -40,6 +40,7 @@ def environment_rows(device: torch.device, eval_batch: int, inputs: dict[str, Pa
                "torch": torch.__version__, "cuda": torch.version.cuda or "",
                "cudnn": torch.backends.cudnn.version() if device.type == "cuda" else "",
                "cudnn_allow_tf32": torch.backends.cudnn.allow_tf32 if device.type == "cuda" else "",
+               "matmul_allow_tf32": torch.backends.cuda.matmul.allow_tf32 if device.type == "cuda" else "",
                "numpy": np.__version__, "scikit_learn": sklearn.__version__,
                "eval_batch": eval_batch,
                "commit": _git("rev-parse", "--short", "HEAD") + ("+modified" if modified else "")}

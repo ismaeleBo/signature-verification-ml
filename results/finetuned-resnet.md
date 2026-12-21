@@ -1,9 +1,10 @@
 # ResNet-18 fine-tunata
 
 Stato al 2026-12-21: **codice scritto e controllato su entrambe le macchine, nessun
-addestramento.** Nessun numero di validation della rete fine-tunata è stato visto. Gli
-addestramenti sulla 3070 aspettano che si capisca lo scarto della parità (sezione
-*Controlli sulla 3070*). Le scelte sono quelle del
+addestramento.** Nessun numero di validation della rete fine-tunata è stato visto. Lo
+scarto della parità sulla 3070 veniva dal TF32, ora disattivato per la ResNet: è la prima
+deviazione dal protocollo (sezione *Controlli sulla 3070*). Prima degli addestramenti la
+3070 ripete i controlli con il TF32 disattivato. Le scelte sono quelle del
 [protocollo](../docs/finetuned-resnet-protocol.md), approvato il 2026-12-21 prima di
 scrivere il codice; ciò che cambia rispetto al protocollo va nella sua sezione
 *Deviazioni*.
@@ -101,16 +102,37 @@ molte convoluzioni con 64–512 canali, dove TF32 conviene. Per la CNN l'imposta
 stessa, ma con pochi canali in ingresso cuDNN potrebbe non averlo usato: la rete non
 addestrata della CNN differiva fra le macchine solo di 10⁻⁶. **Da verificare**: i
 controlli, su CUDA, misurano ora la stessa parità con il TF32 disattivato, e quanto il
-TF32 sposta gli embedding. Se la parità torna esatta senza TF32, la proposta è
-disattivarlo per la ResNet, perché il protocollo fissa il float32 senza precisione
-ridotta. Sarebbe una deviazione da dichiarare, perché non era prevista, e la CNN sulla
-3070 resterebbe com'è. Da decidere dopo la misura.
+TF32 sposta gli embedding.
+
+**Verificato il 2026-12-21**, con i controlli rieseguiti dal collega (stesso output per i
+punti 1–4; il punto 5 è nuovo):
+
+| Convoluzioni cuDNN | Differenza massima di EER o AUC da `frozen-resnet.csv` |
+|---|---|
+| TF32 permesso, l'impostazione predefinita | 0,0009 |
+| TF32 disattivato | 0,0 |
+
+Fra le due impostazioni gli embedding delle immagini di validation cambiano al più di
+0,00694, su valori che arrivano a circa 7,8 (sul Mac, nella cache `resnet.npz`): un errore
+relativo dell'ordine di 10⁻³, quanto ci si aspetta da una mantissa di 10 bit. Il TF32
+spiega tutto lo scarto.
+
+**Che cosa abbiamo deciso.** Il protocollo fissava il float32 senza precisione ridotta,
+quindi la ResNet si esegue con il TF32 disattivato, nelle convoluzioni e nei prodotti fra
+matrici, su tutte le macchine e per tutti i seed (`configure_precision`). È dichiarato nel
+protocollo, sezione *Deviazioni*. La CNN resta com'è.
+
+**Che cosa vuol dire per la CNN, da verificare.** I file pubblicati della CNN sulla 3070
+sono stati prodotti con il TF32 permesso. Se cuDNN lo abbia usato, e quanto pesi nella
+differenza fra le due macchine, non lo sappiamo: la rete non addestrata della CNN
+differiva fra le macchine solo di 10⁻⁶, molto meno degli embedding della ResNet. Lo
+annotiamo fra i limiti del confronto fra piattaforme.
 
 ## Istruzioni per la 3070
 
-**Prima i controlli, gli addestramenti dopo.** Gli addestramenti aspettano che sul Mac passi
-la parità con la ResNet congelata: se fallisse, ingresso o pesi non sarebbero quelli
-giusti.
+**Prima i controlli, gli addestramenti dopo.** Sul Mac la parità è passata. Sulla 3070 i
+controlli vanno ripetuti con il TF32 disattivato, cioè con il codice del commit che lo
+disattiva; poi partono gli addestramenti.
 
 1. Scaricare il ramo `resnet-fine-tunata`.
 2. Eseguire i controlli:
@@ -126,9 +148,25 @@ conda run -n signature-verification python -m src.experiments.siamese_cnn --arch
    deterministic implementation", va riportato così com'è. La parità con
    `frozen-resnet.csv` sulla 3070 si riporta e basta: quegli embedding sono stati estratti
    sul Mac. Su CUDA i controlli aggiungono un punto 5: la stessa parità con il TF32
-   disattivato nelle convoluzioni, e quanto il TF32 sposta gli embedding.
-3. Committare sul ramo `results/finetuned-resnet-cuda-checks.csv` e
-   `results/finetuned-resnet-cuda-environment.csv`.
+   permesso e disattivato, e quanto il TF32 sposta gli embedding. Con il TF32 disattivato
+   (dal 2026-12-21) nel file dell'ambiente `cudnn_allow_tf32` e `matmul_allow_tf32` valgono
+   `False`, e la parità del punto 4 deve valere **0,0**.
+3. Se pilota e parità valgono 0, si fanno i tre addestramenti, uno dopo l'altro:
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --architecture finetuned-resnet
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --architecture finetuned-resnet --seed 1042
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --architecture finetuned-resnet --seed 2042
+```
+
+4. Committare sul ramo `results/finetuned-resnet-cuda-*.csv` e
+   `media/finetuned-resnet-cuda-*.png`. I checkpoint restano fuori da git.
 
 ## Riproduzione
 
