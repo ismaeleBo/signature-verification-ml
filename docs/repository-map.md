@@ -26,6 +26,7 @@ relazione.
 │   ├── repository-map.md   questo file
 │   ├── code-architecture.md  struttura di src/, scelte nel codice, registro del refactoring
 │   ├── implementation-plan.md  le dieci fasi, cosa resta da fare
+│   ├── finetuned-resnet-protocol.md  la ResNet fine-tunata: scelte fissate prima di addestrare
 │   ├── analysis-and-proposal.md     perché il progetto è impostato così
 │   └── report-template.md        il template fornito dal corso
 │
