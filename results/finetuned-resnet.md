@@ -3,8 +3,9 @@
 Stato al 2026-12-21: **codice scritto e controllato su entrambe le macchine, nessun
 addestramento.** Nessun numero di validation della rete fine-tunata è stato visto. Lo
 scarto della parità sulla 3070 veniva dal TF32, ora disattivato per la ResNet: è la prima
-deviazione dal protocollo (sezione *Controlli sulla 3070*). Prima degli addestramenti la
-3070 ripete i controlli con il TF32 disattivato. Le scelte sono quelle del
+deviazione dal protocollo (sezione *Controlli sulla 3070*). Con il TF32 disattivato i
+controlli passano su entrambe le macchine; i tre addestramenti sulla 3070 sono il passo
+successivo, il seed 42 sul Mac viene dopo. Le scelte sono quelle del
 [protocollo](../docs/finetuned-resnet-protocol.md), approvato il 2026-12-21 prima di
 scrivere il codice; ciò che cambia rispetto al protocollo va nella sua sezione
 *Deviazioni*.
@@ -121,6 +122,23 @@ spiega tutto lo scarto.
 quindi la ResNet si esegue con il TF32 disattivato, nelle convoluzioni e nei prodotti fra
 matrici, su tutte le macchine e per tutti i seed (`configure_precision`). È dichiarato nel
 protocollo, sezione *Deviazioni*. La CNN resta com'è.
+
+**I controlli con il TF32 disattivato**, rieseguiti dal collega il 2026-12-21 dal commit
+`1cdaf62`, passano tutti (numeri dal suo output; i file `finetuned-resnet-cuda-*` sono da
+committare): pilota ripetibile (0,59742 e 0,237 in entrambe le esecuzioni), overfitting e
+simmetria come prima, **parità esatta** al punto 4. Il pilota impiega circa 3 secondi per
+epoca da 1.000 coppie (3,1; 3,1; 2,9; 2,8), quanto con il TF32 permesso (3,3; 3,1; 3,1;
+3,1 nell'esecuzione precedente): sulla 3070 il TF32 non faceva risparmiare tempo. Non è
+una misura controllata, sono due esecuzioni diverse, ma il costo temuto non c'è. La loss
+del pilota cambia rispetto a prima (0,59672 con il TF32): cambiare la precisione cambia
+i conti, come ci si aspetta.
+
+**Discusso prima di addestrare**: tenere il TF32 acceso avrebbe lasciato la ResNet alle
+stesse impostazioni della CNN sulla 3070, e un errore relativo di 10⁻³ non cambia
+l'accuratezza. Lo teniamo spento perché il protocollo fissava il float32, perché così la
+parità resta esatta senza scegliere una tolleranza a posteriori, e perché non costa
+tempo. La differenza di impostazioni con la CNN è molto più piccola della variabilità fra
+seed, ed è scritta fra i limiti.
 
 **Che cosa vuol dire per la CNN, da verificare.** I file pubblicati della CNN sulla 3070
 sono stati prodotti con il TF32 permesso. Se cuDNN lo abbia usato, e quanto pesi nella

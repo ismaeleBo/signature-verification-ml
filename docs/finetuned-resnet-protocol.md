@@ -121,4 +121,8 @@ ResNet si esegue quindi con il TF32 disattivato nelle convoluzioni e nei prodott
 matrici (`configure_precision` in `src/training/siamese.py`), su tutte le macchine e per
 tutti i seed; il file dell'ambiente lo registra (`cudnn_allow_tf32`, `matmul_allow_tf32`).
 Il costo in tempo lo misura il pilota. La CNN della Fase 5 resta com'è: i suoi file
-pubblicati sulla 3070 sono stati prodotti con il TF32 permesso.
+pubblicati sulla 3070 sono stati prodotti con il TF32 permesso. Abbiamo discusso se
+tenerlo acceso, per lasciare la ResNet alle stesse impostazioni della CNN sulla 3070:
+l'abbiamo tenuto spento perché il protocollo fissava il float32 e la parità così resta
+esatta. Rieseguiti senza TF32, i controlli passano e il pilota impiega sulla 3070 circa
+quanto prima.
