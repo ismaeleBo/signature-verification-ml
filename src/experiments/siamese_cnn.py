@@ -5,6 +5,7 @@
     python -m src.experiments.siamese_cnn --attempt 1   variant without BatchNorm
     python -m src.experiments.siamese_cnn --seed 1042   same training with another seed
     python -m src.experiments.siamese_cnn --architecture finetuned-resnet [--checks] [--seed N]
+    python -m src.experiments.siamese_cnn --redraw-curves finetuned-resnet-cuda-   figure from the CSV
 
 The default architecture is the CNN trained from scratch; `finetuned-resnet` is
 the ResNet-18 pretrained on ImageNet, whose checks add the parity with the
@@ -38,7 +39,7 @@ from src.data.splits import load_split, train_images
 from src.environment import environment_rows
 from src.evaluation.bootstrap import bootstrap_eer_diff, outcome
 from src.evaluation.metrics import aggregate_rows, condition_masks, validation_report
-from src.evaluation.plots import plot_training_curves
+from src.evaluation.plots import plot_training_curves, redraw_training_curves
 from src.features.handcrafted import CACHE as FEATURES_CACHE
 from src.features.handcrafted import add_pair_maps, compress_hog, load_features
 from src.features.pair_features import PAIR_NAMES, pair_matrix, pair_similarities
@@ -316,6 +317,8 @@ def run_training(run: CnnRun) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checks", action="store_true")
+    parser.add_argument("--redraw-curves", metavar="PREFIX",
+                        help="redraw media/<PREFIX>curves.png from results/<PREFIX>curves.csv and stop")
     parser.add_argument("--architecture", choices=(CNN, FINETUNED_RESNET), default=CNN)
     parser.add_argument("--attempt", type=int, choices=(1, 2), default=2)
     parser.add_argument("--eval-batch", type=int, default=None,
@@ -324,6 +327,9 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=SEED,
                         help="training seed; the checks always use SEED")
     args = parser.parse_args()
+    if args.redraw_curves is not None:
+        redraw_training_curves(args.redraw_curves)
+        sys.exit()
     if args.checks and args.seed != SEED:
         parser.error("--seed applies to the training, not to the checks")
     if args.architecture == FINETUNED_RESNET and args.attempt != 2:

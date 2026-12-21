@@ -5,8 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
+from src.config import MEDIA_DIR, RESULTS_DIR
 from src.evaluation.metrics import eer, sweep
 from src.features.pair_features import block_of
+from src.tables import read_csv
 
 
 def _pyplot():
@@ -69,22 +71,27 @@ def plot_importance(permutation: dict[str, list[dict]], forest, names, path: Pat
     plt.close(fig)
 
 
+def _curve(axis, rows: list[dict], key: str, label: str) -> None:
+    # a run of one epoch is one point: without a marker its line would not show,
+    # and the automatic ticks would be fractions of an epoch
+    epochs = [r["epoch"] for r in rows]
+    axis.plot(epochs, [r[key] for r in rows], label=label, marker="o" if len(rows) == 1 else None)
+    if len(rows) == 1:
+        axis.set_xticks(epochs)
+
+
 def plot_training_curves(rows: list[dict], chosen_epoch: int, path: Path) -> None:
     """Loss per epoch: epoch selection on the left, final training on the right."""
     plt = _pyplot()
     selection = [r for r in rows if r["run"] == "A selection"]
     final = [r for r in rows if r["run"] == "B final"]
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
-    ax[0].plot([r["epoch"] for r in selection], [r["loss_training"] for r in selection],
-               label="training (26 firmatari)")
-    ax[0].plot([r["epoch"] for r in selection], [r["loss_selection"] for r in selection],
-               label="selezione (7 firmatari di training)")
+    _curve(ax[0], selection, "loss_training", "training (26 firmatari)")
+    _curve(ax[0], selection, "loss_selection", "selezione (7 firmatari di training)")
     ax[0].axvline(chosen_epoch, ls="--", c="grey", lw=1)
     ax[0].set_title(f"A. scelta dell'epoca: {chosen_epoch}")
-    ax[1].plot([r["epoch"] for r in final], [r["loss_training"] for r in final],
-               label="training (33 firmatari)")
-    ax[1].plot([r["epoch"] for r in final], [r["loss_validation"] for r in final],
-               label="validation (solo curva)")
+    _curve(ax[1], final, "loss_training", "training (33 firmatari)")
+    _curve(ax[1], final, "loss_validation", "validation (solo curva)")
     ax[1].set_title("B. addestramento finale")
     for axis in ax:
         axis.set_xlabel("epoca")
@@ -94,3 +101,15 @@ def plot_training_curves(rows: list[dict], chosen_epoch: int, path: Path) -> Non
     fig.tight_layout()
     fig.savefig(path, dpi=120)
     print(f"wrote {path}")
+
+
+def redraw_training_curves(prefix: str) -> None:
+    """The figure of results/<prefix>curves.csv, without training; the final run lasts the chosen epochs."""
+    rows = read_csv(RESULTS_DIR / f"{prefix}curves.csv")
+    for r in rows:
+        r["epoch"] = int(r["epoch"])
+        for key in ("loss_training", "loss_selection", "loss_validation"):
+            if r.get(key):
+                r[key] = float(r[key])
+    chosen = max(r["epoch"] for r in rows if r["run"] == "B final")
+    plot_training_curves(rows, chosen, MEDIA_DIR / f"{prefix}curves.png")
