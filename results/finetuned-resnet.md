@@ -58,9 +58,10 @@ Eseguiti il 2026-12-21, in [`finetuned-resnet-checks.csv`](finetuned-resnet-chec
 
 - **parametri**: 11.439.681, di cui 11.282.177 addestrabili, come nel protocollo;
 - **pilota**: le due esecuzioni con lo stesso seed danno la stessa loss alla quinta cifra
-  (0,59954 e 0,24351), 8,55 secondi per epoca da 1.000 coppie. La CNN ne impiegava 8,0
-  ([`phase5-checks.csv`](phase5-checks.csv)): la ResNet riduce presto la risoluzione,
-  quindi a parità di immagine costa circa quanto la CNN;
+  (0,59954 e 0,24351), 8,03 secondi per epoca da 1.000 coppie (8,55 in una prima
+  esecuzione, prima del commit: i secondi variano da un'esecuzione all'altra). La CNN ne
+  impiegava 8,0 ([`phase5-checks.csv`](phase5-checks.csv)): la ResNet riduce presto la
+  risoluzione, quindi a parità di immagine costa circa quanto la CNN;
 - **overfitting di un batch fisso**: loss a zero già al passo 50, accuratezza 1,0. Con i
   pesi pre-addestrati 32 coppie si memorizzano in fretta: il controllo dice che il
   gradiente arriva, non che la rete generalizzi;
