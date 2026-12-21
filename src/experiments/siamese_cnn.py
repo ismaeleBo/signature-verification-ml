@@ -191,6 +191,26 @@ def frozen_resnet_parity(model, images, data: PairData, batch: int) -> dict:
     return out
 
 
+def tf32_effect(setup: TrainingSetup, images, data: PairData, batch: int) -> dict:
+    """On CUDA: the parity with TF32 disabled in cuDNN convolutions, and how far that moves the embeddings."""
+    ids = np.unique(np.concatenate([data.val_left, data.val_right]))
+    allowed = torch.backends.cudnn.allow_tf32
+    parity, embeddings = {}, {}
+    try:
+        for tf32 in (True, False):
+            torch.backends.cudnn.allow_tf32 = tf32
+            seed_everything(SEED)
+            model = setup.new_model().to(images.device)
+            parity[tf32] = frozen_resnet_parity(model, images, data, batch)["max_metric_difference"]
+            embeddings[tf32] = branch_embeddings(model, images, ids, batch)
+    finally:
+        torch.backends.cudnn.allow_tf32 = allowed
+    return {"cudnn_tf32_by_default": allowed, "max_metric_difference_tf32": parity[True],
+            "max_metric_difference_without_tf32": parity[False],
+            "max_embedding_difference_tf32_vs_not":
+                float(f"{np.abs(embeddings[True] - embeddings[False]).max():.3g}")}
+
+
 def run_checks(run: CnnRun) -> None:
     device = choose_device()
     split = load_split()
@@ -233,6 +253,17 @@ def run_checks(run: CnnRun) -> None:
                   "value": parity["max_metric_difference"]},
                  {"check": "parity with resnet.npz: max embedding difference",
                   "value": parity["max_embedding_difference"]}]
+        if device.type == "cuda":
+            print("\n5. the same parity with and without TF32 in cuDNN convolutions")
+            tf32 = tf32_effect(setup, images, data, 2 * run.eval_batch)
+            print("  ", tf32)
+            rows += [{"check": "cuDNN TF32 allowed by default", "value": tf32["cudnn_tf32_by_default"]},
+                     {"check": "parity, cuDNN TF32 allowed: max EER or AUC difference",
+                      "value": tf32["max_metric_difference_tf32"]},
+                     {"check": "parity, cuDNN TF32 disabled: max EER or AUC difference",
+                      "value": tf32["max_metric_difference_without_tf32"]},
+                     {"check": "validation embeddings, TF32 allowed vs disabled: max difference",
+                      "value": tf32["max_embedding_difference_tf32_vs_not"]}]
     write_csv(rows, RESULTS_DIR / f"{run.prefix}checks.csv")
     write_csv(environment(run, device), RESULTS_DIR / f"{run.prefix}environment.csv")
     if parity is not None and device.type == "mps" and parity["max_metric_difference"] > PARITY_TOLERANCE:

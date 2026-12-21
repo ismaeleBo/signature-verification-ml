@@ -1,7 +1,9 @@
 # ResNet-18 fine-tunata
 
-Stato al 2026-12-21: **codice scritto, controlli sul Mac, nessun addestramento.** Nessun
-numero di validation della rete fine-tunata è stato visto. Le scelte sono quelle del
+Stato al 2026-12-21: **codice scritto e controllato su entrambe le macchine, nessun
+addestramento.** Nessun numero di validation della rete fine-tunata è stato visto. Gli
+addestramenti sulla 3070 aspettano che si capisca lo scarto della parità (sezione
+*Controlli sulla 3070*). Le scelte sono quelle del
 [protocollo](../docs/finetuned-resnet-protocol.md), approvato il 2026-12-21 prima di
 scrivere il codice; ciò che cambia rispetto al protocollo va nella sua sezione
 *Deviazioni*.
@@ -44,11 +46,64 @@ Per far entrare la ResNet, la classe della coppia è diventata comune (`PairNet`
 l'ottimizzatore si costruisce in `TrainingSetup`. È un refactoring per la CNN: deve dare
 gli stessi file.
 
-*Da completare con la verifica in corso.*
+Riaddestrata la CNN con il seed 42 sul Mac il 2026-12-21, con il codice nuovo (14,4
+minuti): il checkpoint e la figura delle curve sono identici byte per byte a quelli
+pubblicati; validation, bootstrap, punteggi, canali spenti e curve, tranne i secondi,
+sono identici. Cambiano solo i secondi e il file dell'ambiente, rimessi com'erano.
 
 ## Controlli sul Mac
 
-*Da completare con i controlli.*
+Eseguiti il 2026-12-21, in [`finetuned-resnet-checks.csv`](finetuned-resnet-checks.csv) e
+[`finetuned-resnet-environment.csv`](finetuned-resnet-environment.csv):
+
+- **parametri**: 11.439.681, di cui 11.282.177 addestrabili, come nel protocollo;
+- **pilota**: le due esecuzioni con lo stesso seed danno la stessa loss alla quinta cifra
+  (0,59954 e 0,24351), 8,55 secondi per epoca da 1.000 coppie. La CNN ne impiegava 8,0
+  ([`phase5-checks.csv`](phase5-checks.csv)): la ResNet riduce presto la risoluzione,
+  quindi a parità di immagine costa circa quanto la CNN;
+- **overfitting di un batch fisso**: loss a zero già al passo 50, accuratezza 1,0. Con i
+  pesi pre-addestrati 32 coppie si memorizzano in fretta: il controllo dice che il
+  gradiente arriva, non che la rete generalizzi;
+- **simmetria**: differenza zero scambiando le due firme;
+- **parità con la ResNet congelata**: esatta. EER e AUC coincidono con le righe
+  `resnet bin_native` di [`frozen-resnet.csv`](frozen-resnet.csv), e gli embedding delle
+  2.640 immagini coincidono bit per bit con quelli salvati in `resnet.npz`. Ingresso e
+  pesi sono quelli della ResNet congelata.
+
+**Costo stimato**, non misurato: un'epoca da 8.000 coppie dovrebbe durare poco più di un
+minuto, come per la CNN (70 secondi in media sul Mac, [`phase5-curves.csv`](phase5-curves.csv)).
+Un'ora basta per una cinquantina di epoche fra le due corse; il massimo previsto dal
+protocollo è 30 più 30, la CNN ne ha usate 12. Se l'arresto anticipato si comporta come
+per la CNN, il seed 42 sul Mac sta sotto l'ora e si fa come controllo, come dice il
+protocollo.
+
+## Controlli sulla 3070
+
+Eseguiti dal collega il 2026-12-21. I numeri qui sotto vengono dal suo output; i file
+`finetuned-resnet-cuda-checks.csv` e `finetuned-resnet-cuda-environment.csv` sono da
+committare.
+
+- **pilota**: stessa loss nelle due esecuzioni (0,59672 e 0,23149), circa 3 secondi per
+  epoca da 1.000 coppie. Nessun errore di memoria e nessuna operazione senza versione
+  deterministica: la ResNet entra negli 8 GB e si ripete dal seed. La loss è diversa da
+  quella del Mac, come per la CNN: le due macchine non fanno gli stessi conti;
+- **overfitting**, **simmetria**: come sul Mac;
+- **parità con la ResNet congelata**: la differenza massima di EER o AUC è **0,0009**,
+  nove unità nell'ultima cifra pubblicata. Il protocollo si aspettava solo arrotondamento,
+  come per la rete non addestrata della CNN, e sul Mac la parità è esatta. Quindi
+  ingresso e pesi sono giusti, e lo scarto nasce da come la 3070 calcola.
+
+**L'ipotesi: il TF32.** Sulle GPU Ampere, come la 3070, PyTorch lascia che cuDNN faccia le
+convoluzioni in TF32, un formato con la mantissa ridotta a 10 bit, più veloce del float32;
+`torch.backends.cudnn.allow_tf32` vale `True` anche nella versione che usiamo. La ResNet ha
+molte convoluzioni con 64–512 canali, dove TF32 conviene. Per la CNN l'impostazione era la
+stessa, ma con pochi canali in ingresso cuDNN potrebbe non averlo usato: la rete non
+addestrata della CNN differiva fra le macchine solo di 10⁻⁶. **Da verificare**: i
+controlli, su CUDA, misurano ora la stessa parità con il TF32 disattivato, e quanto il
+TF32 sposta gli embedding. Se la parità torna esatta senza TF32, la proposta è
+disattivarlo per la ResNet, perché il protocollo fissa il float32 senza precisione
+ridotta. Sarebbe una deviazione da dichiarare, perché non era prevista, e la CNN sulla
+3070 resterebbe com'è. Da decidere dopo la misura.
 
 ## Istruzioni per la 3070
 
@@ -69,7 +124,8 @@ conda run -n signature-verification python -m src.experiments.siamese_cnn --arch
    essere **0**. Un errore di memoria, o uno che nomina un'operazione che "does not have a
    deterministic implementation", va riportato così com'è. La parità con
    `frozen-resnet.csv` sulla 3070 si riporta e basta: quegli embedding sono stati estratti
-   sul Mac.
+   sul Mac. Su CUDA i controlli aggiungono un punto 5: la stessa parità con il TF32
+   disattivato nelle convoluzioni, e quanto il TF32 sposta gli embedding.
 3. Committare sul ramo `results/finetuned-resnet-cuda-checks.csv` e
    `results/finetuned-resnet-cuda-environment.csv`.
 
