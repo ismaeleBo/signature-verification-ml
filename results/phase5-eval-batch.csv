@@ -1,7 +1,7 @@
-seed,pairs,batch_small,batch_large,identical_logits,max_logit_difference,selection_loss_difference,max_eer_auc_difference
-42,validation,32,128,False,4.77e-07,,0.0
-42,selection,32,128,True,0.0,0.0,
-1042,validation,32,128,False,2.38e-07,,0.0
-1042,selection,32,128,True,0.0,0.0,
-2042,validation,32,128,False,1.19e-07,,0.0
-2042,selection,32,128,True,0.0,0.0,
+seed,pairs,batch_small,batch_large,identical_logits,max_logit_difference,final_model_selection_loss_difference,max_eer_auc_difference,published_batch,published_metrics_reproduced
+42,validation,32,128,False,4.77e-07,,0.0,128,True
+42,selection,32,128,True,0.0,0.0,,,
+1042,validation,32,128,False,2.38e-07,,0.0,128,True
+1042,selection,32,128,True,0.0,0.0,,,
+2042,validation,32,128,False,1.19e-07,,0.0,128,True
+2042,selection,32,128,True,0.0,0.0,,,

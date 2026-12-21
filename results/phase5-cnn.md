@@ -257,9 +257,15 @@ solo la piattaforma. Da quella dipendono soltanto tre cose:
 
 - **il dispositivo**: MPS sul Mac, CUDA sulla 3070;
 - **le impostazioni di ripetibilità**, attive solo su CUDA, vedi sotto;
-- **il batch di valutazione** (`--eval-batch`), che serve solo alla memoria: in
-  valutazione la rete non cambia stato, e il numero di coppie per passaggio non cambia i
-  risultati. Sulla 3070, con 8 GB, il valore di 128 non entra; 64 sì.
+- **il batch di valutazione** (`--eval-batch`): in valutazione la rete non cambia stato e
+  ogni coppia ha il suo punteggio, quindi il numero di coppie per passaggio può cambiare i
+  punteggi solo per arrotondamento. Le esecuzioni pubblicate hanno usato 128 sul Mac e 32
+  sulla 3070, come registrano i file dell'ambiente. Sul Mac, fra 32 e 128, EER e AUC delle
+  reti finali coincidono alla precisione pubblicata; se il batch potesse cambiare l'epoca
+  scelta non è dimostrato, e sulla 3070 non è misurato
+  ([`platform-comparison.md`](platform-comparison.md), sezione dei tre seed). *Corretto il
+  2026-12-21*: qui c'era scritto che il batch «serve solo alla memoria» e «non cambia i
+  risultati», senza averlo misurato, e che sulla 3070 si usava 64.
 
 I file del Mac tengono il prefisso `phase5-`, già pubblicato; quelli della 3070 hanno
 `phase5-cuda-`. Ogni esecuzione scrive anche `environment.csv` (macchina, GPU, versioni,
@@ -334,14 +340,16 @@ I numeri di questo documento restano quelli del Mac; quelli della 3070 sono nei 
    `data/processed/features.npz` e `results/models/rf_both.joblib`. Gli ingressi devono
    essere identici, altrimenti si confronterebbero due cose diverse; e senza il modello del
    Mac il controllo di parità con la Fase 4 può fallire.
-3. Eseguire, nell'ordine:
+3. Eseguire, nell'ordine. *Corretto il 2026-12-21*: i comandi dicevano `--eval-batch 64`,
+   ma i file pubblicati della 3070 sono stati prodotti con 32 (`eval_batch` nei file
+   dell'ambiente).
 
 ```bash
-python -m src.experiments.siamese_cnn --checks --eval-batch 64
+python -m src.experiments.siamese_cnn --checks --eval-batch 32
 ```
 
 ```bash
-python -m src.experiments.siamese_cnn --checks --attempt 1 --eval-batch 64
+python -m src.experiments.siamese_cnn --checks --attempt 1 --eval-batch 32
 ```
 
    La riga "differenza massima di loss" deve essere **0**. Se invece compare un errore che
@@ -349,11 +357,11 @@ python -m src.experiments.siamese_cnn --checks --attempt 1 --eval-batch 64
    com'è: è l'operazione da sostituire.
 
 ```bash
-python -m src.experiments.siamese_cnn --eval-batch 64
+python -m src.experiments.siamese_cnn --eval-batch 32
 ```
 
 ```bash
-python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 64
+python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 32
 ```
 
 4. Committare sul ramo i file `results/phase5-cuda-*.csv` e `media/phase5-cuda-*.png`. I

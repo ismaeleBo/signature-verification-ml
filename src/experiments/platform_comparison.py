@@ -17,6 +17,7 @@ import sys
 from itertools import combinations
 
 import numpy as np
+from scipy.stats import spearmanr
 
 from src.config import RESULTS_DIR, SEED, TRAINING_SEEDS, siamese_prefix
 from src.evaluation.bootstrap import bootstrap_eer_diff, outcome
@@ -63,14 +64,19 @@ def column(rows: list[dict], name: str) -> np.ndarray:
     return np.array([float(r[name]) for r in rows])
 
 
+def rank_correlation(scores: np.ndarray, other_scores: np.ndarray) -> float | None:
+    """Spearman correlation, average ranks for ties; None when either vector is constant."""
+    if np.ptp(scores) == 0 or np.ptp(other_scores) == 0:
+        return None
+    return round(float(spearmanr(scores, other_scores)[0]), 4)
+
+
 def score_agreement(mac_scores: np.ndarray, cuda_scores: np.ndarray) -> dict:
     """How far apart the same scores are on the two machines."""
     max_difference = float(np.abs(mac_scores - cuda_scores).max())
-    rank_correlation = float(np.corrcoef(np.argsort(np.argsort(mac_scores)),
-                                         np.argsort(np.argsort(cuda_scores)))[0, 1])
     return {"identical_scores": bool(np.array_equal(mac_scores, cuda_scores)),
             "max_score_difference": float(f"{max_difference:.3g}"),
-            "rank_correlation": round(rank_correlation, 4)}
+            "rank_correlation": rank_correlation(mac_scores, cuda_scores)}
 
 
 def compare_scores(mac: list[dict], cuda: list[dict], attempt: int) -> list[dict]:
@@ -273,7 +279,7 @@ def main() -> None:
     print("\nper-decision scores, mac vs 3070, same seed")
     for r in agreement:
         print(f"  seed {r['seed']:<5d} {r['score']:13s} identical {r['identical_scores']!s:5s}  "
-              f"max difference {r['max_score_difference']:.3g}  rank correlation {r['rank_correlation']:.4f}")
+              f"max difference {r['max_score_difference']:.3g}  rank correlation {r['rank_correlation']}")
     write_csv(runs, RESULTS_DIR / "phase5-seeds.csv")
     write_csv(spread, RESULTS_DIR / "phase5-seed-spread.csv")
     write_csv(agreement, RESULTS_DIR / "phase5-seed-score-agreement.csv")

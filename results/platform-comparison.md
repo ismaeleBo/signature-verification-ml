@@ -2,7 +2,7 @@
 
 Misurato il 2026-12-09, **su validation**; tre seed per macchina il 2026-12-18, nella
 [sezione dedicata](#tre-seed-per-macchina-2026-12-18), corretta dopo la
-[revisione della PR #8](#revisione-della-pr-8-2026-12-18). Codice: [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py), lo
+[revisione della PR #8](#revisione-della-pr-8-2026-12-18), in due giri. Codice: [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py), lo
 stesso sulle due macchine, e [`src/experiments/platform_comparison.py`](../src/experiments/platform_comparison.py).
 Tabella completa: [`platform-comparison.csv`](platform-comparison.csv). File delle due
 strade: `phase5-*` per il Mac, `phase5-cuda-*` per la 3070. Il contesto della decisione è in
@@ -275,10 +275,13 @@ macchina.
 - **Con il massimo, nella combinata e con le abili la 3070 ha l'EER più basso in tutti e
   tre i seed**: in media 0,8 e 1,2 punti. Nella densità appaiata è più bassa in due seed e
   pari nel terzo; nella pulita, e con la media in ogni condizione, il verso cambia da seed
-  a seed. Tre seed su tre non bastano per dire che la 3070 addestri reti migliori: se il
-  verso fosse a caso, tre seed nello stesso verso capiterebbero una volta su quattro. Lo
-  riportiamo perché gli addestramenti della Fase 6 si fanno sulla 3070. La differenza con
-  segno l'ha chiesta la revisione: la sola differenza assoluta la nascondeva.
+  a seed. Tre seed su tre non bastano per dire che la 3070 addestri reti migliori: è una
+  descrizione, non un test. Lo riportiamo perché gli addestramenti della Fase 6 si fanno
+  sulla 3070. La differenza con segno l'ha chiesta la revisione: la sola differenza
+  assoluta la nascondeva. *Corretto il 2026-12-21*: qui c'era scritto che, con il verso a
+  caso, tre seed nello stesso verso «capiterebbero una volta su quattro». Vale solo se i
+  tre segni sono indipendenti, equiprobabili e senza pareggi, ipotesi che non abbiamo
+  verificato, e non tiene conto che le celle guardate sono otto.
 - **I 4,5 punti del 2026-12-09 stanno nella cella più variabile.** Erano nella densità
   appaiata con la media: sui sei addestramenti quella cella va da 0,150 a 0,195, e cambiare
   seed la sposta in media di 3,0 punti, quanto cambiare macchina. I tre seed mettono quei
@@ -298,17 +301,27 @@ macchina.
 **Il batch di valutazione non era lo stesso**: 128 sul Mac, 32 sulla 3070, che con 8 GB
 richiede 32. In valutazione la rete non cambia stato e ogni coppia ha il suo punteggio,
 quindi il batch può cambiare solo l'arrotondamento; ma entra anche nella scelta
-dell'epoca, attraverso la loss sui 7 firmatari tenuti fuori. Misurato il 2026-12-18 sul
-Mac, sui tre modelli addestrati, da
-[`src/experiments/eval_batch.py`](../src/experiments/eval_batch.py) in
+dell'epoca, attraverso la loss sui 7 firmatari tenuti fuori. Misurato sul Mac, sulle tre
+reti finali, da [`src/experiments/eval_batch.py`](../src/experiments/eval_batch.py) in
 [`phase5-eval-batch.csv`](phase5-eval-batch.csv): con 32 invece di 128 i logit delle coppie
 di validation cambiano al più di 4,8·10⁻⁷, quelli delle coppie di selezione per niente, e
-la loss di selezione, gli EER e gli AUC restano identici. Nei sei addestramenti, inoltre,
-la loss di selezione migliore stacca la seconda di almeno 4,7·10⁻⁴ (colonna
-`loss_selection` dei file `curves`): l'arrotondamento non poteva cambiare l'epoca scelta.
-Sulla 3070 l'effetto del batch non è misurato. I file pubblicati della CNN restano con
-128 sul Mac, perché si riproducano identici; i modelli nuovi usano 32 su entrambe le
-macchine.
+EER e AUC coincidono alla precisione pubblicata, quattro decimali. Con il batch dei file
+pubblicati, 128, le tre reti ridanno le metriche pubblicate.
+
+**Questa misura non dice se il batch potesse cambiare l'epoca scelta.** Le reti finali
+sono riaddestrate su tutti i 33 firmatari, compresi i 7 tenuti fuori: la loss sulle coppie
+di selezione che misuriamo è quella della rete finale, non quella delle reti della corsa
+A, addestrate su 26 firmatari, che hanno scelto l'epoca e non sono salvate. Nei sei
+addestramenti la loss di selezione migliore stacca la seconda di almeno 4,7·10⁻⁴ (colonna
+`loss_selection` dei file `curves`, arrotondata a cinque decimali): suggerisce che la
+scelta sia stabile, ma non lo dimostra, perché nessuna misura limita la perturbazione dei
+logit nelle reti della corsa A. Per dimostrarlo bisognerebbe ripetere la sola corsa A con
+i due batch, early stopping compreso; non l'abbiamo fatto. *Corretto il 2026-12-21, dopo
+il secondo giro della revisione*: la prima versione concludeva che «l'arrotondamento non
+poteva cambiare l'epoca scelta». Sulla 3070 l'effetto del batch non è misurato, e un
+confronto 16/32 lì resterebbe distinto da quello 32/128 sul Mac. I file pubblicati della
+CNN restano con 128 sul Mac, perché si riproducano identici; i modelli nuovi usano 32 su
+entrambe le macchine.
 
 **Un'impronta diversa, senza effetto sui numeri.** I file dell'ambiente registrano ora
 l'impronta degli ingressi. Maschere e Random Forest della Fase 4 sono identiche sulle due
@@ -338,13 +351,39 @@ punto sui CSV prima di cambiare qualcosa. Che cosa ha osservato e che cosa abbia
 | 1 | «Cambiare macchina sposta l'EER quanto cambiare seed, non di più» non regge: in tre celle su otto la macchina sposta di più | frase corretta in «dello stesso ordine di grandezza», con la tabella completa; corretta anche la frase sui 4,5 punti | fatto |
 | 2 | Le differenze assolute nascondono il verso | colonne `mean_diff_3070_minus_mac`, `seeds_3070_lower` e `seeds_mac_lower` in `phase5-seed-spread.csv`; il verso è nella tabella sopra | fatto |
 | 3 | La rete non addestrata non è identica: i punteggi differiscono fino a 4,6·10⁻⁶ | frasi corrette qui e in `phase5-cnn.md`; nuovo `phase5-seed-score-agreement.csv`; distinte la vicinanza dei punteggi e l'impronta delle maschere | fatto |
-| 4 | Batch di valutazione 128 sul Mac, 32 sulla 3070, e la frase «non cambia i risultati» non era verificata | misurato sul Mac (`eval_batch`, sopra): nessun effetto su loss di selezione, EER e AUC; batch 32 su entrambe le macchine per i modelli nuovi | fatto sul Mac; sulla 3070 non misurato |
+| 4 | Batch di valutazione 128 sul Mac, 32 sulla 3070, e la frase «non cambia i risultati» non era verificata | misurato sul Mac (`eval_batch`, sopra): nessun effetto su loss di selezione, EER e AUC; batch 32 su entrambe le macchine per i modelli nuovi | fatto sul Mac; sulla 3070 non misurato; *ridimensionato nel secondo giro* |
 | 5 | `seed_runs` legge le metriche senza confrontarle con i punteggi; duplicati sovrascritti in silenzio; file mancanti saltati | `check_metrics` ricalcola EER e AUC dai punteggi e si ferma se differiscono; `seed_spread` si ferma se la griglia macchina × seed × modello è incompleta o ha duplicati; senza i file dei seed lo script si ferma, salvo `--skip-seeds`; tre test nuovi, accanto a quello già esistente sull'allineamento | fatto |
 | 6 | Impronta di `features.npz`; seed nel file dell'ambiente; metadati dei run di riproduzione | seed registrato (`training_seed`) negli addestramenti futuri. I file dell'ambiente e i secondi dei run di riproduzione del seed 42 non sono stati conservati: dopo il confronto si sono rimessi i file pubblicati | impronta **aperta**, serve la 3070 |
 | 7 | 0,114 non è una stima scelta a posteriori: il seed 42 era fissato prima | frase corretta in `phase5-cnn.md`, *Che cosa cambia per la Fase 6* | fatto |
 
 Nessun numero pubblicato cambia: `platform-comparison.csv` e `phase5-seeds.csv` si
 rigenerano identici; `phase5-seed-spread.csv` ha tre colonne in più.
+
+### Secondo giro (2026-12-21)
+
+Il collega ha rivisto il commit `7892c87`
+([commento](https://github.com/ismaeleBo/signature-verification-ml/pull/8#issuecomment-7921172467)).
+Ha rigenerato dai file versionati `phase5-seeds.csv`, `phase5-seed-spread.csv`,
+`phase5-seed-score-agreement.csv` e `platform-comparison.csv` senza discrepanze,
+ricontrollato il margine minimo fra le due migliori loss di selezione (0,00047, Mac, seed
+42) e le epoche dei riaddestramenti finali, e fatto girare gli 8 test della classe
+`TestPlatforms`; non ha eseguito la suite PyTorch né gli addestramenti. Le correzioni del
+primo giro le considera recepite. Tre osservazioni nuove, tutte verificate prima di
+cambiare qualcosa:
+
+| Punto | Osservazione | Che cosa abbiamo fatto | Stato |
+|---|---|---|---|
+| 1 | `eval_batch` carica la rete finale, che ha visto anche i 7 firmatari della selezione: non misura le reti della corsa A, che hanno scelto l'epoca | conclusione ridimensionata qui sopra, in `phase5-cnn.md`, `code-architecture.md` e nella mappa del repository; colonna rinominata `final_model_selection_loss_difference`; lo script controlla seed, BatchNorm e firmatari di selezione del checkpoint, usa la configurazione deterministica di `seed_everything` e verifica che il batch dei file pubblicati ridia le metriche pubblicate (sì, per i tre seed sul Mac); corretto l'aiuto di `--eval-batch`, che diceva «memory only» | fatto; la corsa A con i due batch non è ripetuta |
+| 2 | `argsort(argsort(...))` dà ranghi distinti ai pari merito, quindi non è la correlazione di Spearman | `scipy.stats.spearmanr`, con ranghi medi; cella vuota se un vettore è costante; test con pari merito (0,5, dove il codice precedente dava 0,8). Nessuno dei 32 vettori di punteggi confrontati, storici e dei seed, ha pari merito, e i valori pubblicati non cambiano | fatto |
+| 3 | «Una volta su quattro» vale solo con segni indipendenti, equiprobabili e senza pareggi | probabilità tolta; resta la descrizione tre su tre, con le ipotesi dette nella nota di correzione | fatto |
+
+Rileggendo le frasi sul batch abbiamo trovato un'altra incoerenza: le istruzioni per la
+3070 in `phase5-cnn.md` indicavano `--eval-batch 64`, mentre i file pubblicati della 3070
+sono stati prodotti con 32, come registrano i file dell'ambiente. Corrette.
+
+Nessun numero pubblicato cambia: `platform-comparison.csv`, `phase5-seeds.csv`,
+`phase5-seed-spread.csv` e `phase5-seed-score-agreement.csv` si rigenerano identici;
+`phase5-eval-batch.csv` ha gli stessi valori, con una colonna rinominata e due nuove.
 
 ## Che cosa cambia per la Fase 6
 
@@ -420,7 +459,9 @@ della macchina su cui si esegue:
 conda run -n signature-verification python -m src.experiments.eval_batch
 ```
 
-Sulla 3070 si aggiunge `--batches 16 32`.
+Sulla 3070 si aggiunge `--batches 16 32`. Lo script controlla i metadati di ciascun
+checkpoint e che il batch registrato nel file dell'ambiente ridia le metriche pubblicate
+(colonna `published_metrics_reproduced`).
 
 L'impronta del contenuto delle feature, uguale se le feature sono le stesse anche quando il
 file è stato scritto con i nomi in italiano:

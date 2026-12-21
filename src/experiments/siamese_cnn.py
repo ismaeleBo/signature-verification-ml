@@ -218,7 +218,7 @@ if __name__ == "__main__":
     parser.add_argument("--checks", action="store_true")
     parser.add_argument("--attempt", type=int, choices=(1, 2), default=2)
     parser.add_argument("--eval-batch", type=int, default=EVAL_BATCH,
-                        help="pairs per evaluation pass: memory only")
+                        help="pairs per evaluation pass; scores can differ in rounding")
     parser.add_argument("--seed", type=int, default=SEED,
                         help="training seed; the checks always use SEED")
     args = parser.parse_args()

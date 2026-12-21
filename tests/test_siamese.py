@@ -13,7 +13,8 @@ from src.evaluation.bootstrap import NOT_SIGNIFICANT, outcome
 from src.config import TRAINING_SEEDS
 from src.evaluation.metrics import validation_report
 from src.experiments.platform_comparison import (CONDITIONS, PLATFORMS, SCORE_COLUMNS, VALIDATION_MODELS,
-                                                 check_metrics, compare_scores, seed_spread)
+                                                 check_metrics, compare_scores, score_agreement,
+                                                 seed_spread)
 from src.models.siamese import GlobalAvgPool, SiameseNet, load_checkpoint
 from src.training.siamese import augment
 
@@ -152,6 +153,12 @@ class TestPlatforms(unittest.TestCase):
         cuda[3]["query"] = "999"
         with self.assertRaises(ValueError):
             compare_scores(mac, cuda, 2)
+
+    def test_rank_correlation_with_ties(self):
+        # average ranks: 0.5; distinct ranks for the tied scores would give 0.8
+        agreement = score_agreement(np.array([1.0, 1.0, 2.0, 3.0]), np.array([1.0, 2.0, 1.0, 3.0]))
+        self.assertEqual(agreement["rank_correlation"], 0.5)
+        self.assertIsNone(score_agreement(np.ones(4), np.arange(4.0))["rank_correlation"])
 
     def _validation_rows(self, decisions):
         labels = np.array([int(r["label"]) for r in decisions])
