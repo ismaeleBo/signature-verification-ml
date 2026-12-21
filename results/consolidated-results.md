@@ -479,7 +479,8 @@ Stesso codice, seed, split e ingressi; cambia solo la macchina. Documento:
 | massimo, pulita | 0,0443 | 0,0528 | +0,0086 [−0,0102; +0,0223] |
 
 Le righe sono quattro delle otto: tutte nel CSV. Ogni macchina ripete sé stessa con
-differenza zero, la rete non addestrata dà EER identici sulle due, ma le reti addestrate
+differenza zero, la rete non addestrata dà EER identici sulle due (i punteggi differiscono
+alla sesta cifra), ma le reti addestrate
 sono diverse: epoca scelta 3 contro 2, EER che si spostano fino a 4,5 punti in una cella.
 Su entrambe la CNN non batte mai la Random Forest né il coseno di HOG, ed è peggiore della
 Random Forest nella condizione pulita.
@@ -487,6 +488,23 @@ Random Forest nella condizione pulita.
 Da citare così: **cambiare soltanto la macchina sposta l'EER della CNN quanto le
 differenze fra modelli che stavamo leggendo**. Il bootstrap sui firmatari non contiene
 questa variabilità: per la CNN servono più addestramenti con seed diversi.
+
+**Tre seed per macchina (2026-12-18).** Seed 42, 1042 e 2042 su entrambe le macchine. Dati:
+[`phase5-seeds.csv`](phase5-seeds.csv), [`phase5-seed-spread.csv`](phase5-seed-spread.csv),
+[`phase5-seed-score-agreement.csv`](phase5-seed-score-agreement.csv) ·
+documenti: [`phase5-cnn.md`](phase5-cnn.md), [`platform-comparison.md`](platform-comparison.md)
+
+| Rete adottata, massimo, EER | Mac, media ± dev. std. | 3070, media ± dev. std. | Cambia solo il seed | Cambia solo la macchina | 3070 − Mac |
+|---|---|---|---|---|---|
+| combinata | 0,124 ± 0,010 | 0,116 ± 0,012 | 1,41 punti | 0,78 punti | −0,78 punti, 3070 più bassa in 3 seed su 3 |
+| pulita | 0,048 ± 0,008 | 0,046 ± 0,008 | 0,98 punti | 0,71 punti | −0,15 punti, 2 seed su 3 |
+
+Sui sei addestramenti la combinata va da 0,105 a 0,133; lo 0,114 del Mac è il migliore dei
+tre seed del Mac, ma il seed 42 era fissato prima: non è una selezione. Da citare così:
+**nei tre seed, cambiare macchina sposta l'EER della CNN dello stesso ordine di grandezza
+che cambiare seed**; la macchina sposta di più in tre celle su otto. Descrizione su tre
+seed per macchina, non un test. *Corretto dopo la revisione della PR #8*: la frase da
+citare diceva «quanto cambiare seed, non di più».
 
 ---
 
@@ -547,9 +565,10 @@ Scorciatoia per la relazione: per ogni cosa che vogliamo affermare, il numero e 
 | Una CNN addestrata da zero non supera la Random Forest | 0,114 contro 0,086 comb.; nella pulita peggiore, IC [+0,0125; +0,0589] | validation | sezione 8quater |
 | Una baseline con embedding a pesi casuali ottiene EER vicini alla CNN (non isola l'effetto dell'addestramento: cambia anche la funzione di confronto) | 0,1152 contro 0,1195 comb., aggregazione media, senza bootstrap fra le due | validation | sezione 8quater |
 | Senza normalizzazione la rete del piano perde metà dell'ultimo strato | 59 canali su 128 mai attivi dopo l'addestramento, 6 all'inizio | training | sezione 8quater |
-| L'addestramento della CNN si riproduce dal seed, sulla stessa macchina | rieseguito: stessi CSV, pesi identici bit per bit; pilota con differenza zero sul Mac e sulla 3070 | — | `phase5-cnn.md` |
+| L'addestramento della CNN si riproduce dal seed, sulla stessa macchina | rieseguito: stessi CSV, pesi identici bit per bit; pilota con differenza zero sul Mac e sulla 3070; il 2026-12-18 anche l'addestramento completo sulla 3070 | — | `phase5-cnn.md`, `platform-comparison.md` |
 | Cambiare macchina sposta l'EER della CNN di alcuni punti | fino a +0,0447 in una cella; epoca scelta 3 contro 2 | validation | sezione 8quinquies |
 | …ma non le conclusioni della Fase 5 | su entrambe la CNN non batte mai un riferimento ed è peggiore della RF nella pulita | validation | sezione 8quinquies |
+| Cambiare seed e cambiare macchina spostano l'EER della CNN dello stesso ordine di grandezza | massimo, combinata: 1,41 punti cambiando solo il seed, 0,78 solo la macchina; la macchina sposta di più in 3 celle su 8; sei addestramenti da 0,105 a 0,133 | validation | sezione 8quinquies |
 
 ---
 

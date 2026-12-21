@@ -196,7 +196,9 @@ Per ogni area, il vincolo che il codice rispetta e dove è motivato per esteso.
   solo affine e piccola, con interpolazione *nearest*, così la maschera resta binaria.
 - **Ripetibilità**: su CUDA cuDNN deterministico, `use_deterministic_algorithms`
   e `CUBLAS_WORKSPACE_CONFIG`; su MPS due esecuzioni danno gli stessi bit. Il
-  batch di valutazione cambia solo la memoria usata.
+  batch di valutazione può cambiare i punteggi per arrotondamento: sul Mac, fra 32
+  e 128, EER e AUC delle reti finali coincidono alla precisione pubblicata
+  (`src.experiments.eval_batch`).
 - **Baseline con embedding a pesi casuali**: la stessa rete prima
   dell'addestramento, usata come distanza (coseno fra gli embedding del ramo).
   Vedi §7, punto (d), per che cosa può dire e che cosa no.

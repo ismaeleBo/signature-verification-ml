@@ -1,7 +1,9 @@
 # Fase 5 — CNN a due rami
 
-Eseguita il 2026-12-05 sul Mac (arm64, GPU via MPS, torch 2.13.0). **Tutto su
-validation**: il test resta chiuso fino alla Fase 6.
+Eseguita il 2026-12-05 sul Mac (arm64, GPU via MPS, torch 2.13.0); tre seed di
+addestramento per macchina il 2026-12-18, [sezione dedicata](#tre-seed-di-addestramento-per-macchina-2026-12-18),
+corretta dopo la revisione della PR #8 (in [`platform-comparison.md`](platform-comparison.md#revisione-della-pr-8-2026-12-18)).
+**Tutto su validation**: il test resta chiuso fino alla Fase 6.
 
 Codice: [`src/data/masks.py`](../src/data/masks.py), [`src/models/siamese.py`](../src/models/siamese.py),
 [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py). Controlli e verifica dei numeri:
@@ -255,9 +257,15 @@ solo la piattaforma. Da quella dipendono soltanto tre cose:
 
 - **il dispositivo**: MPS sul Mac, CUDA sulla 3070;
 - **le impostazioni di ripetibilità**, attive solo su CUDA, vedi sotto;
-- **il batch di valutazione** (`--eval-batch`), che serve solo alla memoria: in
-  valutazione la rete non cambia stato, e il numero di coppie per passaggio non cambia i
-  risultati. Sulla 3070, con 8 GB, il valore di 128 non entra; 64 sì.
+- **il batch di valutazione** (`--eval-batch`): in valutazione la rete non cambia stato e
+  ogni coppia ha il suo punteggio, quindi il numero di coppie per passaggio può cambiare i
+  punteggi solo per arrotondamento. Le esecuzioni pubblicate hanno usato 128 sul Mac e 32
+  sulla 3070, come registrano i file dell'ambiente. Sul Mac, fra 32 e 128, EER e AUC delle
+  reti finali coincidono alla precisione pubblicata; se il batch potesse cambiare l'epoca
+  scelta non è dimostrato, e sulla 3070 non è misurato
+  ([`platform-comparison.md`](platform-comparison.md), sezione dei tre seed). *Corretto il
+  2026-12-21*: qui c'era scritto che il batch «serve solo alla memoria» e «non cambia i
+  risultati», senza averlo misurato, e che sulla 3070 si usava 64.
 
 I file del Mac tengono il prefisso `phase5-`, già pubblicato; quelli della 3070 hanno
 `phase5-cuda-`. Ogni esecuzione scrive anche `environment.csv` (macchina, GPU, versioni,
@@ -332,14 +340,16 @@ I numeri di questo documento restano quelli del Mac; quelli della 3070 sono nei 
    `data/processed/features.npz` e `results/models/rf_both.joblib`. Gli ingressi devono
    essere identici, altrimenti si confronterebbero due cose diverse; e senza il modello del
    Mac il controllo di parità con la Fase 4 può fallire.
-3. Eseguire, nell'ordine:
+3. Eseguire, nell'ordine. *Corretto il 2026-12-21*: i comandi dicevano `--eval-batch 64`,
+   ma i file pubblicati della 3070 sono stati prodotti con 32 (`eval_batch` nei file
+   dell'ambiente).
 
 ```bash
-python -m src.experiments.siamese_cnn --checks --eval-batch 64
+python -m src.experiments.siamese_cnn --checks --eval-batch 32
 ```
 
 ```bash
-python -m src.experiments.siamese_cnn --checks --attempt 1 --eval-batch 64
+python -m src.experiments.siamese_cnn --checks --attempt 1 --eval-batch 32
 ```
 
    La riga "differenza massima di loss" deve essere **0**. Se invece compare un errore che
@@ -347,20 +357,107 @@ python -m src.experiments.siamese_cnn --checks --attempt 1 --eval-batch 64
    com'è: è l'operazione da sostituire.
 
 ```bash
-python -m src.experiments.siamese_cnn --eval-batch 64
+python -m src.experiments.siamese_cnn --eval-batch 32
 ```
 
 ```bash
-python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 64
+python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 32
 ```
 
 4. Committare sul ramo i file `results/phase5-cuda-*.csv` e `media/phase5-cuda-*.png`. I
    checkpoint restano fuori da git.
 
+## Tre seed di addestramento per macchina (2026-12-18)
+
+Il confronto fra le due macchine aveva lasciato aperta una domanda: quanto si sposta l'EER
+della CNN cambiando solo il seed? Il 2026-12-18 la rete adottata è stata addestrata con tre
+seed, 42, 1042 e 2042, sul Mac e sulla 3070 (`TRAINING_SEEDS` in
+[`src/config.py`](../src/config.py), opzione `--seed` di `siamese_cnn`). Il seed decide
+inizializzazione, estrazione delle coppie, augmentation e dropout. Lo split, i 7 firmatari
+su cui si sceglie l'epoca e le loro coppie restano fissi. I seed sono distanziati perché
+l'epoca *e* estrae le coppie con *seed + e*: con 42 e 43 due addestramenti avrebbero visto
+quasi la stessa sequenza di coppie.
+
+Prima dei seed nuovi, il codice con l'opzione `--seed` è stato rieseguito con il seed 42 su
+entrambe le macchine. Ciascuna ha ridato i propri file pubblicati: sul Mac il checkpoint è
+identico byte per byte, sulla 3070 cambiano solo i secondi per epoca e il file
+dell'ambiente.
+
+Fonti: [`phase5-seeds.csv`](phase5-seeds.csv), una riga per addestramento, e
+[`phase5-seed-spread.csv`](phase5-seed-spread.csv), medie e dispersione, scritti da
+[`src/experiments/platform_comparison.py`](../src/experiments/platform_comparison.py). I
+file dei singoli addestramenti sono `phase5-seed<N>-*` sul Mac e `phase5-cuda-seed<N>-*`
+sulla 3070.
+
+EER su validation, aggregazione per massimo:
+
+| Macchina | Seed | Epoca scelta | Combinata | Pulita | Abili | Dens. app. |
+|---|---|---|---|---|---|---|
+| Mac | 42 | 3 | 0,114 | 0,044 | 0,171 | 0,162 |
+| Mac | 1042 | 5 | 0,124 | 0,042 | 0,177 | 0,171 |
+| Mac | 2042 | 2 | 0,133 | 0,057 | 0,190 | 0,171 |
+| 3070 | 42 | 2 | 0,105 | 0,053 | 0,163 | 0,159 |
+| 3070 | 1042 | 2 | 0,115 | 0,038 | 0,163 | 0,171 |
+| 3070 | 2042 | 5 | 0,128 | 0,049 | 0,177 | 0,150 |
+| **Mac, media ± dev. std.** | | | 0,124 ± 0,010 | 0,048 ± 0,008 | 0,180 ± 0,010 | 0,168 ± 0,005 |
+| **3070, media ± dev. std.** | | | 0,116 ± 0,012 | 0,046 ± 0,008 | 0,168 ± 0,009 | 0,160 ± 0,010 |
+
+Che cosa si osserva, tutto su validation:
+
+- **Il numero pubblicato del Mac, 0,114, è il migliore dei tre seed del Mac.** Sui sei
+  addestramenti la combinata va da 0,105 a 0,133: quasi 3 punti fra il migliore e il
+  peggiore, con la stessa architettura, gli stessi dati e la stessa procedura. Il seed 42
+  era fissato prima di vedere qualunque risultato, quindi 0,114 non viene da una
+  selezione: un addestramento solo è capitato sul lato favorevole.
+- **Cambiare seed e cambiare macchina spostano l'EER dello stesso ordine di grandezza.**
+  Con il massimo, due addestramenti che differiscono solo per il seed distano in media da
+  0,9 a 1,4 punti a seconda della condizione, due che differiscono solo per la macchina da
+  0,7 a 1,2; con la media, da 1,8 a 3,0 punti in entrambi i casi. Nessuna delle due fonti
+  domina: la macchina sposta di più in tre celle su otto. Con il massimo, nella combinata
+  e con le abili la 3070 ha l'EER più basso in tutti e tre i seed. Con tre seed è una
+  descrizione, non un test; tabella completa, con il verso delle differenze, in
+  [`platform-comparison.md`](platform-comparison.md#tre-seed-per-macchina-2026-12-18).
+  *Corretto dopo la revisione della PR #8*: la prima versione diceva «cambiare macchina
+  sposta l'EER quanto cambiare seed, non di più», e le tre celle la contraddicono.
+- **Le distanze dai modelli classici sono dello stesso ordine della dispersione fra seed.**
+  Sulla combinata, con il massimo, la Fase 4 dà 0,109 alla Random Forest senza le due
+  colonne di pressione, il controllo a parità d'informazione (decisione 19), 0,109 anche al
+  coseno di HOG e 0,086 alla Random Forest su entrambi i blocchi, che vede anche la
+  pressione. La media della CNN, 0,124 sul Mac e 0,116 sulla 3070, sta sopra tutti; il suo
+  addestramento migliore, 0,105, sta sotto la Random Forest senza pressione e il coseno. Con
+  un addestramento solo queste distanze non si potevano leggere. La variabilità dei modelli
+  classici fra seed non l'abbiamo misurata. *Aggiornato dopo l'unione con la PR #7*: la
+  prima versione confrontava con la Random Forest e la SVM sul solo blocco forma, 0,106 e
+  0,111, che vedono meno della CNN.
+- **Media o massimo.** In media sui tre seed il massimo resta migliore in combinata su
+  entrambe le macchine (Mac 0,124 contro 0,128, 3070 0,116 contro 0,121), ma non in ogni
+  addestramento: sulla 3070, con i seed 1042 e 2042, vince la media. La decisione 6 regge
+  in media; per la CNN la scelta è meno stabile.
+- **La rete non addestrata dà gli stessi EER e AUC sulle due macchine, alla precisione
+  pubblicata, con tutti e tre i seed.** I punteggi differiscono per arrotondamento, al più
+  di 4,6·10⁻⁶ ([`phase5-seed-score-agreement.csv`](phase5-seed-score-agreement.csv)). È
+  coerente con pesi iniziali uguali, perché l'inizializzazione avviene sulla CPU, e con
+  ingressi uguali; che le maschere siano le stesse lo verifica a parte la loro impronta nei
+  file dell'ambiente. *Corretto dopo la revisione della PR #8*: la prima versione diceva
+  «identica, differenza zero in ogni cella», vero per gli EER, non per i punteggi. Nella
+  condizione pulita, la rete non addestrata confrontata con il coseno
+  fa meglio della CNN addestrata in tutti e sei gli addestramenti: con il massimo, da 0,029
+  a 0,034 contro da 0,038 a 0,057. Resta la riserva di sopra: cambia anche la funzione di
+  confronto.
+
+*Osservato su validation*: con tre seed per macchina le dispersioni sono descrittive, non
+un test.
+
 ## Che cosa cambia per la Fase 6
 
 - **Va al test la CNN del secondo tentativo**, con questa architettura e questa procedura,
   insieme alla Random Forest e alla SVM. Non si modifica più guardando validation.
+- **La CNN va al test con tutti e tre i seed**, riportando media e dispersione. Nessun seed
+  si sceglie guardando validation: scegliere adesso il migliore dei tre darebbe una stima
+  ottimistica. 0,114 non lo era per selezione, perché il seed 42 era fissato prima; era
+  solo il più favorevole dei tre. *Corretto dopo la revisione della PR #8*: la prima
+  versione lo diceva «ottimistico» come se fosse stato scelto. Quali macchine portare al
+  test lo fissa il protocollo della Fase 6. La ResNet fine-tunata usa gli stessi tre seed.
 - **Il numero da leggere per primo è la condizione pulita**, ed è proprio quella in cui la
   CNN è affermabilmente dietro la Random Forest.
 - **La baseline con embedding a pesi casuali** va riportata al test accanto alla CNN.
@@ -380,10 +477,10 @@ python -m src.experiments.siamese_cnn --attempt 1 --eval-batch 64
 
 ## Limiti
 
-- **Un'architettura, un seed di split, un seed di addestramento.** Il piano chiede di
-  analizzarne una bene invece di provarne venti, e lo abbiamo rispettato, con
-  l'eccezione dichiarata della BatchNorm. Quanto varierebbe l'EER con un altro seed non lo
-  sappiamo: è E5.
+- **Un'architettura e un seed di split.** Il piano chiede di analizzarne una bene invece
+  di provarne venti, e lo abbiamo rispettato, con l'eccezione dichiarata della BatchNorm.
+  I seed di addestramento sono tre per macchina dal 2026-12-18 (sezione sopra); quanto
+  varierebbe l'EER con un altro split resta E5.
 - **11 firmatari di validation**: gli intervalli sulle abili sono larghi 14 punti.
 - **La scelta dell'epoca su 7 firmatari è rumorosa**, vedi sopra.
 - **Il confronto con la baseline a pesi casuali non ha un bootstrap** e cambia anche la

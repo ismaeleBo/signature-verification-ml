@@ -3,9 +3,12 @@
     python -m src.experiments.siamese_cnn --checks      pilot, one-batch overfitting, symmetry
     python -m src.experiments.siamese_cnn               epoch selection, training, evaluation
     python -m src.experiments.siamese_cnn --attempt 1   variant without BatchNorm
+    python -m src.experiments.siamese_cnn --seed 1042   same training with another seed
 
-The RTX 3070 (8 GB) needs `--eval-batch 32`. Output file names come from
-`siamese_prefix` in src/config.py.
+The seed drives initialization, pair sampling, augmentation and dropout; the
+split, the held-out signers and their pairs do not change. The RTX 3070 (8 GB)
+needs `--eval-batch 32`. Output file names come from `siamese_prefix` in
+src/config.py.
 """
 from __future__ import annotations
 
@@ -20,7 +23,7 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 
-from src.config import MEDIA_DIR, MODELS_DIR, RESULTS_DIR, SEED, siamese_prefix
+from src.config import MEDIA_DIR, MODELS_DIR, RESULTS_DIR, SEED, siamese_checkpoint, siamese_prefix
 from src.data.masks import CACHE as MASKS_CACHE
 from src.data.masks import centered_masks
 from src.data.pair_data import PairData, load_pair_data
@@ -49,6 +52,7 @@ class CnnRun:
     attempt: int = 2                 # 1: without BatchNorm, 2: with BatchNorm
     platform: str = "mps"
     eval_batch: int = EVAL_BATCH
+    seed: int = SEED                 # training seed
 
     @property
     def setup(self) -> TrainingSetup:
@@ -56,13 +60,11 @@ class CnnRun:
 
     @property
     def prefix(self) -> str:
-        return siamese_prefix(self.platform, self.attempt)
+        return siamese_prefix(self.platform, self.attempt, self.seed)
 
     @property
     def checkpoint(self):
-        name = ("siamese_cnn" + ("" if self.platform == "mps" else f"_{self.platform}")
-                + ("" if self.attempt == 2 else "_attempt1"))
-        return MODELS_DIR / f"{name}.pt"
+        return siamese_checkpoint(self.platform, self.attempt, self.seed)
 
 
 def reference_model_scores(split: dict, data: PairData) -> dict[str, np.ndarray]:
@@ -95,7 +97,7 @@ def evaluate(run: CnnRun, model, images, data: PairData, split: dict) -> tuple[l
     """
     logits = pair_logits(model, images, data.val_left, data.val_right, run.eval_batch)
     probabilities = 1 / (1 + np.exp(-logits))
-    seed_everything(SEED)
+    seed_everything(run.seed)
     untrained = run.setup.new_model().to(images.device)
     untrained_cosine = embedding_cosine(untrained, images, data.val_left, data.val_right, 2 * run.eval_batch)
 
@@ -132,9 +134,10 @@ def evaluate(run: CnnRun, model, images, data: PairData, split: dict) -> tuple[l
 
 
 def environment(run: CnnRun, device: torch.device) -> list[dict]:
-    return environment_rows(device, run.eval_batch, {"centered_masks": existing(MASKS_CACHE),
+    rows = environment_rows(device, run.eval_batch, {"centered_masks": existing(MASKS_CACHE),
                                                      "features": FEATURES_CACHE,
                                                      "rf_phase4": existing(RF_MODEL)})
+    return rows + [{"key": "training_seed", "value": run.seed}]
 
 
 def run_checks(run: CnnRun) -> None:
@@ -182,14 +185,14 @@ def run_training(run: CnnRun) -> None:
           f"parameters {n_parameters(setup.new_model())}")
     start = time.time()
 
-    chosen_epoch, selection_rows, held_out = select_epoch(setup, split, images, device)
-    model, final_rows = train_final(setup, split, images, device, chosen_epoch, data)
+    chosen_epoch, selection_rows, held_out = select_epoch(setup, split, images, device, run.seed)
+    model, final_rows = train_final(setup, split, images, device, chosen_epoch, data, run.seed)
     run.checkpoint.parent.mkdir(parents=True, exist_ok=True)
-    save_checkpoint(run.checkpoint, model, chosen_epoch, SEED, setup.batchnorm, held_out)
+    save_checkpoint(run.checkpoint, model, chosen_epoch, run.seed, setup.batchnorm, held_out)
     print(f"checkpoint {run.checkpoint}")
 
     # dead channels, measured on the training images
-    seed_everything(SEED)
+    seed_everything(run.seed)
     dead = (dead_channels(setup.new_model().to(device), images, train_images(split), "initial",
                           run.eval_batch, run.attempt)
             + dead_channels(model, images, train_images(split), "trained", run.eval_batch, run.attempt))
@@ -215,7 +218,12 @@ if __name__ == "__main__":
     parser.add_argument("--checks", action="store_true")
     parser.add_argument("--attempt", type=int, choices=(1, 2), default=2)
     parser.add_argument("--eval-batch", type=int, default=EVAL_BATCH,
-                        help="pairs per evaluation pass: memory only")
+                        help="pairs per evaluation pass; scores can differ in rounding")
+    parser.add_argument("--seed", type=int, default=SEED,
+                        help="training seed; the checks always use SEED")
     args = parser.parse_args()
-    cnn_run = CnnRun(attempt=args.attempt, platform=choose_device().type, eval_batch=args.eval_batch)
+    if args.checks and args.seed != SEED:
+        parser.error("--seed applies to the training, not to the checks")
+    cnn_run = CnnRun(attempt=args.attempt, platform=choose_device().type, eval_batch=args.eval_batch,
+                     seed=args.seed)
     run_checks(cnn_run) if args.checks else run_training(cnn_run)

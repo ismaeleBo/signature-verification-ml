@@ -188,8 +188,10 @@ Il margine sul miglior metodo *senza* apprendimento è di 2,3 punti e su 11 firm
 rami della Fase 5 non la batte: 0,114 combinata e 0,044 pulita, affermabilmente peggiore
 nella condizione pulita, e non distinguibile dal coseno di HOG. La stessa rete addestrata
 su una RTX 3070 conferma queste conclusioni, ma sposta i singoli EER fino a 4,5 punti: per la
-CNN un addestramento solo non basta, servono più seed. Il confronto vero avviene in Fase 6,
-sul test.
+CNN un addestramento solo non basta. Con tre seed per macchina (2026-12-18) la combinata va
+da 0,105 a 0,133, media 0,124 sul Mac e 0,116 sulla 3070, e cambiare seed e cambiare
+macchina spostano i numeri dello stesso ordine di grandezza. Il confronto vero avviene in
+Fase 6, sul test.
 
 ---
 
