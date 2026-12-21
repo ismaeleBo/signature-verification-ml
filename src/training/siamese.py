@@ -36,7 +36,7 @@ N_SELECTION_SIGNERS = 7
 ROTATION_DEGREES = 5.0
 TRANSLATION = 0.05       # fraction of the side
 SCALING = 0.05
-EVAL_BATCH = 128         # pairs per forward pass at evaluation: changes only memory use
+EVAL_BATCH = 128         # pairs per forward pass at evaluation
 
 
 @dataclass
@@ -167,16 +167,21 @@ def train_model(setup: TrainingSetup, pools, images, device, epochs: int, seed: 
     return model, rows, best_state
 
 
+def selection_split(split) -> tuple[list[int], list[int], tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """Training signers kept for run A, the held-out ones and their fixed pairs; depends only on SEED."""
+    kept, held_out = hold_out_signers(split, N_SELECTION_SIGNERS, SEED)
+    return kept, held_out, pair_arrays(sample_from_pools(
+        all_training_pairs(restrict_to_signers(split, held_out)), seed=SEED))
+
+
 def select_epoch(setup: TrainingSetup, split, images, device,
                  seed: int = SEED) -> tuple[int, list[dict], list[int]]:
     """Run A: the epoch with the lowest loss on held-out training signers.
 
     The held-out signers and their pairs depend only on SEED; `seed` drives the training.
     """
-    kept, held_out = hold_out_signers(split, N_SELECTION_SIGNERS, SEED)
+    kept, held_out, (selection_left, selection_right, selection_labels) = selection_split(split)
     pools = all_training_pairs(restrict_to_signers(split, kept))
-    selection_left, selection_right, selection_labels = pair_arrays(sample_from_pools(
-        all_training_pairs(restrict_to_signers(split, held_out)), seed=SEED))
     print(f"A. selection: {len(kept)} signers, epoch chosen on {len(held_out)} "
           f"({held_out}), {len(selection_left)} pairs")
 

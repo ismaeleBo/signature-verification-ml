@@ -23,7 +23,7 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 
-from src.config import MEDIA_DIR, MODELS_DIR, RESULTS_DIR, SEED, siamese_prefix
+from src.config import MEDIA_DIR, MODELS_DIR, RESULTS_DIR, SEED, siamese_checkpoint, siamese_prefix
 from src.data.masks import CACHE as MASKS_CACHE
 from src.data.masks import centered_masks
 from src.data.pair_data import PairData, load_pair_data
@@ -64,10 +64,7 @@ class CnnRun:
 
     @property
     def checkpoint(self):
-        name = ("siamese_cnn" + ("" if self.platform == "mps" else f"_{self.platform}")
-                + ("" if self.seed == SEED else f"_seed{self.seed}")
-                + ("" if self.attempt == 2 else "_attempt1"))
-        return MODELS_DIR / f"{name}.pt"
+        return siamese_checkpoint(self.platform, self.attempt, self.seed)
 
 
 def reference_model_scores(split: dict, data: PairData) -> dict[str, np.ndarray]:
@@ -137,9 +134,10 @@ def evaluate(run: CnnRun, model, images, data: PairData, split: dict) -> tuple[l
 
 
 def environment(run: CnnRun, device: torch.device) -> list[dict]:
-    return environment_rows(device, run.eval_batch, {"centered_masks": existing(MASKS_CACHE),
+    rows = environment_rows(device, run.eval_batch, {"centered_masks": existing(MASKS_CACHE),
                                                      "features": FEATURES_CACHE,
                                                      "rf_phase4": existing(RF_MODEL)})
+    return rows + [{"key": "training_seed", "value": run.seed}]
 
 
 def run_checks(run: CnnRun) -> None:

@@ -1,7 +1,8 @@
 # La stessa CNN su due macchine: Mac contro RTX 3070
 
 Misurato il 2026-12-09, **su validation**; tre seed per macchina il 2026-12-18, nella
-[sezione dedicata](#tre-seed-per-macchina-2026-12-18). Codice: [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py), lo
+[sezione dedicata](#tre-seed-per-macchina-2026-12-18), corretta dopo la
+[revisione della PR #8](#revisione-della-pr-8-2026-12-18). Codice: [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py), lo
 stesso sulle due macchine, e [`src/experiments/platform_comparison.py`](../src/experiments/platform_comparison.py).
 Tabella completa: [`platform-comparison.csv`](platform-comparison.csv). File delle due
 strade: `phase5-*` per il Mac, `phase5-cuda-*` per la 3070. Il contesto della decisione è in
@@ -21,7 +22,9 @@ Apple e NVIDIA anche con lo stesso seed.
    differiscono al massimo di 1,5·10⁻⁶, cioè solo per arrotondamento; l'ordine delle 737
    decisioni è identico (correlazione di rango 1,0000) e gli EER coincidono alla quarta
    cifra. Con immagini diverse non succederebbe. Anche il controllo di parità con la
-   Fase 4 è passato sulla 3070.
+   Fase 4 è passato sulla 3070. *Precisato il 2026-12-18*: punteggi così vicini sono un
+   indizio forte, non una prova. La prova indipendente è l'impronta SHA-256 delle
+   maschere, registrata dagli addestramenti del 2026-12-18 e uguale sulle due macchine.
 2. **Ognuna delle due macchine è ripetibile con sé stessa**: due esecuzioni del pilota con
    lo stesso seed danno la stessa loss, sul Mac e sulla 3070.
 3. **Ma le due macchine addestrano reti diverse.** Con la rete adottata la scelta
@@ -56,7 +59,7 @@ Fonti: [`phase5-environment.csv`](phase5-environment.csv), [`phase5-cuda-environ
 | Sistema | macOS 27 | Linux (Arch) |
 | Python, torch, NumPy, scikit-learn | 3.10.22, 2.13.0, 2.2.6, 1.7.2 | gli stessi |
 | Codice | lo stesso: `src/train.py` (oggi diviso fra `src/training/siamese.py` e `src/experiments/siamese_cnn.py`) è identico fra i commit dei due run, salvo il controllo dei file modificati in `ambiente()` (oggi `environment_rows()`) | |
-| Batch di valutazione | 128 | 32: solo memoria, non cambia i risultati |
+| Batch di valutazione | 128 | 32, per la memoria. *Corretto il 2026-12-18*: qui c'era scritto «non cambia i risultati», senza averlo misurato; la misura è nella [sezione dei tre seed](#tre-seed-per-macchina-2026-12-18) |
 
 Gli ingressi, cioè maschere centrate, feature e modello della Fase 4, sono stati copiati
 dal Mac. La prova che erano davvero gli stessi è il punto 1 della sintesi; da ora
@@ -169,6 +172,12 @@ differirebbero molto più che alla sesta cifra. È anche la misura di quanto pes
 arrotondamento delle due GPU: niente, a livello di EER. **Tutta la differenza fra le reti
 addestrate viene dall'addestramento.**
 
+*Precisato il 2026-12-18.* "Identici" vale per gli EER, non per i punteggi, che
+differiscono alla sesta cifra. Quella differenza contiene anche il batch di valutazione,
+128 sul Mac e 32 sulla 3070. Che gli ingressi siano gli stessi è un'ipotesi coerente con
+questi numeri; la verifica indipendente è l'impronta delle maschere, uguale sulle due
+macchine nei file dell'ambiente dei seed 1042 e 2042.
+
 ## Velocità
 
 Fonti: la colonna `seconds` di [`phase5-curves.csv`](phase5-curves.csv) e
@@ -232,33 +241,74 @@ scelta dell'epoca e gli EER coincidono. I numeri pubblicati della 3070 venivano 
 precedente alla traduzione, al refactoring e alla correzione delle soglie `float32`: nessuna
 di queste modifiche li ha cambiati.
 
-EER della CNN su validation, aggregazione per massimo, in punti per le ultime due colonne:
+EER della CNN su validation, per aggregazione e condizione; le ultime tre colonne in punti
+percentuali:
 
-| Condizione | Mac, media ± dev. std. | 3070, media ± dev. std. | Cambia solo il seed | Cambia solo la macchina |
-|---|---|---|---|---|
-| combinata | 0,124 ± 0,010 | 0,116 ± 0,012 | 1,4 | 0,8 |
-| pulita | 0,048 ± 0,008 | 0,046 ± 0,008 | 1,0 | 0,7 |
-| abili | 0,180 ± 0,010 | 0,168 ± 0,009 | 1,1 | 1,2 |
-| densità appaiata | 0,168 ± 0,005 | 0,160 ± 0,010 | 0,9 | 0,8 |
+| Aggregazione | Condizione | Mac, media ± dev. std. | 3070, media ± dev. std. | Cambia solo il seed | Cambia solo la macchina | 3070 − Mac |
+|---|---|---|---|---|---|---|
+| massimo | combinata | 0,124 ± 0,010 | 0,116 ± 0,012 | 1,41 | 0,78 | −0,78 |
+| massimo | pulita | 0,048 ± 0,008 | 0,046 ± 0,008 | 0,98 | 0,71 | −0,15 |
+| massimo | abili | 0,180 ± 0,010 | 0,168 ± 0,009 | 1,12 | 1,21 | −1,21 |
+| massimo | densità appaiata | 0,168 ± 0,005 | 0,160 ± 0,010 | 0,94 | 0,79 | −0,79 |
+| media | combinata | 0,128 ± 0,015 | 0,121 ± 0,016 | 1,97 | 2,29 | −0,67 |
+| media | pulita | 0,061 ± 0,017 | 0,058 ± 0,013 | 1,84 | 1,84 | −0,28 |
+| media | abili | 0,180 ± 0,019 | 0,177 ± 0,018 | 2,40 | 2,60 | −0,35 |
+| media | densità appaiata | 0,175 ± 0,023 | 0,175 ± 0,023 | 2,98 | 2,98 | 0,00 |
 
-Le ultime due colonne sono la differenza assoluta media fra due addestramenti che
-differiscono **solo** per il seed (sei coppie, sulla stessa macchina) o **solo** per la
-macchina (tre coppie, con lo stesso seed). La deviazione standard è campionaria, su tre
-valori.
+*Cambia solo il seed* e *cambia solo la macchina* sono la differenza assoluta media fra
+due addestramenti che differiscono **solo** per il seed (sei coppie, sulla stessa
+macchina) o **solo** per la macchina (tre coppie, con lo stesso seed). *3070 − Mac* è la
+stessa differenza con il segno, mediata sui tre seed: negativa se la 3070 ha l'EER più
+basso. La deviazione standard è campionaria, su tre valori. Le colonne
+`seeds_3070_lower` e `seeds_mac_lower` del CSV dicono in quanti seed vince ciascuna
+macchina.
 
-- **Cambiare macchina sposta l'EER quanto cambiare seed, non di più.** Con il massimo, da
-  0,7 a 1,2 punti cambiando macchina, da 0,9 a 1,4 cambiando seed; con la media da 1,8 a 3,0
-  punti in entrambi i casi. L'ipotesi lasciata da verificare è confermata in modo
-  descrittivo: per la CNN la macchina è una fonte di variabilità come un'altra, non un
-  errore da correggere.
-- **I 4,5 punti del 2026-12-09 non erano un'anomalia della piattaforma.** Erano nella
-  densità appaiata con la media: nella stessa cella, sui sei addestramenti, l'EER va da
-  0,150 a 0,195, e cambiare seed la sposta in media di 3,0 punti, quanto cambiare macchina.
-- **La rete non addestrata è identica sulle due macchine con tutti e tre i seed**:
-  differenza zero in ogni cella. È la stessa prova del 2026-12-09 che gli ingressi sono gli
-  stessi, ripetuta tre volte.
+- **Cambiare seed e cambiare macchina spostano l'EER dello stesso ordine di grandezza.**
+  Con il massimo da 0,7 a 1,4 punti, con la media da 1,8 a 3,0. Nessuna delle due fonti
+  domina l'altra: cambiare macchina sposta di più in tre celle su otto (le abili con il
+  massimo, combinata e abili con la media), quanto il seed in due, di meno in tre. Con tre
+  seed e differenze a coppie non indipendenti è una descrizione: non dimostra che le due
+  fonti siano equivalenti e non esclude un effetto sistematico della macchina. *Corretto
+  dopo la revisione*: la prima versione diceva «cambiare macchina sposta l'EER quanto
+  cambiare seed, non di più», e le tre celle in cui la macchina sposta di più la
+  contraddicono.
+- **Con il massimo, nella combinata e con le abili la 3070 ha l'EER più basso in tutti e
+  tre i seed**: in media 0,8 e 1,2 punti. Nella densità appaiata è più bassa in due seed e
+  pari nel terzo; nella pulita, e con la media in ogni condizione, il verso cambia da seed
+  a seed. Tre seed su tre non bastano per dire che la 3070 addestri reti migliori: se il
+  verso fosse a caso, tre seed nello stesso verso capiterebbero una volta su quattro. Lo
+  riportiamo perché gli addestramenti della Fase 6 si fanno sulla 3070. La differenza con
+  segno l'ha chiesta la revisione: la sola differenza assoluta la nascondeva.
+- **I 4,5 punti del 2026-12-09 stanno nella cella più variabile.** Erano nella densità
+  appaiata con la media: sui sei addestramenti quella cella va da 0,150 a 0,195, e cambiare
+  seed la sposta in media di 3,0 punti, quanto cambiare macchina. I tre seed mettono quei
+  4,5 punti in contesto, ma non dimostrano che non dipendessero dalla macchina. *Corretto
+  dopo la revisione*: la prima versione diceva che «non erano un'anomalia della
+  piattaforma», più di quanto i dati sostengano.
+- **La rete non addestrata dà gli stessi EER e AUC sulle due macchine, alla precisione
+  pubblicata, con tutti e tre i seed.** I punteggi però non sono identici: differiscono al
+  più di 1,5·10⁻⁶ con il seed 42 e di 4,6·10⁻⁶ con il 2042, con correlazione di rango
+  1,0000 ([`phase5-seed-score-agreement.csv`](phase5-seed-score-agreement.csv)). È
+  arrotondamento, delle due GPU e dei due batch di valutazione. *Corretto dopo la
+  revisione*: la prima versione diceva «identica sulle due macchine, differenza zero in
+  ogni cella», vero per gli EER, non per i punteggi.
 - **La scelta dell'epoca si scambia**: sul Mac 3, 5 e 2 per i tre seed, sulla 3070 2, 2 e
   5.
+
+**Il batch di valutazione non era lo stesso**: 128 sul Mac, 32 sulla 3070, che con 8 GB
+richiede 32. In valutazione la rete non cambia stato e ogni coppia ha il suo punteggio,
+quindi il batch può cambiare solo l'arrotondamento; ma entra anche nella scelta
+dell'epoca, attraverso la loss sui 7 firmatari tenuti fuori. Misurato il 2026-12-18 sul
+Mac, sui tre modelli addestrati, da
+[`src/experiments/eval_batch.py`](../src/experiments/eval_batch.py) in
+[`phase5-eval-batch.csv`](phase5-eval-batch.csv): con 32 invece di 128 i logit delle coppie
+di validation cambiano al più di 4,8·10⁻⁷, quelli delle coppie di selezione per niente, e
+la loss di selezione, gli EER e gli AUC restano identici. Nei sei addestramenti, inoltre,
+la loss di selezione migliore stacca la seconda di almeno 4,7·10⁻⁴ (colonna
+`loss_selection` dei file `curves`): l'arrotondamento non poteva cambiare l'epoca scelta.
+Sulla 3070 l'effetto del batch non è misurato. I file pubblicati della CNN restano con
+128 sul Mac, perché si riproducano identici; i modelli nuovi usano 32 su entrambe le
+macchine.
 
 **Un'impronta diversa, senza effetto sui numeri.** I file dell'ambiente registrano ora
 l'impronta degli ingressi. Maschere e Random Forest della Fase 4 sono identiche sulle due
@@ -269,9 +319,32 @@ parità con la Fase 4, che ricalcola Random Forest e coseno di HOG dalle feature
 su entrambe. L'ipotesi è che il file della 3070 sia stato scritto prima della traduzione,
 con i nomi delle feature in italiano che `load_features` traduce al caricamento. *Da
 verificare* con un'impronta del contenuto, che sul Mac vale `803ec212fa91f9a6` (comando in
-*Riproduzione*).
+*Riproduzione*): **resta aperto** finché non lo si esegue sulla 3070. Gli addestramenti
+nuovi registrano nel file dell'ambiente anche il seed (`training_seed`); quelli del
+2026-12-18 lo hanno solo nel nome del file.
 
 *Osservato su validation, con tre seed per macchina*: descrizione, non test.
+
+## Revisione della PR #8 (2026-12-18)
+
+Il collega ha rivisto la PR dei tre seed
+([commento](https://github.com/ismaeleBo/signature-verification-ml/pull/8#issuecomment-7848394587)). Ha ricalcolato
+dai punteggi versionati 96 EER, 96 AUC e le statistiche riassuntive senza trovare
+differenze; non ha rieseguito gli addestramenti né i test. Abbiamo ricontrollato ogni
+punto sui CSV prima di cambiare qualcosa. Che cosa ha osservato e che cosa abbiamo fatto:
+
+| Punto | Osservazione | Che cosa abbiamo fatto | Stato |
+|---|---|---|---|
+| 1 | «Cambiare macchina sposta l'EER quanto cambiare seed, non di più» non regge: in tre celle su otto la macchina sposta di più | frase corretta in «dello stesso ordine di grandezza», con la tabella completa; corretta anche la frase sui 4,5 punti | fatto |
+| 2 | Le differenze assolute nascondono il verso | colonne `mean_diff_3070_minus_mac`, `seeds_3070_lower` e `seeds_mac_lower` in `phase5-seed-spread.csv`; il verso è nella tabella sopra | fatto |
+| 3 | La rete non addestrata non è identica: i punteggi differiscono fino a 4,6·10⁻⁶ | frasi corrette qui e in `phase5-cnn.md`; nuovo `phase5-seed-score-agreement.csv`; distinte la vicinanza dei punteggi e l'impronta delle maschere | fatto |
+| 4 | Batch di valutazione 128 sul Mac, 32 sulla 3070, e la frase «non cambia i risultati» non era verificata | misurato sul Mac (`eval_batch`, sopra): nessun effetto su loss di selezione, EER e AUC; batch 32 su entrambe le macchine per i modelli nuovi | fatto sul Mac; sulla 3070 non misurato |
+| 5 | `seed_runs` legge le metriche senza confrontarle con i punteggi; duplicati sovrascritti in silenzio; file mancanti saltati | `check_metrics` ricalcola EER e AUC dai punteggi e si ferma se differiscono; `seed_spread` si ferma se la griglia macchina × seed × modello è incompleta o ha duplicati; senza i file dei seed lo script si ferma, salvo `--skip-seeds`; tre test nuovi, accanto a quello già esistente sull'allineamento | fatto |
+| 6 | Impronta di `features.npz`; seed nel file dell'ambiente; metadati dei run di riproduzione | seed registrato (`training_seed`) negli addestramenti futuri. I file dell'ambiente e i secondi dei run di riproduzione del seed 42 non sono stati conservati: dopo il confronto si sono rimessi i file pubblicati | impronta **aperta**, serve la 3070 |
+| 7 | 0,114 non è una stima scelta a posteriori: il seed 42 era fissato prima | frase corretta in `phase5-cnn.md`, *Che cosa cambia per la Fase 6* | fatto |
+
+Nessun numero pubblicato cambia: `platform-comparison.csv` e `phase5-seeds.csv` si
+rigenerano identici; `phase5-seed-spread.csv` ha tre colonne in più.
 
 ## Che cosa cambia per la Fase 6
 
@@ -281,6 +354,8 @@ verificare* con un'impronta del contenuto, che sul Mac vale `803ec212fa91f9a6` (
   *Fatto su validation il 2026-12-18*: tre seed per macchina, sezione sopra.
 - **Gli addestramenti della Fase 6 si fanno sulla 3070**, con il Mac come controllo.
 - **Nessuna tabella mette insieme numeri di due macchine senza dirlo**, come già previsto.
+- **Il batch di valutazione è lo stesso, 32, su entrambe le macchine** per i modelli
+  nuovi, a cominciare dalla ResNet fine-tunata.
 - **L'aggregazione della CNN va fissata prima del test.** Nella Fase 4 vince il massimo su
   validation (decisione 6 del contesto), e lo teniamo; questo confronto mostra che per la
   CNN la scelta pesa più che per la Random Forest.
@@ -290,8 +365,9 @@ verificare* con un'impronta del contenuto, che sul Mac vale `803ec212fa91f9a6` (
 - **Una sola rete per macchina.** Non sappiamo se la differenza fra Mac e 3070 sia più
   grande o più piccola di quella fra due seed sulla stessa macchina: per dirlo servono più
   seed per macchina. L'ipotesi più semplice è che cambiare macchina equivalga a cambiare
-  seed, **da verificare**. *Superato il 2026-12-18*: con tre seed per macchina l'ipotesi è
-  confermata in modo descrittivo (sezione sopra). Tre seed restano pochi per un test.
+  seed, **da verificare**. *Superato il 2026-12-18*: con tre seed per macchina le due fonti
+  risultano dello stesso ordine di grandezza (sezione sopra). Tre seed restano pochi per
+  un test, e non escludono un effetto sistematico della macchina.
 - **11 firmatari di validation**, intervalli larghi.
 - **16 confronti fra le due reti addestrate**, uno al limite della significatività: nessuna
   correzione per confronti multipli.
@@ -335,6 +411,16 @@ Poi, dove ci sono i file di entrambe:
 ```bash
 conda run -n signature-verification python -m src.experiments.platform_comparison
 ```
+
+Senza i file dei seed lo script si ferma; per il solo confronto delle due macchine con il
+seed 42 si aggiunge `--skip-seeds`. Il batch di valutazione, sui modelli già addestrati
+della macchina su cui si esegue:
+
+```bash
+conda run -n signature-verification python -m src.experiments.eval_batch
+```
+
+Sulla 3070 si aggiunge `--batches 16 32`.
 
 L'impronta del contenuto delle feature, uguale se le feature sono le stesse anche quando il
 file è stato scritto con i nomi in italiano:

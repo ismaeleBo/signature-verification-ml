@@ -10,7 +10,10 @@ from src.config import siamese_prefix
 from src.data.pairs import POSITIVE, RANDOM, SKILLED, all_training_pairs
 from src.data.splits import hold_out_signers, load_split, restrict_to_signers
 from src.evaluation.bootstrap import NOT_SIGNIFICANT, outcome
-from src.experiments.platform_comparison import compare_scores, SCORE_COLUMNS
+from src.config import TRAINING_SEEDS
+from src.evaluation.metrics import validation_report
+from src.experiments.platform_comparison import (CONDITIONS, PLATFORMS, SCORE_COLUMNS, VALIDATION_MODELS,
+                                                 check_metrics, compare_scores, seed_spread)
 from src.models.siamese import GlobalAvgPool, SiameseNet, load_checkpoint
 from src.training.siamese import augment
 
@@ -149,6 +152,50 @@ class TestPlatforms(unittest.TestCase):
         cuda[3]["query"] = "999"
         with self.assertRaises(ValueError):
             compare_scores(mac, cuda, 2)
+
+    def _validation_rows(self, decisions):
+        labels = np.array([int(r["label"]) for r in decisions])
+        kinds = np.array([r["kind"] for r in decisions], dtype=object)
+        gap = np.array([float(r["ink_gap"]) for r in decisions])
+        return [{"model": model, "aggregation": aggregation,
+                 **{k: str(v) for k, v in validation_report(np.array([float(r[name]) for r in decisions]),
+                                                            labels, kinds, gap).items()}}
+                for (model, aggregation), name in VALIDATION_MODELS.items()]
+
+    def test_metrics_checked_against_scores(self):
+        decisions = self._decisions(np.random.default_rng(2).random(60))
+        validation = self._validation_rows(decisions)
+        check_metrics(decisions, validation)
+        tampered = [dict(r) for r in validation]
+        tampered[1]["EER_clean"] = str(float(tampered[1]["EER_clean"]) + 0.0001)
+        for wrong in (tampered, validation[:3], validation + validation[:1]):
+            with self.assertRaises(ValueError):
+                check_metrics(decisions, wrong)
+
+    def _seed_runs(self, eer_by_run):
+        return [{"platform": platform_name, "seed": seed, "model": model, "aggregation": aggregation,
+                 **{f"EER_{c}": eer_by_run[platform_name, seed] for c in CONDITIONS}}
+                for platform_name in PLATFORMS for seed in TRAINING_SEEDS
+                for model, aggregation in VALIDATION_MODELS]
+
+    def test_seed_spread(self):
+        mac, cuda = (0.10, 0.12, 0.14), (0.09, 0.13, 0.12)
+        eer_by_run = {**{("mac", s): v for s, v in zip(TRAINING_SEEDS, mac)},
+                      **{("3070", s): v for s, v in zip(TRAINING_SEEDS, cuda)}}
+        row = seed_spread(self._seed_runs(eer_by_run))[0]   # rounded to 4 decimals
+        self.assertAlmostEqual(row["mean_mac"], 0.12, places=4)
+        self.assertAlmostEqual(row["sd_mac"], 0.02, places=4)
+        self.assertAlmostEqual(row["abs_diff_between_seeds"],
+                               (0.02 + 0.04 + 0.02 + 0.04 + 0.03 + 0.01) / 6, places=4)
+        self.assertAlmostEqual(row["abs_diff_between_machines"], (0.01 + 0.01 + 0.02) / 3, places=4)
+        self.assertAlmostEqual(row["mean_diff_3070_minus_mac"], (-0.01 + 0.01 - 0.02) / 3, places=4)
+        self.assertEqual((row["seeds_3070_lower"], row["seeds_mac_lower"]), (2, 1))
+
+    def test_seed_spread_rejects_missing_or_duplicate_runs(self):
+        runs = self._seed_runs({(p, s): 0.1 for p in PLATFORMS for s in TRAINING_SEEDS})
+        for wrong in (runs[1:], runs + runs[:1]):
+            with self.assertRaises(ValueError):
+                seed_spread(wrong)
 
     def test_outcome_labels(self):
         self.assertEqual(outcome([-0.2, -0.1], "system lower", "reference lower"), "system lower")

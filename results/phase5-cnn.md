@@ -1,7 +1,8 @@
 # Fase 5 — CNN a due rami
 
 Eseguita il 2026-12-05 sul Mac (arm64, GPU via MPS, torch 2.13.0); tre seed di
-addestramento per macchina il 2026-12-18, [sezione dedicata](#tre-seed-di-addestramento-per-macchina-2026-12-18).
+addestramento per macchina il 2026-12-18, [sezione dedicata](#tre-seed-di-addestramento-per-macchina-2026-12-18),
+corretta dopo la revisione della PR #8 (in [`platform-comparison.md`](platform-comparison.md#revisione-della-pr-8-2026-12-18)).
 **Tutto su validation**: il test resta chiuso fino alla Fase 6.
 
 Codice: [`src/data/masks.py`](../src/data/masks.py), [`src/models/siamese.py`](../src/models/siamese.py),
@@ -397,25 +398,41 @@ Che cosa si osserva, tutto su validation:
 
 - **Il numero pubblicato del Mac, 0,114, è il migliore dei tre seed del Mac.** Sui sei
   addestramenti la combinata va da 0,105 a 0,133: quasi 3 punti fra il migliore e il
-  peggiore, con la stessa architettura, gli stessi dati e la stessa procedura.
-- **Cambiare macchina sposta l'EER quanto cambiare seed, non di più.** Con il massimo, due
-  addestramenti che differiscono solo per il seed distano in media da 0,9 a 1,4 punti a
-  seconda della condizione, due che differiscono solo per la macchina da 0,7 a 1,2. Con la
-  media, da 1,8 a 3,0 punti in entrambi i casi. Risponde, in modo descrittivo, alla domanda
-  lasciata aperta in [`platform-comparison.md`](platform-comparison.md).
+  peggiore, con la stessa architettura, gli stessi dati e la stessa procedura. Il seed 42
+  era fissato prima di vedere qualunque risultato, quindi 0,114 non viene da una
+  selezione: un addestramento solo è capitato sul lato favorevole.
+- **Cambiare seed e cambiare macchina spostano l'EER dello stesso ordine di grandezza.**
+  Con il massimo, due addestramenti che differiscono solo per il seed distano in media da
+  0,9 a 1,4 punti a seconda della condizione, due che differiscono solo per la macchina da
+  0,7 a 1,2; con la media, da 1,8 a 3,0 punti in entrambi i casi. Nessuna delle due fonti
+  domina: la macchina sposta di più in tre celle su otto. Con il massimo, nella combinata
+  e con le abili la 3070 ha l'EER più basso in tutti e tre i seed. Con tre seed è una
+  descrizione, non un test; tabella completa, con il verso delle differenze, in
+  [`platform-comparison.md`](platform-comparison.md#tre-seed-per-macchina-2026-12-18).
+  *Corretto dopo la revisione della PR #8*: la prima versione diceva «cambiare macchina
+  sposta l'EER quanto cambiare seed, non di più», e le tre celle la contraddicono.
 - **Le distanze dai modelli classici sono dello stesso ordine della dispersione fra seed.**
-  Sulla combinata, con il massimo, la Fase 4 dà 0,109 al coseno di HOG, 0,106 alla Random
-  Forest forma, 0,111 alla SVM forma e 0,086 alla Random Forest su entrambi i blocchi. La
-  media della CNN, 0,124 sul Mac e 0,116 sulla 3070, sta sopra tutti; il suo addestramento
-  migliore, 0,105, sta sotto il coseno. Con un addestramento solo queste distanze non si
-  potevano leggere. La variabilità dei modelli classici fra seed non l'abbiamo misurata.
+  Sulla combinata, con il massimo, la Fase 4 dà 0,109 alla Random Forest senza le due
+  colonne di pressione, il controllo a parità d'informazione (decisione 19), 0,109 anche al
+  coseno di HOG e 0,086 alla Random Forest su entrambi i blocchi, che vede anche la
+  pressione. La media della CNN, 0,124 sul Mac e 0,116 sulla 3070, sta sopra tutti; il suo
+  addestramento migliore, 0,105, sta sotto la Random Forest senza pressione e il coseno. Con
+  un addestramento solo queste distanze non si potevano leggere. La variabilità dei modelli
+  classici fra seed non l'abbiamo misurata. *Aggiornato dopo l'unione con la PR #7*: la
+  prima versione confrontava con la Random Forest e la SVM sul solo blocco forma, 0,106 e
+  0,111, che vedono meno della CNN.
 - **Media o massimo.** In media sui tre seed il massimo resta migliore in combinata su
   entrambe le macchine (Mac 0,124 contro 0,128, 3070 0,116 contro 0,121), ma non in ogni
   addestramento: sulla 3070, con i seed 1042 e 2042, vince la media. La decisione 6 regge
   in media; per la CNN la scelta è meno stabile.
-- **La rete non addestrata è identica sulle due macchine con tutti e tre i seed**:
-  differenza zero in ogni cella, perché l'inizializzazione avviene sulla CPU e gli ingressi
-  sono gli stessi. Nella condizione pulita, la rete non addestrata confrontata con il coseno
+- **La rete non addestrata dà gli stessi EER e AUC sulle due macchine, alla precisione
+  pubblicata, con tutti e tre i seed.** I punteggi differiscono per arrotondamento, al più
+  di 4,6·10⁻⁶ ([`phase5-seed-score-agreement.csv`](phase5-seed-score-agreement.csv)). È
+  coerente con pesi iniziali uguali, perché l'inizializzazione avviene sulla CPU, e con
+  ingressi uguali; che le maschere siano le stesse lo verifica a parte la loro impronta nei
+  file dell'ambiente. *Corretto dopo la revisione della PR #8*: la prima versione diceva
+  «identica, differenza zero in ogni cella», vero per gli EER, non per i punteggi. Nella
+  condizione pulita, la rete non addestrata confrontata con il coseno
   fa meglio della CNN addestrata in tutti e sei gli addestramenti: con il massimo, da 0,029
   a 0,034 contro da 0,038 a 0,057. Resta la riserva di sopra: cambia anche la funzione di
   confronto.
@@ -428,9 +445,11 @@ un test.
 - **Va al test la CNN del secondo tentativo**, con questa architettura e questa procedura,
   insieme alla Random Forest e alla SVM. Non si modifica più guardando validation.
 - **La CNN va al test con tutti e tre i seed**, riportando media e dispersione. Nessun seed
-  si sceglie guardando validation: il migliore dei tre sarebbe ottimistico, come lo era
-  0,114 fra quelli del Mac. Quali macchine portare al test lo fissa il protocollo della
-  Fase 6. La ResNet fine-tunata usa gli stessi tre seed.
+  si sceglie guardando validation: scegliere adesso il migliore dei tre darebbe una stima
+  ottimistica. 0,114 non lo era per selezione, perché il seed 42 era fissato prima; era
+  solo il più favorevole dei tre. *Corretto dopo la revisione della PR #8*: la prima
+  versione lo diceva «ottimistico» come se fosse stato scelto. Quali macchine portare al
+  test lo fissa il protocollo della Fase 6. La ResNet fine-tunata usa gli stessi tre seed.
 - **Il numero da leggere per primo è la condizione pulita**, ed è proprio quella in cui la
   CNN è affermabilmente dietro la Random Forest.
 - **La baseline con embedding a pesi casuali** va riportata al test accanto alla CNN.

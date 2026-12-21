@@ -18,3 +18,10 @@ def siamese_prefix(platform_name: str, attempt: int, seed: int = SEED) -> str:
     tag = "" if platform_name == "mps" else f"{platform_name}-"
     seed_tag = "" if seed == SEED else f"seed{seed}-"
     return f"phase5-{tag}{seed_tag}" + ("" if attempt == 2 else "attempt1-")
+
+
+def siamese_checkpoint(platform_name: str, attempt: int, seed: int = SEED) -> Path:
+    """Checkpoint of the siamese network for a platform, an attempt and a training seed."""
+    name = ("siamese_cnn" + ("" if platform_name == "mps" else f"_{platform_name}")
+            + ("" if seed == SEED else f"_seed{seed}") + ("" if attempt == 2 else "_attempt1"))
+    return MODELS_DIR / f"{name}.pt"

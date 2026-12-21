@@ -1,0 +1,13 @@
+seed,score,identical_scores,max_score_difference,rank_correlation
+42,cnn_mean,False,0.365,0.9719
+42,cnn_max,False,0.445,0.9724
+42,initial_mean,False,1.54e-06,1.0
+42,initial_max,False,1.36e-06,1.0
+1042,cnn_mean,False,0.388,0.9844
+1042,cnn_max,False,0.452,0.9786
+1042,initial_mean,False,2.4e-06,1.0
+1042,initial_max,False,2.02e-06,1.0
+2042,cnn_mean,False,0.534,0.9494
+2042,cnn_max,False,0.636,0.9466
+2042,initial_mean,False,4.64e-06,1.0
+2042,initial_max,False,3.95e-06,1.0
