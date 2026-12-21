@@ -1,0 +1,17 @@
+check,value
+"pilot, run 1, epoch 1: loss",0.59742
+"pilot, run 1, epoch 2: loss",0.237
+"pilot, run 2, epoch 1: loss",0.59742
+"pilot, run 2, epoch 2: loss",0.237
+pilot: max loss difference between the two runs,0.0
+"pilot: seconds per 1,000-pair epoch, mean",2.97
+overfitting: loss at step 300,0.0
+overfitting: final loss without dropout,0.0
+overfitting: final accuracy,1.0
+"symmetry: max difference, initialized network",0.0
+parity with frozen-resnet.csv: max EER or AUC difference,0.0
+parity with resnet.npz: max embedding difference,
+cuDNN TF32 allowed in this run,False
+"parity, cuDNN TF32 allowed: max EER or AUC difference",0.0009
+"parity, cuDNN TF32 disabled: max EER or AUC difference",0.0
+"validation embeddings, TF32 allowed vs disabled: max difference",0.00694
