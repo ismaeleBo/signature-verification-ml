@@ -1,0 +1,17 @@
+run,epoch,loss_training,loss_selection,auc_selection,seconds,loss_validation,EER_validation_max,EER_clean_max
+"A1 selection, head",1,0.53405,0.5764,0.7626,17.8,,,
+"A1 selection, head",2,0.4231,0.57322,0.7885,17.2,,,
+"A1 selection, head",3,0.39175,0.59147,0.7838,17.7,,,
+"A1 selection, head",4,0.36659,0.58503,0.8017,17.5,,,
+"A1 selection, head",5,0.35812,0.57651,0.8131,17.5,,,
+"A1 selection, head",6,0.34617,0.6,0.8086,17.5,,,
+"A1 selection, head",7,0.34143,0.59238,0.8116,17.3,,,
+"A1 selection, head",8,0.32598,0.59473,0.8157,17.7,,,
+"A2 selection, fine-tuning",1,0.767,0.67984,0.7552,28.2,,,
+"A2 selection, fine-tuning",2,0.32915,0.58243,0.8083,27.7,,,
+"A2 selection, fine-tuning",3,0.21644,0.59032,0.8208,27.3,,,
+"A2 selection, fine-tuning",4,0.14023,0.61296,0.826,27.6,,,
+"A2 selection, fine-tuning",5,0.10897,0.61535,0.8342,27.4,,,
+"A2 selection, fine-tuning",6,0.08144,0.5957,0.8471,26.6,,,
+"B1 final, head",1,0.54769,,,16.5,0.55684,0.2632,0.1628
+"B1 final, head",2,0.45327,,,16.5,0.44443,0.1956,0.0823

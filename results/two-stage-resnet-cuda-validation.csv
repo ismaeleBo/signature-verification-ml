@@ -1,0 +1,7 @@
+model,aggregation,AUC_pairs,EER_combined,AUC_combined,EER_clean,AUC_clean,EER_skilled,AUC_skilled,EER_density_matched,AUC_density_matched
+two-stage resnet,mean,0.8591,0.1818,0.9012,0.0528,0.9792,0.2623,0.8231,0.2235,0.8676
+two-stage resnet,max,0.8591,0.1956,0.8836,0.0823,0.9648,0.277,0.8024,0.2399,0.8451
+"two-stage resnet, head only",mean,0.8591,0.1818,0.9012,0.0528,0.9792,0.2623,0.8231,0.2235,0.8676
+"two-stage resnet, head only",max,0.8591,0.1956,0.8836,0.0823,0.9648,0.277,0.8024,0.2399,0.8451
+"pretrained embedding, cosine",mean,0.917,0.1195,0.9513,0.0148,0.9995,0.1923,0.903,0.1423,0.9341
+"pretrained embedding, cosine",max,0.917,0.1299,0.95,0.0105,0.9992,0.1966,0.9009,0.1505,0.9212
