@@ -1,0 +1,5 @@
+model,aggregation,AUC_pairs,EER_combined,AUC_combined,EER_clean,AUC_clean,EER_skilled,AUC_skilled,EER_density_matched,AUC_density_matched
+finetuned resnet,mean,0.874,0.1533,0.9165,0.0823,0.9635,0.1923,0.8695,0.1624,0.9041
+finetuned resnet,max,0.874,0.1766,0.9007,0.0995,0.9574,0.2432,0.8441,0.1624,0.913
+"pretrained embedding, cosine",mean,0.917,0.1195,0.9513,0.0148,0.9995,0.1923,0.903,0.1423,0.9341
+"pretrained embedding, cosine",max,0.917,0.1299,0.95,0.0105,0.9992,0.1966,0.9009,0.1505,0.9212

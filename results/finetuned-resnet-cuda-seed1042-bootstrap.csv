@@ -1,0 +1,17 @@
+resnet_aggregation,against,condition,EER_resnet,EER_resnet_ci95,diff,diff_ci95,outcome
+mean,"rf phase 4 (both, max)",combined,0.1533,"[0.1096, 0.1993]",0.0676,"[0.0141, 0.1147]",resnet worse
+mean,"rf phase 4 (both, max)",clean,0.0823,"[0.0517, 0.1252]",0.0738,"[0.0438, 0.1152]",resnet worse
+mean,"rf phase 4 (both, max)",skilled,0.1923,"[0.1394, 0.2599]",0.059,"[0.0, 0.1376]",not significant
+mean,"rf phase 4 (both, max)",density_matched,0.1624,"[0.0993, 0.2154]",0.0365,"[-0.0078, 0.1026]",not significant
+mean,hog cosine threshold (max),combined,0.1533,"[0.1096, 0.1993]",0.0443,"[-0.0146, 0.1042]",not significant
+mean,hog cosine threshold (max),clean,0.0823,"[0.0517, 0.1252]",0.059,"[0.0266, 0.0983]",resnet worse
+mean,hog cosine threshold (max),skilled,0.1923,"[0.1394, 0.2599]",0.0381,"[-0.0419, 0.1228]",not significant
+mean,hog cosine threshold (max),density_matched,0.1624,"[0.0993, 0.2154]",0.0,"[-0.0791, 0.0976]",not significant
+max,"rf phase 4 (both, max)",combined,0.1766,"[0.124, 0.2252]",0.0909,"[0.0327, 0.1373]",resnet worse
+max,"rf phase 4 (both, max)",clean,0.0995,"[0.0592, 0.1301]",0.0909,"[0.0547, 0.1189]",resnet worse
+max,"rf phase 4 (both, max)",skilled,0.2432,"[0.1609, 0.3065]",0.1099,"[0.0295, 0.1756]",resnet worse
+max,"rf phase 4 (both, max)",density_matched,0.1624,"[0.1031, 0.2119]",0.0365,"[-0.0235, 0.1225]",not significant
+max,hog cosine threshold (max),combined,0.1766,"[0.124, 0.2252]",0.0676,"[0.0042, 0.1242]",resnet worse
+max,hog cosine threshold (max),clean,0.0995,"[0.0592, 0.1301]",0.0762,"[0.0399, 0.1013]",resnet worse
+max,hog cosine threshold (max),skilled,0.2432,"[0.1609, 0.3065]",0.089,"[-0.019, 0.1566]",not significant
+max,hog cosine threshold (max),density_matched,0.1624,"[0.1031, 0.2119]",0.0,"[-0.1002, 0.1169]",not significant
