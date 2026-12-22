@@ -1,0 +1,13 @@
+platform,seed,model,aggregation,chosen_epoch,EER_combined,EER_clean,EER_skilled,EER_density_matched,AUC_combined
+3070,42,finetuned resnet,mean,1,0.1723,0.1099,0.2261,0.187,0.8953
+3070,42,finetuned resnet,max,1,0.2294,0.148,0.2727,0.2601,0.8651
+3070,42,"pretrained embedding, cosine",mean,1,0.1195,0.0148,0.1923,0.1423,0.9513
+3070,42,"pretrained embedding, cosine",max,1,0.1299,0.0105,0.1966,0.1505,0.95
+3070,1042,finetuned resnet,mean,3,0.1533,0.0823,0.1923,0.1624,0.9165
+3070,1042,finetuned resnet,max,3,0.1766,0.0995,0.2432,0.1624,0.9007
+3070,1042,"pretrained embedding, cosine",mean,3,0.1195,0.0148,0.1923,0.1423,0.9513
+3070,1042,"pretrained embedding, cosine",max,3,0.1299,0.0105,0.1966,0.1505,0.95
+3070,2042,finetuned resnet,mean,1,0.1923,0.1099,0.277,0.187,0.8794
+3070,2042,finetuned resnet,max,1,0.2346,0.1099,0.3298,0.2765,0.8461
+3070,2042,"pretrained embedding, cosine",mean,1,0.1195,0.0148,0.1923,0.1423,0.9513
+3070,2042,"pretrained embedding, cosine",max,1,0.1299,0.0105,0.1966,0.1505,0.95

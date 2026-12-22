@@ -1,0 +1,17 @@
+platform,model,aggregation,condition,mean,sd,min,max,seeds_below_cosine,seeds_equal_cosine,seeds_above_cosine
+3070,finetuned resnet,mean,combined,0.1726,0.0195,0.1533,0.1923,0,0,3
+3070,finetuned resnet,mean,clean,0.1007,0.0159,0.0823,0.1099,0,0,3
+3070,finetuned resnet,mean,skilled,0.2318,0.0426,0.1923,0.277,0,1,2
+3070,finetuned resnet,mean,density_matched,0.1788,0.0142,0.1624,0.187,0,0,3
+3070,finetuned resnet,max,combined,0.2135,0.0321,0.1766,0.2346,0,0,3
+3070,finetuned resnet,max,clean,0.1191,0.0255,0.0995,0.148,0,0,3
+3070,finetuned resnet,max,skilled,0.2819,0.044,0.2432,0.3298,0,0,3
+3070,finetuned resnet,max,density_matched,0.233,0.0617,0.1624,0.2765,0,0,3
+3070,"pretrained embedding, cosine",mean,combined,0.1195,0.0,0.1195,0.1195,,,
+3070,"pretrained embedding, cosine",mean,clean,0.0148,0.0,0.0148,0.0148,,,
+3070,"pretrained embedding, cosine",mean,skilled,0.1923,0.0,0.1923,0.1923,,,
+3070,"pretrained embedding, cosine",mean,density_matched,0.1423,0.0,0.1423,0.1423,,,
+3070,"pretrained embedding, cosine",max,combined,0.1299,0.0,0.1299,0.1299,,,
+3070,"pretrained embedding, cosine",max,clean,0.0105,0.0,0.0105,0.0105,,,
+3070,"pretrained embedding, cosine",max,skilled,0.1966,0.0,0.1966,0.1966,,,
+3070,"pretrained embedding, cosine",max,density_matched,0.1505,0.0,0.1505,0.1505,,,

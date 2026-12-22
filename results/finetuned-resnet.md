@@ -1,11 +1,9 @@
 # ResNet-18 fine-tunata
 
-Stato al 2026-12-21: **codice scritto e controllato su entrambe le macchine, nessun
-addestramento.** Nessun numero di validation della rete fine-tunata è stato visto. Lo
-scarto della parità sulla 3070 veniva dal TF32, ora disattivato per la ResNet: è la prima
-deviazione dal protocollo (sezione *Controlli sulla 3070*). Con il TF32 disattivato i
-controlli passano su entrambe le macchine; i tre addestramenti sulla 3070 sono il passo
-successivo, il seed 42 sul Mac viene dopo. Le scelte sono quelle del
+Stato al 2026-12-22: **tre addestramenti su tre sulla 3070** (seed 42, 1042 e 2042),
+valutati su validation. Lo scarto della parità sulla 3070 veniva dal TF32, ora disattivato
+per la ResNet: è la prima deviazione dal protocollo (sezione *Controlli sulla 3070*).
+Manca il seed 42 di controllo sul Mac. Le scelte sono quelle del
 [protocollo](../docs/finetuned-resnet-protocol.md), approvato il 2026-12-21 prima di
 scrivere il codice; ciò che cambia rispetto al protocollo va nella sua sezione
 *Deviazioni*.
@@ -13,7 +11,9 @@ scrivere il codice; ciò che cambia rispetto al protocollo va nella sua sezione
 Codice: [`src/models/siamese.py`](../src/models/siamese.py) (`FinetunedResNet`,
 `ResNetBranch`), [`src/training/siamese.py`](../src/training/siamese.py) (ottimizzatore
 con due learning rate) e [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py)
-con `--architecture finetuned-resnet`. Le scelte nel codice sono in
+con `--architecture finetuned-resnet`; il riepilogo sui seed è di
+[`src/experiments/finetuned_resnet_seeds.py`](../src/experiments/finetuned_resnet_seeds.py).
+Le scelte nel codice sono in
 [`code-architecture.md`](../docs/code-architecture.md), sezione *Rete siamese*.
 
 ## La domanda
@@ -82,9 +82,11 @@ protocollo.
 
 ## Controlli sulla 3070
 
-Eseguiti dal collega il 2026-12-21. I numeri qui sotto vengono dal suo output; i file
-`finetuned-resnet-cuda-checks.csv` e `finetuned-resnet-cuda-environment.csv` sono da
-committare.
+Eseguiti dal collega il 2026-12-21. I numeri di questa prima esecuzione, con il TF32
+permesso, vengono dal suo output; il file
+[`finetuned-resnet-cuda-checks.csv`](finetuned-resnet-cuda-checks.csv) è quello
+dell'esecuzione con il TF32 disattivato, più sotto, che ripete anche la misura con il TF32
+permesso.
 
 - **pilota**: stessa loss nelle due esecuzioni (0,59672 e 0,23149), circa 3 secondi per
   epoca da 1.000 coppie. Nessun errore di memoria e nessuna operazione senza versione
@@ -124,8 +126,8 @@ matrici, su tutte le macchine e per tutti i seed (`configure_precision`). È dic
 protocollo, sezione *Deviazioni*. La CNN resta com'è.
 
 **I controlli con il TF32 disattivato**, rieseguiti dal collega il 2026-12-21 dal commit
-`1cdaf62`, passano tutti (numeri dal suo output; i file `finetuned-resnet-cuda-*` sono da
-committare): pilota ripetibile (0,59742 e 0,237 in entrambe le esecuzioni), overfitting e
+`1cdaf62`, passano tutti ([`finetuned-resnet-cuda-checks.csv`](finetuned-resnet-cuda-checks.csv),
+[`finetuned-resnet-cuda-environment.csv`](finetuned-resnet-cuda-environment.csv)): pilota ripetibile (0,59742 e 0,237 in entrambe le esecuzioni), overfitting e
 simmetria come prima, **parità esatta** al punto 4. Il pilota impiega circa 3 secondi per
 epoca da 1.000 coppie (3,1; 3,1; 2,9; 2,8), quanto con il TF32 permesso (3,3; 3,1; 3,1;
 3,1 nell'esecuzione precedente): sulla 3070 il TF32 non faceva risparmiare tempo. Non è
@@ -146,7 +148,151 @@ differenza fra le due macchine, non lo sappiamo: la rete non addestrata della CN
 differiva fra le macchine solo di 10⁻⁶, molto meno degli embedding della ResNet. Lo
 annotiamo fra i limiti del confronto fra piattaforme.
 
+## Tre addestramenti sulla 3070
+
+Eseguiti dal collega con il TF32 disattivato: il seed 42 il 2026-12-21 dal commit
+`1cdaf62`, i seed 1042 e 2042 il 2026-12-22 dal commit `6a373d4`. Fra i due commit
+cambiano solo la figura delle curve e l'opzione `--redraw-curves`, non l'addestramento.
+Durata, dall'output del collega: 4,0 minuti per il seed 42, 5,8 per il 1042, 3,8 per il
+2042.
+
+File di ciascun seed, con il prefisso `finetuned-resnet-cuda-` più `seed1042-` o
+`seed2042-`: curve, validation, bootstrap, punteggi per decisione e ambiente in
+`results/`, la figura delle curve in `media/`. Il riepilogo sui tre seed lo scrive
+[`src/experiments/finetuned_resnet_seeds.py`](../src/experiments/finetuned_resnet_seeds.py):
+
+- [`finetuned-resnet-seeds.csv`](finetuned-resnet-seeds.csv): una riga per seed, modello e
+  aggregazione;
+- [`finetuned-resnet-seed-spread.csv`](finetuned-resnet-seed-spread.csv): media, deviazione
+  standard, minimo e massimo sui seed, e in quanti seed la rete fine-tunata sta sotto,
+  alla pari o sopra il coseno;
+- [`finetuned-resnet-seed-bootstrap.csv`](finetuned-resnet-seed-bootstrap.csv): in quanti
+  seed ciascun esito del bootstrap.
+
+**Controllato prima di leggere i numeri**, per i tre seed:
+
+- i file dell'ambiente registrano commit senza modifiche locali, TF32 disattivato, batch di
+  valutazione 32, il seed giusto e le stesse impronte per maschere, feature e pesi di
+  ImageNet;
+- lo script di riepilogo ricalcola le metriche di validation dai punteggi e le trova uguali
+  ai file, verifica che le 737 decisioni siano quelle della CNN e che l'addestramento
+  finale sia durato le epoche scelte;
+- la rete prima del fine-tuning dà gli stessi numeri nei tre seed, come deve, perché non
+  dipende dal seed; sono le righe `resnet bin_native` di `frozen-resnet.csv`.
+
+La figura del seed 42 è stata ridisegnata dal CSV con `--redraw-curves`: quella prodotta
+sulla 3070 lasciava vuoto il pannello dell'addestramento finale, durato un'epoca sola.
+
+### La scelta dell'epoca
+
+Sui firmatari di training, senza validation:
+
+| Seed | Epoche della corsa di scelta | Epoca scelta | Loss di selezione all'epoca scelta | Loss di selezione massima | AUC di selezione | Loss di training all'ultima epoca |
+|---|---|---|---|---|---|---|
+| 42 | 7 | 1 | 0,635 | 0,949 | 0,82–0,86 | 0,024 |
+| 1042 | 9 | 3 | 0,714 | 1,256 | 0,79–0,87 | 0,015 |
+| 2042 | 7 | 1 | 0,716 | 1,442 | 0,80–0,84 | 0,014 |
+
+- **Osservato: in tutti e tre i seed la rete impara a memoria i firmatari di training.** La
+  loss di training scende da circa 0,24 dopo la prima epoca a 0,014–0,024. La loss sui 7
+  firmatari tenuti fuori ha il minimo nelle prime tre epoche, alla prima in due seed su
+  tre, e poi sale fino a 0,95–1,44. La CNN, sulla stessa macchina, sceglieva 2, 2 e 5
+  epoche ([`phase5-seeds.csv`](phase5-seeds.csv)).
+- **Osservato: anche all'epoca scelta la loss sui firmatari tenuti fuori è quella di chi
+  tira a caso.** Una previsione costante di 0,5 dà ln 2 ≈ 0,693; la ResNet sta fra 0,635 e
+  0,716, e in due seed la supera, mentre l'AUC sugli stessi firmatari è fra 0,82 e 0,86.
+  Per la CNN del seed 42 sulla stessa macchina la loss di selezione stava fra 0,48 e 0,54,
+  con un'AUC fra 0,86 e 0,88 ([`phase5-cuda-curves.csv`](phase5-cuda-curves.csv)). **Ipotesi**: la ResNet ordina le coppie meglio del caso, ma dà probabilità vicine
+  a 0 o a 1 anche quando sbaglia; la loss punisce entrambe le cose, l'EER solo l'ordine.
+
+### Su validation
+
+EER, media ± deviazione standard sui tre seed, sulla 3070:
+
+| Modello | Aggregazione | Combinata | Pulita | Abili | Densità appaiata |
+|---|---|---|---|---|---|
+| ResNet fine-tunata | media | 0,173 ± 0,019 | 0,101 ± 0,016 | 0,232 ± 0,043 | 0,179 ± 0,014 |
+| ResNet fine-tunata | massimo | 0,213 ± 0,032 | 0,119 ± 0,025 | 0,282 ± 0,044 | 0,233 ± 0,062 |
+| la stessa ResNet prima del fine-tuning, coseno | media | 0,119 | 0,015 | 0,192 | 0,142 |
+| la stessa ResNet prima del fine-tuning, coseno | massimo | 0,130 | 0,011 | 0,197 | 0,150 |
+| CNN da zero | media | 0,121 ± 0,016 | 0,058 ± 0,013 | 0,177 ± 0,018 | 0,175 ± 0,023 |
+| CNN da zero | massimo | 0,116 ± 0,012 | 0,046 ± 0,008 | 0,168 ± 0,009 | 0,160 ± 0,010 |
+
+Le righe della CNN vengono da [`phase5-seed-spread.csv`](phase5-seed-spread.csv), colonne
+`mean_3070` e `sd_3070`. Per riferimento, con il massimo: coseno di HOG 0,109 in combinata
+e 0,023 nella pulita, Random Forest senza pressione 0,109 e 0,015
+([`phase4-validation.csv`](phase4-validation.csv)).
+
+Seed per seed, la ResNet fine-tunata (AUC della condizione combinata nell'ultima colonna):
+
+| Seed | Aggregazione | Epoca scelta | Combinata | Pulita | Abili | Densità appaiata | AUC |
+|---|---|---|---|---|---|---|---|
+| 42 | media | 1 | 0,172 | 0,110 | 0,226 | 0,187 | 0,895 |
+| 42 | massimo | 1 | 0,229 | 0,148 | 0,273 | 0,260 | 0,865 |
+| 1042 | media | 3 | 0,153 | 0,082 | 0,192 | 0,162 | 0,916 |
+| 1042 | massimo | 3 | 0,177 | 0,100 | 0,243 | 0,162 | 0,901 |
+| 2042 | media | 1 | 0,192 | 0,110 | 0,277 | 0,187 | 0,879 |
+| 2042 | massimo | 1 | 0,235 | 0,110 | 0,330 | 0,277 | 0,846 |
+
+- **Osservato: il fine-tuning peggiora la rete pre-addestrata in tutti e tre i seed.** Su 24
+  confronti (tre seed, quattro condizioni, due aggregazioni) la ResNet fine-tunata ha
+  l'EER più alto della stessa rete con il coseno in 23; nell'ultimo, abili con la media
+  nel seed 1042, è alla pari (0,192). Con il massimo, in media sui tre seed, la combinata
+  passa da 0,130 a 0,213 e la pulita da 0,011 a 0,119.
+- **Osservato: in media è peggiore anche della CNN da zero**, in tutte le condizioni e con
+  entrambe le aggregazioni; con la media, nella densità appaiata, di poco (0,179 contro
+  0,175). Fra ResNet e CNN non c'è un bootstrap: è un confronto descrittivo.
+- **Osservato: è instabile.** La deviazione standard fra seed va da 0,014 a 0,062, contro
+  0,008–0,023 della CNN sulla stessa macchina. Con il massimo, l'EER nelle abili va da
+  0,243 a 0,330 cambiando solo il seed.
+- **Bootstrap appaiato sui firmatari**, in quanti seed su tre la ResNet fine-tunata è
+  affermabilmente peggiore; negli altri l'intervallo include lo zero, e in nessun seed è
+  migliore ([`finetuned-resnet-seed-bootstrap.csv`](finetuned-resnet-seed-bootstrap.csv)):
+
+| Condizione | contro la RF, media | contro HOG, media | contro la RF, massimo | contro HOG, massimo |
+|---|---|---|---|---|
+| Combinata | 3 | 2 | 3 | 3 |
+| Pulita | 3 | 3 | 3 | 3 |
+| Abili | 2 | 1 | 3 | 2 |
+| Densità appaiata | 1 | 0 | 2 | 2 |
+
+### Che cosa risponde il protocollo, su validation
+
+1. **Il fine-tuning aiuta, rispetto alla stessa ResNet usata senza addestramento?** No: con
+   questa configurazione la peggiora, in tutti e tre i seed. È il caso che il protocollo
+   prevedeva («il fine-tuning può anche peggiorare le cose»): un risultato da riportare,
+   non un motivo per cambiare la v1.
+2. **Il pre-addestramento aiuta, rispetto alla CNN da zero?** La ResNet fine-tunata no: è
+   peggiore della CNN. La ResNet usata senza addestramento, con il coseno, sta vicino
+   alla CNN: con il massimo 0,130 contro 0,116 in combinata, meglio nella pulita (0,011
+   contro 0,046), peggio nelle abili (0,197 contro 0,168). Anche questo è descrittivo,
+   senza bootstrap fra le due.
+
+Sono risposte su validation; il test si apre in Fase 6.
+
+**Ipotesi, non verificate**, per il peggioramento:
+
+1. *troppi parametri per pochi firmatari*: 11 milioni di parametri addestrabili
+   memorizzano le coppie di 26 firmatari in poche epoche, come mostrano le curve;
+2. *la testa casuale deforma le feature*: nella prima epoca i gradienti passano da una
+   testa appena inizializzata e modificano gli strati pre-addestrati prima che la testa
+   sia utile. È un effetto descritto in letteratura per i dati diversi da quelli di
+   addestramento (Kumar et al., *Fine-Tuning can Distort Pretrained Features and
+   Underperform Out-of-Distribution*, ICLR 2022), e qui i firmatari di validation sono
+   persone nuove; il rimedio proposto lì è addestrare prima la sola testa;
+3. *il learning rate degli strati pre-addestrati è troppo alto*: con Adam a 1·10⁻⁴ i pesi
+   di ImageNet potrebbero spostarsi troppo già nella prima epoca, che in due seed su tre
+   è la migliore;
+4. *un'epoca è un'unità troppo grossa*: 8.000 coppie; il punto migliore potrebbe stare
+   dentro la prima epoca, e la procedura non lo vede.
+
+Tutte e quattro prevedono curve come quelle osservate, e la v1 da sola non le separa.
+Nessuna si verifica senza cambiare la configurazione: la v1 resta com'è, e un cambio va in
+una variante esplorativa, con un protocollo suo scritto prima di addestrarla.
+
 ## Istruzioni per la 3070
+
+Eseguite: i controlli il 2026-12-21, i tre addestramenti il 2026-12-21 e il 2026-12-22.
 
 **Prima i controlli, gli addestramenti dopo.** Sul Mac la parità è passata. Sulla 3070 i
 controlli vanno ripetuti con il TF32 disattivato, cioè con il codice del commit che lo
@@ -202,4 +348,8 @@ conda run -n signature-verification python -m src.experiments.siamese_cnn --arch
 
 ```bash
 conda run -n signature-verification python -m src.experiments.siamese_cnn --architecture finetuned-resnet --seed 2042
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.finetuned_resnet_seeds
 ```

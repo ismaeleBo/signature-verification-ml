@@ -21,12 +21,12 @@ from scipy.stats import spearmanr
 
 from src.config import RESULTS_DIR, SEED, TRAINING_SEEDS, siamese_prefix
 from src.evaluation.bootstrap import bootstrap_eer_diff, outcome
-from src.evaluation.metrics import condition_masks, eer, validation_report
+from src.evaluation.metrics import condition_masks, eer
+from src.evaluation.run_files import CONDITIONS, check_alignment, check_metrics, chosen_epoch, column
 from src.tables import read_csv, write_csv
 
 PLATFORMS = {"mac": "mps", "3070": "cuda"}
 SCORE_COLUMNS = ("cnn_mean", "cnn_max", "initial_mean", "initial_max")
-CONDITIONS = ("combined", "clean", "skilled", "density_matched")
 # validation rows of every siamese run, and the score column each one is computed from
 VALIDATION_MODELS = {("siamese cnn", "mean"): "cnn_mean", ("siamese cnn", "max"): "cnn_max",
                      ("random-weight embedding, cosine", "mean"): "initial_mean",
@@ -48,20 +48,6 @@ def read_if_present(name: str) -> list[dict]:
     if (RESULTS_DIR / name).exists():
         return read_csv(RESULTS_DIR / name)
     return [{"check": "MISSING FILE", "key": "MISSING FILE", "value": name}]
-
-
-def check_alignment(mac: list[dict], cuda: list[dict]) -> None:
-    """Both machines must have evaluated the same decisions, with the same features."""
-    keys = ("decision", "query", "claimed_signer", "kind", "label")
-    if len(mac) != len(cuda) or any(tuple(mac_row[k] for k in keys) != tuple(cuda_row[k] for k in keys)
-                                    for mac_row, cuda_row in zip(mac, cuda)):
-        raise ValueError("the two platforms did not evaluate the same decisions")
-    if any(mac_row["ink_gap"] != cuda_row["ink_gap"] for mac_row, cuda_row in zip(mac, cuda)):
-        raise ValueError("different ink gap: features differ between machines; copy features.npz from the Mac")
-
-
-def column(rows: list[dict], name: str) -> np.ndarray:
-    return np.array([float(r[name]) for r in rows])
 
 
 def rank_correlation(scores: np.ndarray, other_scores: np.ndarray) -> float | None:
@@ -102,31 +88,10 @@ def compare_scores(mac: list[dict], cuda: list[dict], attempt: int) -> list[dict
     return rows
 
 
-def chosen_epoch(curve: list[dict]) -> int:
-    selection = [r for r in curve if r["run"] == "A selection"]
-    return int(min(selection, key=lambda r: float(r["loss_selection"]))["epoch"])
-
-
 def missing_seed_files() -> list[str]:
     expected = [file_name(platform_name, 2, kind, seed) for platform_name in PLATFORMS
                 for seed in TRAINING_SEEDS for kind in ("validation", "scores", "curves")]
     return [name for name in expected if not (RESULTS_DIR / name).exists()]
-
-
-def check_metrics(scores: list[dict], validation: list[dict]) -> None:
-    """Each expected model once in the validation rows, with the EER and AUC of its per-decision scores."""
-    found = [(r["model"], r["aggregation"]) for r in validation]
-    if sorted(found) != sorted(VALIDATION_MODELS):
-        raise ValueError(f"validation rows {found}, expected each of {list(VALIDATION_MODELS)} once")
-    labels = np.array([int(r["label"]) for r in scores])
-    kinds = np.array([r["kind"] for r in scores], dtype=object)
-    for r in validation:
-        report = validation_report(column(scores, VALIDATION_MODELS[r["model"], r["aggregation"]]),
-                                   labels, kinds, column(scores, "ink_gap"))
-        for field, value in report.items():
-            if float(r[field]) != value:
-                raise ValueError(f"{r['model']} {r['aggregation']} {field}: {r[field]} in the validation "
-                                 f"file, {value} from the scores")
 
 
 def seed_runs() -> list[dict]:
@@ -141,7 +106,7 @@ def seed_runs() -> list[dict]:
             scores = read_csv(RESULTS_DIR / file_name(platform_name, 2, "scores", seed))
             validation = read_csv(RESULTS_DIR / file_name(platform_name, 2, "validation", seed))
             check_alignment(reference, scores)
-            check_metrics(scores, validation)
+            check_metrics(scores, validation, VALIDATION_MODELS)
             epoch = chosen_epoch(read_csv(RESULTS_DIR / file_name(platform_name, 2, "curves", seed)))
             for r in validation:
                 rows.append({"platform": platform_name, "seed": seed, "model": r["model"],

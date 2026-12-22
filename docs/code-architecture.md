@@ -29,6 +29,7 @@ src/
 ├── evaluation/        metriche
 │   ├── metrics.py         punteggi per decisione, condizioni, soglie, FAR/FRR/EER, AUC
 │   ├── bootstrap.py       bootstrap appaiato per firmatario sulla differenza di EER
+│   ├── run_files.py       lettura e controllo dei file di una corsa siamese
 │   └── plots.py           figure per la relazione
 ├── models/
 │   ├── classic.py         SVM, Random Forest, fold per firmatario, grid search
@@ -53,6 +54,7 @@ src/
     ├── hog_ablations.py            sfocatura di HOG e funzione di coppia (verifica di Fase 4)
     ├── resnet_comparison.py        HOG contro ResNet congelata (proposta 1)
     ├── siamese_cnn.py              rete siamese (Fase 5) e ResNet-18 fine-tunata (decisione 20)
+    ├── finetuned_resnet_seeds.py   la ResNet-18 fine-tunata sui tre seed (decisione 20)
     └── platform_comparison.py      la stessa rete su Mac e RTX 3070 (Fase 5)
 ```
 
@@ -170,6 +172,12 @@ Per ogni area, il vincolo che il codice rispetta e dove è motivato per esteso.
 - **Bootstrap appaiato** (`bootstrap.py`): si ricampionano i firmatari
   dichiarati, perché le decisioni di uno stesso firmatario condividono i
   riferimenti. Limite in §7.
+- **I file di una corsa siamese** (`run_files.py`): l'epoca scelta letta dalla
+  curva, il controllo che le metriche di validation si ricalcolino dai punteggi
+  per decisione e quello che due file di punteggi contengano le stesse decisioni.
+  Stavano in `platform_comparison`; il 2026-12-22 sono passati qui perché li usa
+  anche `finetuned_resnet_seeds`, e un esperimento non ne importa un altro. I
+  quattro CSV di `platform_comparison`, rigenerati, sono identici byte per byte.
 
 ### Modelli classici (`models/classic.py`)
 

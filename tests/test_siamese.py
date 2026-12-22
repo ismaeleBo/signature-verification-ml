@@ -12,9 +12,10 @@ from src.data.splits import hold_out_signers, load_split, restrict_to_signers
 from src.evaluation.bootstrap import NOT_SIGNIFICANT, outcome
 from src.config import TRAINING_SEEDS
 from src.evaluation.metrics import validation_report
-from src.experiments.platform_comparison import (CONDITIONS, PLATFORMS, SCORE_COLUMNS, VALIDATION_MODELS,
-                                                 check_metrics, compare_scores, score_agreement,
-                                                 seed_spread)
+from src.evaluation.run_files import CONDITIONS, check_metrics
+from src.experiments.platform_comparison import (PLATFORMS, SCORE_COLUMNS, VALIDATION_MODELS, compare_scores,
+                                                 score_agreement, seed_spread)
+from src.experiments import finetuned_resnet_seeds as resnet_seeds
 from src.models.siamese import (FINETUNED_RESNET, FROZEN_RESNET_MODULES, FinetunedResNet, GlobalAvgPool,
                                 SiameseNet, load_checkpoint, n_parameters, save_checkpoint)
 from src.training.siamese import (LEARNING_RATE, PRETRAINED_LEARNING_RATE, TrainingSetup, augment,
@@ -257,12 +258,12 @@ class TestPlatforms(unittest.TestCase):
     def test_metrics_checked_against_scores(self):
         decisions = self._decisions(np.random.default_rng(2).random(60))
         validation = self._validation_rows(decisions)
-        check_metrics(decisions, validation)
+        check_metrics(decisions, validation, VALIDATION_MODELS)
         tampered = [dict(r) for r in validation]
         tampered[1]["EER_clean"] = str(float(tampered[1]["EER_clean"]) + 0.0001)
         for wrong in (tampered, validation[:3], validation + validation[:1]):
             with self.assertRaises(ValueError):
-                check_metrics(decisions, wrong)
+                check_metrics(decisions, wrong, VALIDATION_MODELS)
 
     def _seed_runs(self, eer_by_run):
         return [{"platform": platform_name, "seed": seed, "model": model, "aggregation": aggregation,
@@ -293,6 +294,24 @@ class TestPlatforms(unittest.TestCase):
         self.assertEqual(outcome([-0.2, -0.1], "system lower", "reference lower"), "system lower")
         self.assertEqual(outcome([0.1, 0.2], "system lower", "reference lower"), "reference lower")
         self.assertEqual(outcome([-0.1, 0.1], "system lower", "reference lower"), NOT_SIGNIFICANT)
+
+
+class TestFinetunedResNetSeeds(unittest.TestCase):
+    def test_spread_against_the_cosine(self):
+        finetuned = dict(zip(TRAINING_SEEDS, (0.20, 0.10, 0.15)))
+        runs = [{"platform": platform_name, "seed": seed, "model": model, "aggregation": aggregation,
+                 **{f"EER_{c}": finetuned[seed] if model == resnet_seeds.FINETUNED else 0.15
+                    for c in CONDITIONS}}
+                for platform_name, seeds in (("3070", TRAINING_SEEDS), ("mac", TRAINING_SEEDS[:1]))
+                for seed in seeds for model, aggregation in resnet_seeds.VALIDATION_MODELS]
+        rows = resnet_seeds.seed_spread(runs)
+        self.assertEqual({r["platform"] for r in rows}, {"3070"})   # the Mac has one seed only
+        self.assertEqual(len(rows), len(resnet_seeds.VALIDATION_MODELS) * len(CONDITIONS))
+        row = next(r for r in rows if r["model"] == resnet_seeds.FINETUNED)
+        self.assertAlmostEqual(row["mean"], 0.15, places=4)
+        self.assertAlmostEqual(row["sd"], 0.05, places=4)
+        self.assertEqual((row["seeds_below_cosine"], row["seeds_equal_cosine"], row["seeds_above_cosine"]),
+                         (1, 1, 1))
 
 
 if __name__ == "__main__":
