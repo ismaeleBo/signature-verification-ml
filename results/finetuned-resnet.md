@@ -288,7 +288,11 @@ Sono risposte su validation; il test si apre in Fase 6.
 
 Tutte e quattro prevedono curve come quelle osservate, e la v1 da sola non le separa.
 Nessuna si verifica senza cambiare la configurazione: la v1 resta com'è, e un cambio va in
-una variante esplorativa, con un protocollo suo scritto prima di addestrarla.
+una variante esplorativa, con un protocollo suo scritto prima di addestrarla. La variante
+scelta il 2026-12-22, [in due fasi](../docs/two-stage-resnet-protocol.md), mette alla prova
+le ipotesi 2 e 3 insieme: prima la sola testa sulla ResNet ferma, poi il fine-tuning con
+learning rate dieci volte più bassi. Non le separa: se va meglio, non sappiamo quale delle
+due cautele abbia aiutato.
 
 ## Istruzioni per la 3070
 
