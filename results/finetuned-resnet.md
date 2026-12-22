@@ -3,7 +3,8 @@
 Stato al 2026-12-22: **tre addestramenti su tre sulla 3070** (seed 42, 1042 e 2042),
 valutati su validation. Lo scarto della parità sulla 3070 veniva dal TF32, ora disattivato
 per la ResNet: è la prima deviazione dal protocollo (sezione *Controlli sulla 3070*).
-Manca il seed 42 di controllo sul Mac. Le scelte sono quelle del
+Manca il seed 42 di controllo sul Mac. La variante esplorativa in due fasi ha il codice
+pronto e non è ancora addestrata (sezione *Variante in due fasi*). Le scelte sono quelle del
 [protocollo](../docs/finetuned-resnet-protocol.md), approvato il 2026-12-21 prima di
 scrivere il codice; ciò che cambia rispetto al protocollo va nella sua sezione
 *Deviazioni*.
@@ -293,6 +294,72 @@ scelta il 2026-12-22, [in due fasi](../docs/two-stage-resnet-protocol.md), mette
 le ipotesi 2 e 3 insieme: prima la sola testa sulla ResNet ferma, poi il fine-tuning con
 learning rate dieci volte più bassi. Non le separa: se va meglio, non sappiamo quale delle
 due cautele abbia aiutato.
+
+## Variante in due fasi (esplorativa)
+
+Protocollo: [`two-stage-resnet-protocol.md`](../docs/two-stage-resnet-protocol.md),
+approvato il 2026-12-22 prima di scrivere il codice. Codice: `--architecture
+two-stage-resnet` in [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py);
+le scelte nel codice sono in [`code-architecture.md`](../docs/code-architecture.md),
+sezione *Rete siamese*. Stato al 2026-12-22: **codice pronto, niente ancora addestrato.**
+
+**Verifiche fatte sul Mac il 2026-12-22, prima della 3070:**
+
+- **test**: 46 in [`tests/test_siamese.py`](../tests/test_siamese.py); quelli della
+  variante sono nella classe `TestTwoStageResNet`:
+  - nella prima fase si addestra la sola testa (263.169 parametri, a 1·10⁻³), e tutte
+    le BatchNorm del ramo restano in modalità di valutazione;
+  - nella seconda fase i gruppi sono 11.019.008 parametri a 1·10⁻⁵ e 263.169 a 1·10⁻⁴;
+  - tre passi della prima fase lasciano identico il ramo, statistiche delle BatchNorm
+    comprese, e cambiano la testa;
+  - la seconda fase sceglie zero epoche se non batte la loss della prima, anche a pari
+    loss;
+- **la CNN e la v1 non sono cambiate**: rieseguiti i loro `--checks` sul Mac, i file
+  coincidono con quelli pubblicati (pilota, overfitting, simmetria e parità), tranne i
+  secondi del pilota e il file dell'ambiente, rimessi com'erano;
+- **una corsa intera della variante in miniatura**: epoche da 300 coppie, al massimo due
+  per fase, pazienza 1, con uno script temporaneo e le uscite fuori dal repository.
+  Scelta delle epoche, addestramento finale con entrambe le fasi, valutazione dei tre
+  modelli, bootstrap, checkpoint e figura arrivano in fondo senza errori. È un controllo
+  del codice: i suoi numeri non dicono niente sul modello e non si riportano.
+
+**I controlli della variante sul Mac sono rinviati.** Si va direttamente sulla 3070, che
+esegue gli stessi controlli prima di addestrare. Il protocollo chiede i controlli e il
+seed 42 di controllo sul Mac, non che vengano prima: si fanno dopo, come per la v1.
+
+### Istruzioni per la 3070, variante
+
+1. Scaricare il ramo `resnet-fine-tunata` (`git pull`).
+2. Eseguire i controlli:
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --architecture two-stage-resnet --checks
+```
+
+   In `results/two-stage-resnet-cuda-checks.csv` deve venire:
+   - pilota: "max loss difference" **0**. Ogni esecuzione del pilota ha due righe,
+     un'epoca della prima fase e una della seconda;
+   - parità con `frozen-resnet.csv`, con il TF32 disattivato: **0,0**, come per la v1;
+   - prima fase: "branch tensors changed" **0**, "max branch difference" **0**, "max
+     validation embedding difference" **0**, "head changed" **True**.
+
+   Se uno di questi non torna, ci si ferma e si riporta l'output così com'è.
+3. Se i controlli tornano, i tre addestramenti, uno dopo l'altro:
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --architecture two-stage-resnet
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --architecture two-stage-resnet --seed 1042
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.siamese_cnn --architecture two-stage-resnet --seed 2042
+```
+
+4. Committare sul ramo `results/two-stage-resnet-cuda-*.csv` e
+   `media/two-stage-resnet-cuda-*.png`. I checkpoint restano fuori da git.
 
 ## Istruzioni per la 3070
 

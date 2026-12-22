@@ -10,7 +10,9 @@ variant without normalization.
 Fine-tuned ResNet branch: ResNet-18 with ImageNet weights, `fc` removed, global
 average -> 512 values; the mask is repeated on 3 channels and normalized with
 the ImageNet statistics. `conv1`, `bn1` and `layer1` are frozen, their
-BatchNorm layers always in evaluation mode.
+BatchNorm layers always in evaluation mode; `freeze` changes which modules learn.
+The two-stage ResNet is the same network, trained first with the whole branch
+frozen and then like the fine-tuned one.
 """
 from __future__ import annotations
 
@@ -26,9 +28,12 @@ CHANNELS = (32, 64, 128)
 DROPOUT = 0.5
 CNN = "cnn"
 FINETUNED_RESNET = "finetuned-resnet"
+TWO_STAGE_RESNET = "two-stage-resnet"
+RESNET_ARCHITECTURES = (FINETUNED_RESNET, TWO_STAGE_RESNET)
 RESNET_WIDTH = 512
 RESNET_WEIGHTS = ResNet18_Weights.IMAGENET1K_V1
 FROZEN_RESNET_MODULES = ("conv1", "bn1", "layer1")
+RESNET_MODULES = ("conv1", "bn1", "layer1", "layer2", "layer3", "layer4")   # every one with parameters
 
 # Module prefixes in checkpoints saved before the refactoring.
 _LEGACY_PREFIXES = {"ramo.strati.": "branch.layers.", "testa.": "head."}
@@ -74,13 +79,19 @@ class ResNetBranch(nn.Module):
         self.net.fc = nn.Identity()
         self.register_buffer("mean", torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1), persistent=False)
         self.register_buffer("std", torch.tensor(IMAGENET_STD).view(1, 3, 1, 1), persistent=False)
-        for name in FROZEN_RESNET_MODULES:
+        self.freeze(FROZEN_RESNET_MODULES)
+
+    def freeze(self, names: tuple[str, ...]) -> None:
+        """Only the modules `names` stop learning: no gradient, BatchNorm always in evaluation mode."""
+        self.frozen = tuple(names)
+        for name in RESNET_MODULES:
             for parameter in getattr(self.net, name).parameters():
-                parameter.requires_grad_(False)
+                parameter.requires_grad_(name not in self.frozen)
+        self.train(self.training)
 
     def train(self, mode: bool = True) -> "ResNetBranch":
         super().train(mode)
-        for name in FROZEN_RESNET_MODULES:
+        for name in self.frozen:
             getattr(self.net, name).eval()
         return self
 
@@ -137,9 +148,11 @@ def upgrade_state_dict(state: dict) -> dict:
 
 
 def save_checkpoint(path: Path, model: PairNet, epochs: int, seed: int, batchnorm: bool,
-                    selection_signers: list[int], architecture: str = CNN) -> None:
+                    selection_signers: list[int], architecture: str = CNN, extra: dict | None = None) -> None:
     """CNN checkpoints carry no architecture key, as before the fine-tuned ResNet existed."""
-    extra = {} if architecture == CNN else {"architecture": architecture}
+    extra = dict(extra or {})
+    if architecture != CNN:
+        extra["architecture"] = architecture
     torch.save({"state": model.state_dict(), "epochs": epochs, "seed": seed,
                 "batchnorm": batchnorm, "selection_signers": selection_signers, **extra}, path)
 
@@ -154,7 +167,7 @@ def load_checkpoint(path: Path, device: torch.device | str = "cpu") -> tuple[Pai
                       "batchnorm": checkpoint.get("batchnorm",
                                                   any("running_mean" in k for k in state)),
                       "selection_signers": checkpoint["firmatari_selezione"]}
-    if checkpoint.get("architecture", CNN) == FINETUNED_RESNET:
+    if checkpoint.get("architecture", CNN) in RESNET_ARCHITECTURES:
         model = FinetunedResNet(pretrained=False)
     else:
         model = SiameseNet(checkpoint["batchnorm"])

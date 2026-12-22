@@ -3,14 +3,19 @@
 Procedure: a run on 26 training signers picks the epoch with the lowest loss
 on 7 held-out training signers (early stopping); a second run on all 33
 signers lasts exactly that many epochs. Validation chooses nothing.
+
+The two-stage ResNet does this twice in a row: first the head alone on the
+frozen ResNet, then the fine-tuning with lower learning rates, starting from the
+first stage at its chosen epoch; the second stage may last zero epochs.
 """
 from __future__ import annotations
 
+import copy
 import math
 import os
 import random
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 # on CUDA this must be set before cuBLAS initializes, for reproducible matrix products
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
@@ -25,7 +30,8 @@ from src.data.pair_data import PairData  # noqa: E402
 from src.data.pairs import all_training_pairs, pair_arrays, sample_from_pools  # noqa: E402
 from src.data.splits import hold_out_signers, restrict_to_signers  # noqa: E402
 from src.evaluation.metrics import validation_report  # noqa: E402
-from src.models.siamese import CNN, FINETUNED_RESNET, FinetunedResNet, PairNet, SiameseNet  # noqa: E402
+from src.models.siamese import (FROZEN_RESNET_MODULES, RESNET_ARCHITECTURES, RESNET_MODULES,  # noqa: E402
+                                CNN, FinetunedResNet, PairNet, SiameseNet)
 
 PAIRS_PER_EPOCH = 8000
 BATCH_SIZE = 32
@@ -39,6 +45,20 @@ TRANSLATION = 0.05       # fraction of the side
 SCALING = 0.05
 EVAL_BATCH = 128         # pairs per forward pass at evaluation
 RESNET_EVAL_BATCH = 32
+STAGE_SEED_OFFSET = 500  # two-stage ResNet: pairs, augmentation and dropout of the second stage
+
+
+@dataclass(frozen=True)
+class ResNetStage:
+    """The ResNet modules that do not learn; Adam learning rates of the pretrained layers and of the head."""
+    frozen: tuple[str, ...]
+    pretrained_learning_rate: float
+    head_learning_rate: float
+
+
+FINETUNING = ResNetStage(FROZEN_RESNET_MODULES, PRETRAINED_LEARNING_RATE, LEARNING_RATE)
+HEAD_ONLY = ResNetStage(RESNET_MODULES, 0.0, LEARNING_RATE)
+GENTLE_FINETUNING = ResNetStage(FROZEN_RESNET_MODULES, PRETRAINED_LEARNING_RATE / 10, LEARNING_RATE / 10)
 
 
 @dataclass
@@ -46,18 +66,22 @@ class TrainingSetup:
     batchnorm: bool = True
     eval_batch: int = EVAL_BATCH
     architecture: str = CNN
+    stage: ResNetStage = FINETUNING   # ResNet only
 
     def new_model(self) -> PairNet:
-        if self.architecture == FINETUNED_RESNET:
+        if self.architecture in RESNET_ARCHITECTURES:
             return FinetunedResNet()
         return SiameseNet(self.batchnorm)
 
     def new_optimizer(self, model: PairNet) -> torch.optim.Optimizer:
-        """Adam; for the fine-tuned ResNet a lower rate on the pretrained layers, frozen ones excluded."""
-        if self.architecture == FINETUNED_RESNET:
+        """Adam. For the ResNet it first freezes the modules of the stage, then gives the pretrained
+        layers that learn and the head their learning rates."""
+        if self.architecture in RESNET_ARCHITECTURES:
+            model.branch.freeze(self.stage.frozen)
             pretrained = [p for p in model.branch.parameters() if p.requires_grad]
-            return torch.optim.Adam([{"params": pretrained, "lr": PRETRAINED_LEARNING_RATE},
-                                     {"params": list(model.head.parameters()), "lr": LEARNING_RATE}])
+            groups = [{"params": pretrained, "lr": self.stage.pretrained_learning_rate},
+                      {"params": list(model.head.parameters()), "lr": self.stage.head_learning_rate}]
+            return torch.optim.Adam([g for g in groups if g["params"]])
         return torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
 
@@ -74,7 +98,7 @@ def configure_precision(architecture: str) -> None:
 
     The CNN keeps PyTorch's defaults, with which its published files were produced.
     """
-    if architecture == FINETUNED_RESNET:
+    if architecture in RESNET_ARCHITECTURES:
         torch.backends.cudnn.allow_tf32 = False
         torch.backends.cuda.matmul.allow_tf32 = False
 
@@ -156,17 +180,21 @@ def train_epoch(model, optimizer, images, left, right, labels, generator, augmen
 
 def train_model(setup: TrainingSetup, pools, images, device, epochs: int, seed: int,
                 monitor=None, patience: int | None = None, label: str = "",
-                pairs_per_epoch: int = PAIRS_PER_EPOCH):
+                pairs_per_epoch: int = PAIRS_PER_EPOCH, model: PairNet | None = None,
+                best: float = math.inf):
     """Train for at most `epochs` epochs, resampling the pairs with seed + epoch.
 
-    `monitor(model) -> dict` adds measures at each epoch; with `patience` the
-    "loss_selection" key drives early stopping.
+    Without `model` a new network is built; with it, training continues from its
+    weights with a new optimizer. `monitor(model) -> dict` adds measures at each
+    epoch; with `patience` the "loss_selection" key drives early stopping, which
+    must improve on `best`.
     """
     seed_everything(seed)
     generator = torch.Generator().manual_seed(seed)
-    model = setup.new_model().to(device)
+    if model is None:
+        model = setup.new_model().to(device)
     optimizer = setup.new_optimizer(model)
-    rows, best, best_state, waited = [], math.inf, None, 0
+    rows, best_state, waited = [], None, 0
     for epoch in range(1, epochs + 1):
         start = time.time()
         epoch_pairs = sample_from_pools(pools, seed=seed + epoch, n_pairs=pairs_per_epoch)
@@ -197,6 +225,28 @@ def selection_split(split) -> tuple[list[int], list[int], tuple[np.ndarray, np.n
         all_training_pairs(restrict_to_signers(split, held_out)), seed=SEED))
 
 
+def selection_monitor(setup: TrainingSetup, images, left, right, labels):
+    """Loss and AUC on the pairs of the held-out training signers."""
+    def monitor(model):
+        logits = pair_logits(model, images, left, right, setup.eval_batch)
+        return {"loss_selection": round(bce_loss(logits, labels), 5),
+                "auc_selection": round(float(roc_auc_score(labels, logits)), 4)}
+    return monitor
+
+
+def validation_monitor(setup: TrainingSetup, images, data: PairData):
+    """Loss and EER on validation, for the curves only."""
+    def monitor(model):
+        logits = pair_logits(model, images, data.val_left, data.val_right, setup.eval_batch)
+        probabilities = 1 / (1 + np.exp(-logits))
+        scores = probabilities.reshape(-1, data.n_references).max(axis=1)
+        report = validation_report(scores, data.val_labels, data.val_kinds, data.ink_gap)
+        return {"loss_validation": round(bce_loss(logits, data.val_pair_labels), 5),
+                "EER_validation_max": report["EER_combined"],
+                "EER_clean_max": report["EER_clean"]}
+    return monitor
+
+
 def select_epoch(setup: TrainingSetup, split, images, device,
                  seed: int = SEED) -> tuple[int, list[dict], list[int]]:
     """Run A: the epoch with the lowest loss on held-out training signers.
@@ -207,12 +257,7 @@ def select_epoch(setup: TrainingSetup, split, images, device,
     pools = all_training_pairs(restrict_to_signers(split, kept))
     print(f"A. selection: {len(kept)} signers, epoch chosen on {len(held_out)} "
           f"({held_out}), {len(selection_left)} pairs")
-
-    def monitor(model):
-        logits = pair_logits(model, images, selection_left, selection_right, setup.eval_batch)
-        return {"loss_selection": round(bce_loss(logits, selection_labels), 5),
-                "auc_selection": round(float(roc_auc_score(selection_labels, logits)), 4)}
-
+    monitor = selection_monitor(setup, images, selection_left, selection_right, selection_labels)
     _, rows, _ = train_model(setup, pools, images, device, MAX_EPOCHS, seed, monitor, PATIENCE,
                              "A selection")
     best_epoch = min(rows, key=lambda r: r["loss_selection"])["epoch"]
@@ -225,18 +270,61 @@ def train_final(setup: TrainingSetup, split, images, device, n_epochs: int, data
     """Run B: all training signers for `n_epochs`; validation only for the curves."""
     pools = all_training_pairs(split)
     print(f"B. final: 33 signers, {n_epochs} epochs")
-
-    def monitor(model):
-        logits = pair_logits(model, images, data.val_left, data.val_right, setup.eval_batch)
-        probabilities = 1 / (1 + np.exp(-logits))
-        scores = probabilities.reshape(-1, data.n_references).max(axis=1)
-        report = validation_report(scores, data.val_labels, data.val_kinds, data.ink_gap)
-        return {"loss_validation": round(bce_loss(logits, data.val_pair_labels), 5),
-                "EER_validation_max": report["EER_combined"],
-                "EER_clean_max": report["EER_clean"]}
-
-    model, rows, _ = train_model(setup, pools, images, device, n_epochs, seed, monitor, None, "B final")
+    model, rows, _ = train_model(setup, pools, images, device, n_epochs, seed,
+                                 validation_monitor(setup, images, data), None, "B final")
     return model, rows
+
+
+def epochs_improving_on(rows: list[dict], best: float) -> int:
+    """The epoch with the lowest selection loss if it is below `best`, otherwise zero."""
+    lowest = min(rows, key=lambda r: r["loss_selection"])
+    return lowest["epoch"] if lowest["loss_selection"] < best else 0
+
+
+def select_two_stage_epochs(setup: TrainingSetup, split, images, device,
+                            seed: int = SEED) -> tuple[int, int, list[dict], list[int]]:
+    """Run A of the two-stage ResNet: the epochs of the head alone, then those of the fine-tuning.
+
+    The fine-tuning starts from the head stage at its chosen epoch and must improve on
+    its selection loss; otherwise it lasts zero epochs.
+    """
+    kept, held_out, (selection_left, selection_right, selection_labels) = selection_split(split)
+    pools = all_training_pairs(restrict_to_signers(split, kept))
+    print(f"A. selection: {len(kept)} signers, epochs chosen on {len(held_out)} "
+          f"({held_out}), {len(selection_left)} pairs")
+    monitor = selection_monitor(setup, images, selection_left, selection_right, selection_labels)
+    print("A1. head only, ResNet frozen")
+    model, head_rows, head_state = train_model(replace(setup, stage=HEAD_ONLY), pools, images, device,
+                                               MAX_EPOCHS, seed, monitor, PATIENCE, "A1 selection, head")
+    head_epochs = min(head_rows, key=lambda r: r["loss_selection"])["epoch"]
+    head_loss = min(r["loss_selection"] for r in head_rows)
+    print(f"  chosen epochs, head only: {head_epochs}")
+    model.load_state_dict(head_state)
+    print(f"A2. fine-tuning from epoch {head_epochs} of the head, to beat {head_loss}")
+    _, finetune_rows, _ = train_model(replace(setup, stage=GENTLE_FINETUNING), pools, images, device,
+                                      MAX_EPOCHS, seed + STAGE_SEED_OFFSET, monitor, PATIENCE,
+                                      "A2 selection, fine-tuning", model=model, best=head_loss)
+    finetune_epochs = epochs_improving_on(finetune_rows, head_loss)
+    print(f"  chosen epochs, fine-tuning: {finetune_epochs}")
+    return head_epochs, finetune_epochs, head_rows + finetune_rows, held_out
+
+
+def train_two_stage_final(setup: TrainingSetup, split, images, device, head_epochs: int,
+                          finetune_epochs: int, data: PairData, seed: int = SEED):
+    """Run B of the two-stage ResNet on all training signers: the final model, the model at the
+    end of the head stage, and the curves; validation only for the curves."""
+    pools = all_training_pairs(split)
+    monitor = validation_monitor(setup, images, data)
+    print(f"B. final: 33 signers, {head_epochs} epochs of the head, then {finetune_epochs} of fine-tuning")
+    model, rows, _ = train_model(replace(setup, stage=HEAD_ONLY), pools, images, device, head_epochs, seed,
+                                 monitor, None, "B1 final, head")
+    head_model = copy.deepcopy(model)
+    if finetune_epochs:
+        model, finetune_rows, _ = train_model(replace(setup, stage=GENTLE_FINETUNING), pools, images, device,
+                                              finetune_epochs, seed + STAGE_SEED_OFFSET, monitor, None,
+                                              "B2 final, fine-tuning", model=model)
+        rows += finetune_rows
+    return model, head_model, rows
 
 
 @torch.no_grad()
@@ -313,8 +401,7 @@ def symmetry_check(model, images, data: PairData, batch: int, n_pairs: int = 512
 
 def pilot_run(setup: TrainingSetup, split, images, device, seed: int = SEED) -> list[dict]:
     """5 signers, 2 epochs of 1,000 pairs: checks that the machine works, anticipates no results."""
-    signers = sorted(int(s) for s in split["train_images"])[:5]
-    pools = all_training_pairs(restrict_to_signers(split, signers))
+    pools = pilot_signers(split)
     counts = {k: len(v) for k, v in pools.items()}
     left, right, labels = pair_arrays(sample_from_pools(pools, seed=seed, n_pairs=1000))
     sample = image_batch(images, left[:4])
@@ -323,3 +410,43 @@ def pilot_run(setup: TrainingSetup, split, images, device, seed: int = SEED) -> 
     _, rows, _ = train_model(setup, pools, images, device, 2, seed, None, None, "pilot",
                              pairs_per_epoch=1000)
     return rows
+
+
+def pilot_signers(split) -> dict:
+    """Pair pools of the first 5 training signers."""
+    signers = sorted(int(s) for s in split["train_images"])[:5]
+    return all_training_pairs(restrict_to_signers(split, signers))
+
+
+def two_stage_pilot(setup: TrainingSetup, split, images, device, seed: int = SEED) -> list[dict]:
+    """The pilot of the two-stage ResNet: one 1,000-pair epoch of the head, then one of fine-tuning."""
+    pools = pilot_signers(split)
+    model, rows, _ = train_model(replace(setup, stage=HEAD_ONLY), pools, images, device, 1, seed, None, None,
+                                 "pilot, head", pairs_per_epoch=1000)
+    _, finetune_rows, _ = train_model(replace(setup, stage=GENTLE_FINETUNING), pools, images, device, 1,
+                                      seed + STAGE_SEED_OFFSET, None, None, "pilot, fine-tuning",
+                                      pairs_per_epoch=1000, model=model)
+    return rows + finetune_rows
+
+
+def head_stage_check(setup: TrainingSetup, split, images, device, ids: np.ndarray) -> dict:
+    """One 1,000-pair epoch of the head stage: the branch (weights, BatchNorm statistics and
+    embeddings of the images `ids`) must not change, the head must."""
+    seed_everything(SEED)
+    model = setup.new_model().to(device)
+    branch_before = {k: v.detach().cpu().clone() for k, v in model.branch.state_dict().items()}
+    head_before = [p.detach().cpu().clone() for p in model.head.parameters()]
+    embeddings_before = branch_embeddings(model, images, ids, setup.eval_batch)
+    train_model(replace(setup, stage=HEAD_ONLY), pilot_signers(split), images, device, 1, SEED, None, None,
+                "head stage check", pairs_per_epoch=1000, model=model)
+    branch_after = {k: v.detach().cpu() for k, v in model.branch.state_dict().items()}
+    changed = [k for k in branch_before if not torch.equal(branch_before[k], branch_after[k])]
+    difference = max((float((branch_after[k].double() - branch_before[k].double()).abs().max())
+                      for k in changed), default=0.0)
+    embeddings_after = branch_embeddings(model, images, ids, setup.eval_batch)
+    return {"branch_tensors": len(branch_before), "branch_tensors_changed": len(changed),
+            "max_branch_difference": difference,
+            "max_embedding_difference": float(np.abs(embeddings_after - embeddings_before).max()),
+            "head_changed": any(not torch.equal(before, after.detach().cpu())
+                                for before, after in zip(head_before, model.head.parameters()))}
+

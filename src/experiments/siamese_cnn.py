@@ -5,15 +5,19 @@
     python -m src.experiments.siamese_cnn --attempt 1   variant without BatchNorm
     python -m src.experiments.siamese_cnn --seed 1042   same training with another seed
     python -m src.experiments.siamese_cnn --architecture finetuned-resnet [--checks] [--seed N]
+    python -m src.experiments.siamese_cnn --architecture two-stage-resnet [--checks] [--seed N]
     python -m src.experiments.siamese_cnn --redraw-curves finetuned-resnet-cuda-   figure from the CSV
 
 The default architecture is the CNN trained from scratch; `finetuned-resnet` is
 the ResNet-18 pretrained on ImageNet, whose checks add the parity with the
-frozen ResNet. The seed drives initialization, pair sampling, augmentation and
-dropout; the split, the held-out signers and their pairs do not change. The
-CNN on the RTX 3070 (8 GB) needs `--eval-batch 32`; the fine-tuned ResNet uses
-32 by default. Output file names come from `siamese_prefix` and
-`finetuned_resnet_prefix` in src/config.py.
+frozen ResNet. `two-stage-resnet` is the same network trained first with the
+ResNet frozen and then fine-tuned with lower learning rates; its checks add
+that the first stage leaves the branch unchanged, and it is evaluated also at
+the end of the first stage. The seed drives initialization, pair sampling,
+augmentation and dropout; the split, the held-out signers and their pairs do
+not change. The CNN on the RTX 3070 (8 GB) needs `--eval-batch 32`; the
+ResNets use 32 by default. Output file names come from `siamese_prefix`,
+`finetuned_resnet_prefix` and `two_stage_resnet_prefix` in src/config.py.
 """
 from __future__ import annotations
 
@@ -31,7 +35,8 @@ import torch
 from sklearn.metrics import roc_auc_score
 
 from src.config import (MEDIA_DIR, MODELS_DIR, RESULTS_DIR, SEED, finetuned_resnet_checkpoint,
-                        finetuned_resnet_prefix, siamese_checkpoint, siamese_prefix)
+                        finetuned_resnet_prefix, siamese_checkpoint, siamese_prefix,
+                        two_stage_resnet_checkpoint, two_stage_resnet_prefix)
 from src.data.masks import CACHE as MASKS_CACHE
 from src.data.masks import centered_masks
 from src.data.pair_data import PairData, load_pair_data
@@ -39,26 +44,29 @@ from src.data.splits import load_split, train_images
 from src.environment import environment_rows
 from src.evaluation.bootstrap import bootstrap_eer_diff, outcome
 from src.evaluation.metrics import aggregate_rows, condition_masks, validation_report
-from src.evaluation.plots import plot_training_curves, redraw_training_curves
+from src.evaluation.plots import plot_training_curves, plot_two_stage_curves, redraw_training_curves
 from src.features.handcrafted import CACHE as FEATURES_CACHE
 from src.features.handcrafted import add_pair_maps, compress_hog, load_features
 from src.features.pair_features import PAIR_NAMES, pair_matrix, pair_similarities
 from src.features.resnet import EMBEDDINGS_PATH, load_embeddings
 from src.legacy import existing
 from src.models.classic import decision_scores
-from src.models.siamese import CNN, FINETUNED_RESNET, RESNET_WEIGHTS, n_parameters, save_checkpoint
+from src.models.siamese import (CNN, FINETUNED_RESNET, RESNET_ARCHITECTURES, RESNET_WEIGHTS, TWO_STAGE_RESNET,
+                                n_parameters, save_checkpoint)
 from src.tables import print_validation_table, read_csv, write_csv
 from src.training.siamese import (EVAL_BATCH, RESNET_EVAL_BATCH, TrainingSetup, branch_embeddings,
                                   choose_device, configure_precision, dead_channels, embedding_cosine,
-                                  overfit_check, pair_logits, pilot_run, seed_everything, select_epoch,
-                                  symmetry_check, to_device, train_final)
+                                  head_stage_check, overfit_check, pair_logits, pilot_run, seed_everything,
+                                  select_epoch, select_two_stage_epochs, symmetry_check, to_device,
+                                  train_final, train_two_stage_final, two_stage_pilot)
 
 RF_MODEL = MODELS_DIR / "rf_both.joblib"
 FROZEN_RESNET_RESULTS = RESULTS_DIR / "frozen-resnet.csv"
 PARITY_TOLERANCE = 1e-4      # one unit in the last published digit
 # model name, score key, name of the same network before training
 NAMES = {CNN: ("siamese cnn", "cnn", "random-weight embedding, cosine"),
-         FINETUNED_RESNET: ("finetuned resnet", "resnet", "pretrained embedding, cosine")}
+         FINETUNED_RESNET: ("finetuned resnet", "resnet", "pretrained embedding, cosine"),
+         TWO_STAGE_RESNET: ("two-stage resnet", "resnet", "pretrained embedding, cosine")}
 
 
 @dataclass
@@ -78,12 +86,16 @@ class CnnRun:
     def prefix(self) -> str:
         if self.architecture == FINETUNED_RESNET:
             return finetuned_resnet_prefix(self.platform, self.seed)
+        if self.architecture == TWO_STAGE_RESNET:
+            return two_stage_resnet_prefix(self.platform, self.seed)
         return siamese_prefix(self.platform, self.attempt, self.seed)
 
     @property
     def checkpoint(self):
         if self.architecture == FINETUNED_RESNET:
             return finetuned_resnet_checkpoint(self.platform, self.seed)
+        if self.architecture == TWO_STAGE_RESNET:
+            return two_stage_resnet_checkpoint(self.platform, self.seed)
         return siamese_checkpoint(self.platform, self.attempt, self.seed)
 
 
@@ -108,23 +120,29 @@ def reference_model_scores(split: dict, data: PairData) -> dict[str, np.ndarray]
     return {"rf phase 4 (both, max)": forest_scores, "hog cosine threshold (max)": cosine_scores}
 
 
-def evaluate(run: CnnRun, model, images, data: PairData, split: dict) -> tuple[list[dict], list[dict], list[dict]]:
+def evaluate(run: CnnRun, model, images, data: PairData, split: dict,
+             head_model=None) -> tuple[list[dict], list[dict], list[dict]]:
     """Validation rows, bootstrap against the reference models and per-decision scores.
 
     Next to the trained network sits the same network before training (random
     weights for the CNN, ImageNet weights for the ResNet), scored by the cosine
     between the branch embeddings, because the untrained head has an arbitrary sign.
+    `head_model`, the two-stage ResNet at the end of the head stage, is scored
+    too, without bootstrap.
     """
+    model_name, model_key, untrained_name = NAMES[run.architecture]
     logits = pair_logits(model, images, data.val_left, data.val_right, run.eval_batch)
-    probabilities = 1 / (1 + np.exp(-logits))
+    scored = [(model_name, model_key, 1 / (1 + np.exp(-logits)))]
+    if head_model is not None:
+        head_logits = pair_logits(head_model, images, data.val_left, data.val_right, run.eval_batch)
+        scored.append((f"{model_name}, head only", "head", 1 / (1 + np.exp(-head_logits))))
     seed_everything(run.seed)
     untrained = run.setup.new_model().to(images.device)
     untrained_cosine = embedding_cosine(untrained, images, data.val_left, data.val_right, 2 * run.eval_batch)
+    scored.append((untrained_name, "initial", untrained_cosine))
 
-    model_name, model_key, untrained_name = NAMES[run.architecture]
     rows, cnn_scores, columns = [], {}, {}
-    for name, key, pair_score in ((model_name, model_key, probabilities),
-                                  (untrained_name, "initial", untrained_cosine)):
+    for name, key, pair_score in scored:
         for aggregate in ("mean", "max"):
             scores = aggregate_rows(pair_score, data.n_references, aggregate)
             columns[f"{key}_{aggregate}"] = scores
@@ -163,7 +181,7 @@ def resnet_weights_path() -> Path:
 def environment(run: CnnRun, device: torch.device) -> list[dict]:
     inputs = {"centered_masks": existing(MASKS_CACHE), "features": FEATURES_CACHE,
               "rf_phase4": existing(RF_MODEL)}
-    if run.architecture == FINETUNED_RESNET:
+    if run.architecture in RESNET_ARCHITECTURES:
         inputs["resnet_weights"] = resnet_weights_path()
     rows = environment_rows(device, run.eval_batch, inputs)
     return rows + [{"key": "training_seed", "value": run.seed}]
@@ -220,7 +238,8 @@ def run_checks(run: CnnRun) -> None:
     print(f"device {device}; masks {tuple(images.shape)}; parameters {n_parameters(setup.new_model())}, "
           f"trainable {n_parameters(setup.new_model(), trainable_only=True)}")
     print("\n1. pilot on 5 signers, twice with the same seed")
-    first, second = pilot_run(setup, split, images, device), pilot_run(setup, split, images, device)
+    pilot = two_stage_pilot if run.architecture == TWO_STAGE_RESNET else pilot_run
+    first, second = pilot(setup, split, images, device), pilot(setup, split, images, device)
     difference = max(abs(first_row["loss_training"] - second_row["loss_training"])
                      for first_row, second_row in zip(first, second))
     print(f"  max loss difference between the two runs: {difference:.2e}")
@@ -233,7 +252,9 @@ def run_checks(run: CnnRun) -> None:
     symmetry = symmetry_check(setup.new_model().to(device), images, data, run.eval_batch)
     print("  ", symmetry)
 
-    rows = [{"check": f"pilot, run {run_number}, epoch {r['epoch']}: loss", "value": r["loss_training"]}
+    stage = {"pilot": "", "pilot, head": "head ", "pilot, fine-tuning": "fine-tuning "}
+    rows = [{"check": f"pilot, run {run_number}, {stage[r['run']]}epoch {r['epoch']}: loss",
+             "value": r["loss_training"]}
             for run_number, runs in ((1, first), (2, second)) for r in runs]
     rows += [
         {"check": "pilot: max loss difference between the two runs", "value": difference},
@@ -245,7 +266,7 @@ def run_checks(run: CnnRun) -> None:
         {"check": "symmetry: max difference, initialized network", "value": symmetry["max_difference"]},
     ]
     parity = None
-    if run.architecture == FINETUNED_RESNET:
+    if run.architecture in RESNET_ARCHITECTURES:
         print("\n4. parity with the frozen ResNet: pretrained network, embedding cosine")
         seed_everything(SEED)
         parity = frozen_resnet_parity(setup.new_model().to(device), images, data, 2 * run.eval_batch)
@@ -265,6 +286,17 @@ def run_checks(run: CnnRun) -> None:
                       "value": tf32["max_metric_difference_without_tf32"]},
                      {"check": "validation embeddings, TF32 allowed vs disabled: max difference",
                       "value": tf32["max_embedding_difference_tf32_vs_not"]}]
+    if run.architecture == TWO_STAGE_RESNET:
+        print("\nhead stage: one 1,000-pair epoch must leave the branch unchanged")
+        head_stage = head_stage_check(setup, split, images, device,
+                                      np.unique(np.concatenate([data.val_left, data.val_right])))
+        print("  ", head_stage)
+        rows += [{"check": "head stage: branch tensors changed, of " + str(head_stage["branch_tensors"]),
+                  "value": head_stage["branch_tensors_changed"]},
+                 {"check": "head stage: max branch difference", "value": head_stage["max_branch_difference"]},
+                 {"check": "head stage: max validation embedding difference",
+                  "value": head_stage["max_embedding_difference"]},
+                 {"check": "head stage: head changed", "value": head_stage["head_changed"]}]
     write_csv(rows, RESULTS_DIR / f"{run.prefix}checks.csv")
     write_csv(environment(run, device), RESULTS_DIR / f"{run.prefix}environment.csv")
     if parity is not None and device.type == "mps" and parity["max_metric_difference"] > PARITY_TOLERANCE:
@@ -282,11 +314,20 @@ def run_training(run: CnnRun) -> None:
           f"trainable {n_parameters(setup.new_model(), trainable_only=True)}")
     start = time.time()
 
-    chosen_epoch, selection_rows, held_out = select_epoch(setup, split, images, device, run.seed)
-    model, final_rows = train_final(setup, split, images, device, chosen_epoch, data, run.seed)
+    head_model, stage_epochs = None, None
+    if run.architecture == TWO_STAGE_RESNET:
+        head_epochs, finetune_epochs, selection_rows, held_out = select_two_stage_epochs(
+            setup, split, images, device, run.seed)
+        model, head_model, final_rows = train_two_stage_final(setup, split, images, device, head_epochs,
+                                                              finetune_epochs, data, run.seed)
+        chosen_epoch = head_epochs + finetune_epochs
+        stage_epochs = {"head_epochs": head_epochs, "finetune_epochs": finetune_epochs}
+    else:
+        chosen_epoch, selection_rows, held_out = select_epoch(setup, split, images, device, run.seed)
+        model, final_rows = train_final(setup, split, images, device, chosen_epoch, data, run.seed)
     run.checkpoint.parent.mkdir(parents=True, exist_ok=True)
     save_checkpoint(run.checkpoint, model, chosen_epoch, run.seed, setup.batchnorm, held_out,
-                    run.architecture)
+                    run.architecture, stage_epochs)
     print(f"checkpoint {run.checkpoint}")
 
     # dead channels of the CNN, measured on the training images
@@ -300,7 +341,7 @@ def run_training(run: CnnRun) -> None:
         print(f"  {r['network']:10s} layer {r['layer']}: {r['never_active']} of {r['channels']} channels "
               f"never active on {r['images']} training images")
 
-    rows, bootstrap_rows, per_decision = evaluate(run, model, images, data, split)
+    rows, bootstrap_rows, per_decision = evaluate(run, model, images, data, split, head_model)
     print(f"symmetry of the final model: {symmetry_check(model, images, data, run.eval_batch)}")
     print_validation_table(rows)
     write_csv(selection_rows + final_rows, RESULTS_DIR / f"{run.prefix}curves.csv")
@@ -310,7 +351,12 @@ def run_training(run: CnnRun) -> None:
     write_csv(bootstrap_rows, RESULTS_DIR / f"{run.prefix}bootstrap.csv")
     write_csv(per_decision, RESULTS_DIR / f"{run.prefix}scores.csv")
     write_csv(environment(run, device), RESULTS_DIR / f"{run.prefix}environment.csv")
-    plot_training_curves(selection_rows + final_rows, chosen_epoch, MEDIA_DIR / f"{run.prefix}curves.png")
+    if stage_epochs is not None:
+        plot_two_stage_curves(selection_rows + final_rows, stage_epochs["head_epochs"],
+                              stage_epochs["finetune_epochs"], MEDIA_DIR / f"{run.prefix}curves.png")
+    else:
+        plot_training_curves(selection_rows + final_rows, chosen_epoch,
+                             MEDIA_DIR / f"{run.prefix}curves.png")
     print(f"total {(time.time() - start) / 60:.1f} minutes")
 
 
@@ -319,11 +365,11 @@ if __name__ == "__main__":
     parser.add_argument("--checks", action="store_true")
     parser.add_argument("--redraw-curves", metavar="PREFIX",
                         help="redraw media/<PREFIX>curves.png from results/<PREFIX>curves.csv and stop")
-    parser.add_argument("--architecture", choices=(CNN, FINETUNED_RESNET), default=CNN)
+    parser.add_argument("--architecture", choices=(CNN, *RESNET_ARCHITECTURES), default=CNN)
     parser.add_argument("--attempt", type=int, choices=(1, 2), default=2)
     parser.add_argument("--eval-batch", type=int, default=None,
                         help=f"pairs per evaluation pass; scores can differ in rounding "
-                             f"(default {EVAL_BATCH} for the CNN, {RESNET_EVAL_BATCH} for the ResNet)")
+                             f"(default {EVAL_BATCH} for the CNN, {RESNET_EVAL_BATCH} for the ResNets)")
     parser.add_argument("--seed", type=int, default=SEED,
                         help="training seed; the checks always use SEED")
     args = parser.parse_args()
@@ -332,9 +378,9 @@ if __name__ == "__main__":
         sys.exit()
     if args.checks and args.seed != SEED:
         parser.error("--seed applies to the training, not to the checks")
-    if args.architecture == FINETUNED_RESNET and args.attempt != 2:
+    if args.architecture != CNN and args.attempt != 2:
         parser.error("--attempt applies to the CNN only")
-    default_batch = RESNET_EVAL_BATCH if args.architecture == FINETUNED_RESNET else EVAL_BATCH
+    default_batch = RESNET_EVAL_BATCH if args.architecture in RESNET_ARCHITECTURES else EVAL_BATCH
     cnn_run = CnnRun(attempt=args.attempt, platform=choose_device().type,
                      eval_batch=args.eval_batch or default_batch, seed=args.seed,
                      architecture=args.architecture)

@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from src.config import finetuned_resnet_checkpoint, finetuned_resnet_prefix, siamese_prefix
+from src.config import (finetuned_resnet_checkpoint, finetuned_resnet_prefix, siamese_prefix,
+                        two_stage_resnet_checkpoint, two_stage_resnet_prefix)
 from src.data.pairs import POSITIVE, RANDOM, SKILLED, all_training_pairs
 from src.data.splits import hold_out_signers, load_split, restrict_to_signers
 from src.evaluation.bootstrap import NOT_SIGNIFICANT, outcome
@@ -16,10 +17,12 @@ from src.evaluation.run_files import CONDITIONS, check_metrics
 from src.experiments.platform_comparison import (PLATFORMS, SCORE_COLUMNS, VALIDATION_MODELS, compare_scores,
                                                  score_agreement, seed_spread)
 from src.experiments import finetuned_resnet_seeds as resnet_seeds
-from src.models.siamese import (FINETUNED_RESNET, FROZEN_RESNET_MODULES, FinetunedResNet, GlobalAvgPool,
-                                SiameseNet, load_checkpoint, n_parameters, save_checkpoint)
-from src.training.siamese import (LEARNING_RATE, PRETRAINED_LEARNING_RATE, TrainingSetup, augment,
-                                  configure_precision)
+from src.models.siamese import (FINETUNED_RESNET, FROZEN_RESNET_MODULES, RESNET_MODULES, TWO_STAGE_RESNET,
+                                FinetunedResNet, GlobalAvgPool, SiameseNet, load_checkpoint, n_parameters,
+                                save_checkpoint)
+from src.training.siamese import (GENTLE_FINETUNING, HEAD_ONLY, LEARNING_RATE, PRETRAINED_LEARNING_RATE,
+                                  TrainingSetup, augment, configure_precision, epochs_improving_on,
+                                  train_epoch)
 
 
 class TestSiameseNet(unittest.TestCase):
@@ -163,6 +166,78 @@ class TestFinetunedResNet(unittest.TestCase):
         self.assertEqual(finetuned_resnet_prefix("cuda", 1042), "finetuned-resnet-cuda-seed1042-")
         self.assertEqual(finetuned_resnet_checkpoint("cuda", 2042).name, "finetuned_resnet_cuda_seed2042.pt")
         self.assertEqual(finetuned_resnet_checkpoint("mps").name, "finetuned_resnet.pt")
+
+
+class TestTwoStageResNet(unittest.TestCase):
+    """The two stages on the same network, with random weights."""
+
+    def setUp(self):
+        torch.manual_seed(0)
+        self.net = FinetunedResNet(pretrained=False)
+
+    def setup(self, stage):
+        return TrainingSetup(architecture=TWO_STAGE_RESNET, stage=stage)
+
+    def test_head_stage_trains_the_head_only(self):
+        groups = self.setup(HEAD_ONLY).new_optimizer(self.net).param_groups
+        self.assertEqual([g["lr"] for g in groups], [LEARNING_RATE])
+        self.assertEqual(sum(p.numel() for p in groups[0]["params"]), 263_169)
+        self.assertEqual(n_parameters(self.net.branch, trainable_only=True), 0)
+        self.net.train()
+        self.assertTrue(all(not getattr(self.net.branch.net, name).training for name in RESNET_MODULES))
+        self.assertTrue(self.net.head.training)
+
+    def test_gentle_finetuning_after_the_head(self):
+        self.setup(HEAD_ONLY).new_optimizer(self.net)
+        groups = self.setup(GENTLE_FINETUNING).new_optimizer(self.net).param_groups
+        self.assertEqual([g["lr"] for g in groups], [PRETRAINED_LEARNING_RATE / 10, LEARNING_RATE / 10])
+        self.assertEqual([sum(p.numel() for p in g["params"]) for g in groups], [11_019_008, 263_169])
+        self.net.train()
+        frozen = [getattr(self.net.branch.net, name) for name in FROZEN_RESNET_MODULES]
+        self.assertTrue(all(not module.training for module in frozen))
+        self.assertTrue(self.net.branch.net.layer2.training)
+
+    def test_head_stage_leaves_the_branch_unchanged(self):
+        images = (torch.rand(8, 64, 128, generator=torch.Generator().manual_seed(3)) > 0.9).to(torch.uint8)
+        left, right = np.array([0, 1, 2, 3]), np.array([4, 5, 6, 7])
+        labels = np.array([1.0, 0.0, 1.0, 0.0], dtype=np.float32)
+        branch_before = {k: v.clone() for k, v in self.net.branch.state_dict().items()}
+        head_before = [p.clone() for p in self.net.head.parameters()]
+        optimizer = self.setup(HEAD_ONLY).new_optimizer(self.net)
+        for _ in range(3):
+            train_epoch(self.net, optimizer, images, left, right, labels, torch.Generator().manual_seed(0))
+        for key, value in self.net.branch.state_dict().items():
+            self.assertTrue(torch.equal(value, branch_before[key]), key)   # BatchNorm statistics included
+        self.assertFalse(all(torch.equal(p, q) for p, q in zip(self.net.head.parameters(), head_before)))
+
+    def test_finetuning_epochs_can_be_zero(self):
+        rows = [{"epoch": 1, "loss_selection": 0.8}, {"epoch": 2, "loss_selection": 0.7},
+                {"epoch": 3, "loss_selection": 0.9}]
+        self.assertEqual(epochs_improving_on(rows, 0.75), 2)
+        self.assertEqual(epochs_improving_on(rows, 0.6), 0)
+        self.assertEqual(epochs_improving_on(rows, 0.7), 0)    # a tie does not improve
+
+    def test_checkpoint_and_file_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "two_stage.pt"
+            save_checkpoint(path, self.net, 5, 42, True, [8, 27], TWO_STAGE_RESNET,
+                            {"head_epochs": 3, "finetune_epochs": 2})
+            loaded, info = load_checkpoint(path)
+        self.assertIsInstance(loaded, FinetunedResNet)
+        self.assertEqual((info["architecture"], info["head_epochs"], info["finetune_epochs"]),
+                         (TWO_STAGE_RESNET, 3, 2))
+        self.assertEqual(two_stage_resnet_prefix("mps"), "two-stage-resnet-")
+        self.assertEqual(two_stage_resnet_prefix("cuda", 1042), "two-stage-resnet-cuda-seed1042-")
+        self.assertEqual(two_stage_resnet_checkpoint("cuda", 2042).name, "two_stage_resnet_cuda_seed2042.pt")
+
+    def test_no_tf32(self):
+        saved = torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32
+        try:
+            torch.backends.cudnn.allow_tf32 = torch.backends.cuda.matmul.allow_tf32 = True
+            configure_precision(TWO_STAGE_RESNET)
+            self.assertFalse(torch.backends.cudnn.allow_tf32 or torch.backends.cuda.matmul.allow_tf32)
+        finally:
+            torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = saved
 
 
 class TestAugmentation(unittest.TestCase):

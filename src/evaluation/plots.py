@@ -71,10 +71,10 @@ def plot_importance(permutation: dict[str, list[dict]], forest, names, path: Pat
     plt.close(fig)
 
 
-def _curve(axis, rows: list[dict], key: str, label: str) -> None:
+def _curve(axis, rows: list[dict], key: str, label: str, offset: int = 0) -> None:
     # a run of one epoch is one point: without a marker its line would not show,
     # and the automatic ticks would be fractions of an epoch
-    epochs = [r["epoch"] for r in rows]
+    epochs = [r["epoch"] + offset for r in rows]
     axis.plot(epochs, [r[key] for r in rows], label=label, marker="o" if len(rows) == 1 else None)
     if len(rows) == 1:
         axis.set_xticks(epochs)
@@ -98,6 +98,38 @@ def plot_training_curves(rows: list[dict], chosen_epoch: int, path: Path) -> Non
         axis.set_ylabel("BCE per coppia")
         axis.legend()
         axis.grid(alpha=.3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    print(f"wrote {path}")
+
+
+def plot_two_stage_curves(rows: list[dict], head_epochs: int, finetune_epochs: int, path: Path) -> None:
+    """Loss per epoch of the two-stage ResNet; the fine-tuning starts after the chosen head epochs."""
+    from matplotlib.ticker import MaxNLocator
+    plt = _pyplot()
+    runs = {label: [r for r in rows if r["run"] == label]
+            for label in ("A1 selection, head", "A2 selection, fine-tuning", "B1 final, head",
+                          "B2 final, fine-tuning")}
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+    for axis, (head, finetune), (selection_key, selection_label), signers in (
+            (ax[0], ("A1 selection, head", "A2 selection, fine-tuning"),
+             ("loss_selection", "selezione (7 firmatari di training)"), 26),
+            (ax[1], ("B1 final, head", "B2 final, fine-tuning"),
+             ("loss_validation", "validation (solo curva)"), 33)):
+        for label, offset, stage in ((head, 0, "testa"), (finetune, head_epochs, "fine-tuning")):
+            if runs[label]:
+                _curve(axis, runs[label], "loss_training", f"training ({signers} firmatari), {stage}", offset)
+                _curve(axis, runs[label], selection_key, f"{selection_label}, {stage}", offset)
+        axis.axvline(head_epochs, ls="--", c="grey", lw=1)
+        if finetune_epochs:
+            axis.axvline(head_epochs + finetune_epochs, ls=":", c="grey", lw=1)
+        axis.xaxis.set_major_locator(MaxNLocator(integer=True))
+        axis.set_xlabel("epoca")
+        axis.set_ylabel("BCE per coppia")
+        axis.legend(fontsize=7)
+        axis.grid(alpha=.3)
+    ax[0].set_title(f"A. scelta: {head_epochs} epoche di testa, {finetune_epochs} di fine-tuning")
+    ax[1].set_title("B. addestramento finale")
     fig.tight_layout()
     fig.savefig(path, dpi=120)
     print(f"wrote {path}")

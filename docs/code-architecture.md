@@ -53,7 +53,7 @@ src/
     ├── hog_orientations.py         orientazioni vive di HOG (verifica di Fase 4)
     ├── hog_ablations.py            sfocatura di HOG e funzione di coppia (verifica di Fase 4)
     ├── resnet_comparison.py        HOG contro ResNet congelata (proposta 1)
-    ├── siamese_cnn.py              rete siamese (Fase 5) e ResNet-18 fine-tunata (decisione 20)
+    ├── siamese_cnn.py              rete siamese (Fase 5), ResNet-18 fine-tunata (decisione 20) e in due fasi
     ├── finetuned_resnet_seeds.py   la ResNet-18 fine-tunata sui tre seed (decisione 20)
     └── platform_comparison.py      la stessa rete su Mac e RTX 3070 (Fase 5)
 ```
@@ -245,6 +245,35 @@ Nel codice:
   la ResNet congelata non tornava. La CNN mantiene le impostazioni predefinite,
   con cui sono stati prodotti i suoi file. È la prima deviazione dal
   [protocollo](finetuned-resnet-protocol.md).
+
+**La ResNet in due fasi** (dal 2026-12-22), `--architecture two-stage-resnet`, è
+la stessa rete addestrata come dice il suo [protocollo](two-stage-resnet-protocol.md):
+prima la sola testa, poi il fine-tuning con learning rate dieci volte più bassi.
+Nel codice:
+
+- **Una fase è un `ResNetStage`**: i moduli che non imparano e i due learning
+  rate. `FINETUNING` è la v1, `HEAD_ONLY` congela tutto il ramo,
+  `GENTLE_FINETUNING` divide per dieci i learning rate della v1.
+  `TrainingSetup.new_optimizer` congela i moduli della fase
+  (`ResNetBranch.freeze`) e poi costruisce Adam; un gruppo senza parametri non
+  entra nell'ottimizzatore.
+- **`train_model` può continuare da una rete esistente** (`model=`), con un
+  ottimizzatore nuovo, e con `best=` l'arresto anticipato deve migliorare una
+  loss data: così la seconda fase parte dalla prima all'epoca scelta e deve
+  battere la sua loss di selezione, altrimenti dura zero epoche
+  (`epochs_improving_on`). Senza i due argomenti fa le stesse operazioni, nello
+  stesso ordine, di prima.
+- **Seed della seconda fase**: `seed + STAGE_SEED_OFFSET` (500) per coppie,
+  augmentation e dropout.
+- **Valutazione**: accanto al modello finale e alla rete prima
+  dell'addestramento, il modello alla fine della prima fase della corsa
+  finale (`head_model`), senza bootstrap. Le colonne dei punteggi sono
+  `resnet_*`, `head_*` e `initial_*`.
+- **Controlli in più**: il pilota fa un'epoca per fase (`two_stage_pilot`), e
+  `head_stage_check` verifica che un'epoca della prima fase lasci identici pesi,
+  statistiche delle BatchNorm ed embedding del ramo, e cambi la testa.
+- Le curve hanno una figura loro, `plot_two_stage_curves`: la seconda fase è
+  disegnata dopo le epoche scelte della prima.
 
 ## 4. Corrispondenza fra vecchi e nuovi nomi
 
