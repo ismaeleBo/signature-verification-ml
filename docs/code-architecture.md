@@ -131,7 +131,8 @@ Per ogni area, il vincolo che il codice rispetta e dove è motivato per esteso.
   per metà abili e per metà casuali. Validation e test: l'unità è la
   **decisione**, cioè una query con i riferimenti dell'identità dichiarata; le
   negative casuali sono campionate in numero pari alle abili.
-- `leaky_pairs` costruisce di proposito lo split sbagliato, per l'esperimento E1.
+- `leaky_pairs` costruisce di proposito lo split sbagliato, per l'esperimento E1, che poi
+  non si è fatto (decisione del 2026-12-23); lo usa il notebook 02.
 
 ### Feature esplicite (`features/`)
 
@@ -585,7 +586,7 @@ Niente di questo è stato eliminato. Per ciascuno: chi lo usa e che valore ha pe
 | `classic_models --hog full` e i file `phase4-full-hog-*` (4 CSV, 1 figura, 4 modelli locali) | notebook 03 (confronto delle grid search), [`phase4-svm.md`](../results/phase4-svm.md), risultati consolidati | alto: è il primo tentativo che motiva la PCA di HOG, cioè il percorso | tenere |
 | `siamese_cnn --attempt 1` e i file `phase5-attempt1-*` | [`phase5-cnn.md`](../results/phase5-cnn.md), confronto fra piattaforme | alto: è la prova del difetto delle ReLU morte e della correzione | tenere |
 | `platform_comparison` e i file `phase5-cuda-*` (16 file) | [`platform-comparison.md`](../results/platform-comparison.md) | medio: mostra la variabilità dovuta alla macchina | tenere |
-| `data.pairs.leaky_pairs` | solo il notebook 02, per ora | alto in futuro: serve all'esperimento E1 della Fase 6 | tenere |
+| `data.pairs.leaky_pairs` | solo il notebook 02 | medio: mostra che lo split sbagliato condivide immagini; l'esperimento E1 della Fase 6 non si fa (2026-12-23) | tenere |
 | aggregazioni `min` e `median` | `min` solo dalla baseline della Fase 3; `median` da nessuno | basso; `median` potrebbe servire all'esperimento E4 | tenere `min`; `median` da decidere |
 | opzione `--n-pairs` di `pipeline.count_pairs` | nessuno | nullo | eliminabile |
 | ramo locale `pr1-new` e remoto `pr1/revisione` | nessuno: residui della pull request #1, già unita | nullo | eliminabili |

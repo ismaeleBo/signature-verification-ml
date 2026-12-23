@@ -62,8 +62,10 @@ La conseguenza pratica è la più importante del progetto:
 | **Archivio di registrazione** | contenere le 5 firme di riferimento delle persone da verificare | chiunque, anche mai visto in addestramento |
 
 Sono due cose distinte. Il sistema funziona su **identità che non stanno nel dataset di
-addestramento**: è esattamente ciò che misura l'esperimento E3 della Fase 6 (firmatari
-visti contro non visti) e che la Fase 7 dimostra sulle firme del gruppo.
+addestramento**: per lo split per firmatario, ogni numero di validation e di test è già
+misurato su persone mai viste, e la Fase 7 lo dimostra sulle firme del gruppo.
+L'esperimento E3 della Fase 6, firmatari visti contro non visti, è stato tolto il
+2026-12-23.
 
 Un classificatore a 55 classi, cioè "una classe per firmatario", non avrebbe questa
 proprietà: aggiungere una persona vorrebbe dire aggiungere una classe e riaddestrare.
@@ -152,6 +154,7 @@ con i numeri.
 | 18 | La CNN si addestra su **due piattaforme in parallelo**, il Mac (MPS) e una RTX 3070 (CUDA), **con lo stesso codice**, e le due strade si confrontano | la 3070 è circa tre volte più veloce; tenere anche il Mac permette di misurare quanto si spostano i numeri cambiando solo la macchina. Funzioni diverse per piattaforma renderebbero impossibile attribuire una differenza; ogni numero della CNN dichiara la macchina | `results/phase5-cnn.md` |
 | 19 | Le reti, la CNN da zero e la ResNet-18 fine-tunata, vedono **solo la maschera binaria**, ed entrambe vanno al test. Il confronto a parità d'informazione si fa con una **Random Forest senza le due colonne di pressione**, che vede tutto ciò che si calcola dalla maschera. La Random Forest su entrambi i blocchi resta il modello principale | la Random Forest riceve anche due colonne di pressione calcolate sul grigio, la CNN no: il confronto CNN–RF cambiava insieme modello e informazione. Dare quelle colonne alla rete creerebbe un ibrido che mescola due domande e porta dentro la rete il dubbio sulla sessione di scansione. Su validation, a parità d'informazione, la CNN e la Random Forest sono vicine in combinata (EER 0,114 e 0,109): osservato, non testato. *Decisa il 2026-12-17, corretta il 2026-12-18*: la prima versione indicava come controllo la SVM e una Random Forest sul solo blocco forma, che vedono meno della CNN, perché quattro delle sei colonne del secondo blocco si calcolano dalla maschera | `results/phase5-cnn.md`, *Limiti*; `results/phase4-svm.md` |
 | 20 | Si addestra una **ResNet-18 pre-addestrata su ImageNet e fine-tunata** sulle coppie di training, come rete siamese completa, senza SVM o Random Forest sopra, solo su CEDAR. È l'ultimo modello prima di aprire il test, con il protocollo fissato prima di addestrarla, in [`finetuned-resnet-protocol.md`](finetuned-resnet-protocol.md) (approvato il 2026-12-21) | risponde alla domanda lasciata dalla Fase 5: la CNN perde perché 33 firmatari non bastano a imparare le feature da zero? Una SVM o RF addestrata sulle feature della rete, sulle stesse coppie su cui la rete ha imparato, imparerebbe da feature ottimistiche; altri dataset renderebbero il confronto con la Random Forest non alla pari. *Decisa il 2026-12-17* | §5, proposta 2 |
+| 21 | **Il test si apre con i modelli che esistono, e da qui non si addestra più niente.** Al test vanno dieci righe fissate prima, con la soglia scelta su validation e quattro confronti primari; E1 ed E3 non si fanno, E5 si limita ai due metodi senza apprendimento, E4 misura quanto aiutano più firme registrate. Protocollo in [`phase6-test-protocol.md`](phase6-test-protocol.md), approvato il 2026-12-23 | riaddestrare su training e validation insieme toglierebbe una soglia scelta su firmatari nuovi; la differenza fra un modello con e senza leakage non è una domanda che ci interessa. *Decisa il 2026-12-23* | piano, Fase 6 |
 
 ### Una sola eccezione alla regola del test set
 
@@ -174,7 +177,7 @@ rimisura i comparatori senza apprendimento su validation.
 | 3 — Baseline a soglia | **fatta**, su test | 2026-11-25 | [`phase3-baseline.md`](../results/phase3-baseline.md) + [`phase3-shape-diagnostics.md`](../results/phase3-shape-diagnostics.md) |
 | 4 — Feature esplicite, SVM, Random Forest | **fatta**, su validation | 2026-11-27, rieseguita 2026-12-04 | [`phase4-svm.md`](../results/phase4-svm.md) |
 | 5 — CNN a due rami | **fatta**, su validation | 2026-12-05 | [`phase5-cnn.md`](../results/phase5-cnn.md), [`04-cnn.ipynb`](../notebooks/04-cnn.ipynb) |
-| 6 — Esperimenti di metodo (apre il test) | da fare | — | piano, Fase 6 |
+| 6 — Apertura del test ed esperimenti di metodo | protocollo approvato, test ancora chiuso | — | [`phase6-test-protocol.md`](phase6-test-protocol.md), piano Fase 6 |
 | 7 — Acquisizione delle firme del gruppo | da fare | — | piano, Fase 7 |
 | 8 — Demo con interfaccia grafica | da fare | — | piano, Fase 8 |
 | 9 — Relazione | da fare | — | piano, Fase 9 |

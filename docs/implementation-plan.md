@@ -195,6 +195,15 @@ Classificatori sulla stessa rappresentazione, per avere un confronto a parità d
 > dal seed. **Da qui la CNN gira su due piattaforme in parallelo**, il Mac e una RTX 3070,
 > con lo stesso codice; `src/experiments/platform_comparison.py` misura quanto si spostano i numeri
 > cambiando solo la macchina (decisione 18 del contesto).
+>
+> **Aggiornamento del 2026-12-23.** Dal 2026-12-18 la CNN ha tre seed di addestramento per
+> macchina: cambiare seed sposta i numeri quanto cambiare macchina
+> ([`../results/platform-comparison.md`](../results/platform-comparison.md)). Dal 2026-12-21
+> al 2026-12-22 si sono addestrate due ResNet-18 pre-addestrate e fine-tunate (decisione
+> 20): la v1 e una variante esplorativa in due fasi, tre seed ciascuna sulla 3070. Su
+> validation, ciascuna è peggiore della stessa ResNet usata senza addestrarla, con il coseno,
+> in 23 confronti su 24 ([`../results/finetuned-resnet.md`](../results/finetuned-resnet.md)).
+> Con questo la Fase 5 è chiusa: nessun altro modello prima del test.
 
 **Cosa si fa**
 
@@ -252,55 +261,149 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 
 ---
 
-## Fase 6 — Esperimenti di metodo
+## Fase 6 — Apertura del test ed esperimenti di metodo
 
-**Questa è la fase che determina il voto.** Tre modelli addestrati valgono meno di un modello analizzato bene. È anche il momento, e l'unico, in cui **si apre il test set**.
+> **Stato: protocollo approvato il 2026-12-23. Il test è ancora chiuso.**
+>
+> - Le regole esatte (modelli, soglie, confronti, disegno degli esperimenti) sono in
+>   [`phase6-test-protocol.md`](phase6-test-protocol.md). Questa sezione dice che cosa si fa
+>   e perché. Dove i due documenti non coincidono, vale il protocollo.
+> - Sezione riscritta il 2026-12-23. La versione iniziale era scritta prima delle Fasi 4 e
+>   5: prevedeva tre modelli, E1 nella forma ingenua ed E3 separato.
+> - **Da qui non si addestra più niente** (decisione del 2026-12-23): al test vanno i
+>   modelli che esistono, e gli esperimenti usano solo quelli o metodi che non imparano.
 
-| # | Esperimento | Cosa mostra | Costo |
+**Questa è la fase che determina il voto**, ed è l'unica in cui si apre il test.
+
+Fin qui ogni scelta è stata fatta su validation: quale modello, quale aggregazione, quante
+epoche. Il test è l'esame finale: si guarda una volta sola, con tutto già deciso, e il
+risultato si riporta com'è. Se cambiassimo qualcosa dopo averlo visto, il test diventerebbe
+un secondo validation, e nessun numero finale sarebbe più una stima onesta.
+
+### Che cosa è cambiato rispetto alla versione iniziale
+
+| Nel piano iniziale | Oggi | Perché |
+|---|---|---|
+| Tre modelli: baseline, SVM, CNN | Dieci righe in quattro famiglie, con la Random Forest come modello principale | Fase 4: la Random Forest è la migliore su validation. Decisione 19: serve un controllo alla pari con le reti. Decisione 20: le ResNet |
+| Una rete, un addestramento | Ogni rete con tre seed, riportata con media e deviazione standard. Nella tabella principale le reti sono quelle della 3070 | Fase 5: cambiare seed sposta l'EER di qualche punto. Solo sulla 3070 tutte le reti hanno tre seed |
+| E1, il leakage sul test | Non si fa | Richiederebbe modelli nuovi, e la differenza fra un modello con e senza leakage non è una domanda che ci interessa. Resta il confronto controllato della Fase 4 sui fold ([`consolidated-results.md`](../results/consolidated-results.md) §7) |
+| E3, firmatari visti contro non visti | Non si fa | È la stessa domanda di E1 |
+| E5 su tutti i modelli, riaddestrati | Solo sui due metodi senza apprendimento | Da qui non si addestra più niente. Per i modelli che imparano restano il bootstrap sui firmatari e, per le reti, i tre seed |
+| E6 da fare | Fatto in Fase 1 | — |
+| Il test aperto solo qui | Già aperto una volta, in Fase 3, per i metodi senza apprendimento | Era la regola di allora. Si dichiara fra i limiti |
+
+### I passi, in ordine
+
+**Passo 1 — Fissare tutto prima di guardare.** Il protocollo elenca:
+- i modelli che vanno al test;
+- la soglia di ciascuno;
+- i confronti che contano;
+- il disegno degli esperimenti.
+
+Si approva e si committa prima di scrivere il codice dell'apertura.
+
+**Passo 2 — Lo script dell'apertura, con un controllo di sicurezza.** Prima di leggere il
+test, lo script ricalcola i punteggi di validation di ogni modello salvato e li confronta
+con quelli pubblicati. Se non coincidono, il modello caricato non è quello che abbiamo
+studiato, e lo script si ferma senza toccare il test.
+
+**Passo 3 — I controlli sulle due macchine**, solo su validation:
+- sul Mac, i modelli classici e la CNN del Mac;
+- sulla 3070, le reti.
+
+**Passo 4 — L'apertura.** Ogni modello dà un punteggio a ciascuna delle 737 decisioni di
+test, e la soglia è quella scelta su validation. Si riportano:
+- EER e AUC, che non dipendono dalla soglia;
+- alla soglia scelta: FAR, FRR, accuratezza, precisione, richiamo, F1 e matrice di
+  confusione;
+- tutto nelle quattro condizioni: combinata, pulita, abili e densità appaiata. Le
+  condizioni coprono E2 ed E7;
+- accanto a ogni riga, la riga di validation dello stesso modello;
+- il bootstrap sui firmatari per i quattro confronti primari del protocollo.
+
+Nella stessa esecuzione si misura E4.
+
+**Passo 5 — E5, tre split.** Sul Mac, con i due metodi senza apprendimento: il coseno di
+HOG e quello della ResNet pre-addestrata. Su due split nuovi si sceglie la soglia sulla loro
+validation e si misura sul loro test. Dice quanto si sposta lo stesso metodo cambiando solo
+le persone finite nel test.
+
+**Passo 6 — Errori, figure e documento**, cioè:
+- la selezione degli errori, con la regola fissata nel protocollo;
+- le curve FAR/FRR e ROC;
+- `results/phase6-test.md`;
+- la tabella su test in `consolidated-results.md`.
+
+**Se il tempo stringe**, l'ordine di priorità è:
+1. l'apertura (passo 4 senza E4);
+2. E5;
+3. E4.
+
+Il livello *minimale* del piano chiedeva anche E1: l'abbiamo tolto il 2026-12-23.
+
+### Gli esperimenti, in breve
+
+| # | Domanda | Come | Dove |
 |---|---|---|---|
-| E1 | Split per firmatario **contro** split casuale sulle coppie, stesso modello, **a parità di insieme valutato** | Quanto il leakage gonfia la stima. È l'esperimento più importante del progetto, ma va disegnato controllato: vedi il riquadro sotto | 1 mezza giornata |
-| E2 | Valutazione separata su negative **casuali** e negative **abili** | Che il problema facile e quello difficile sono due problemi, come in letteratura | incluso in Fase 1–2 |
-| E3 | Firmatari **visti** contro **non visti**, stesso modello addestrato | La misura diretta della generalizzazione writer-independent, sui vostri dati | 1 mezza giornata |
-| E4 | Prestazioni al variare del numero di **riferimenti** registrati (1, 3, 5, 10) e della regola di aggregazione (media, massimo, minimo) | Che il sistema ha un costo di registrazione e qual è | 1 mezza giornata |
-| E5 | Ripetizione con **3 seed di split diversi**, media e dispersione | Che due modelli distanti due punti percentuali non sono distinguibili su 11 firmatari di test | 1 mezza giornata |
-| E7 | Riportare per ogni modello la **condizione pulita** (positive contro negative casuali, dove entrambe le immagini vengono da dicembre 2003) accanto a quella contaminata, e l'**EER a densità appaiata** | La prima è l'unica condizione in cui i numeri sono interpretabili senza riserve sull'artefatto di sessione; la seconda dice se il modello si appoggia alla quantità di inchiostro | già nel codice |
-| E6 ✅ | *Già eseguito in Fase 1.* Classificatore sulle **sole statistiche globali di intensità** (media, deviazione standard, livelli distinti, densità di inchiostro), senza nessuna informazione di forma | Misura la dimensione dell'artefatto di sessione: se separa le classi meglio del caso, quanto del risultato non viene dalla scrittura. **Misurato**: originali 1,000 — la sola media dei pixel ne dà 0,973, rigenerabile da `src.experiments.acquisition_artifact` insieme agli altri quattro sottoinsiemi — preprocessate grigie 0,729, binarizzate 0,501 (il caso). Da ripetere sui modelli veri | fatto |
+| E2 | Le falsificazioni abili e le firme di altre persone sono lo stesso problema? | Le condizioni abili e pulita | test, nell'apertura |
+| E4 | Il sistema registra 5 firme per persona: quanto migliorerebbe con più firme, e quanto perderebbe con meno? Conta la regola con cui si combinano i confronti? | 1, 3, 5, 7 o 10 riferimenti, con media, massimo e minimo; solo EER e AUC; bootstrap della differenza fra 7 o 10 e 5; non si sceglie niente | test, nell'apertura |
+| E5 | Quanto dipendono i numeri da chi è finito per caso nel test? | Due split nuovi, solo con i due metodi senza apprendimento: soglia sulla loro validation, misura sul loro test | i due test nuovi, Mac |
+| E7 | Il modello si appoggia alla sessione di scansione o alla quantità d'inchiostro? | Le condizioni pulita e a densità appaiata | test, nell'apertura |
 
-> **E1 va disegnato controllato, altrimenti non misura il leakage.** La versione
-> ingenua — confrontare il k-fold sulle coppie con quello sui firmatari e leggere il
-> divario come leakage — è stata fatta in Fase 4 ed è **sbagliata**: i due protocolli
-> valutano insiemi di composizione diversa. Nella parte valutata le negative casuali, che
-> sono il caso facile, pesano il 14,4% nei fold per firmatario e il 50,0% nel k-fold sulle
-> coppie, quindi 3,5 volte tanto; e l'addestramento differisce di 1,05×. Misure in
-> [`../results/phase4-protocol-composition.csv`](../results/phase4-protocol-composition.csv),
-> spiegazione in [`../results/consolidated-results.md`](../results/consolidated-results.md) §7.
+> **Che cosa resta sul leakage, senza E1.** Lo split per firmatario è verificato dalle
+> asserzioni della Fase 2. In Fase 4 il confronto è stato fatto due volte, sui fold della
+> cross validation:
+> - **la versione ingenua è sbagliata**: confronta il k-fold sulle coppie con quello sui
+>   firmatari e legge il divario come leakage, ma i due protocolli valutano insiemi di
+>   composizione diversa. Nella parte valutata, le negative casuali (il caso facile) pesano
+>   il 14,4% nei fold per firmatario e il 50,0% nel k-fold sulle coppie
+>   ([`../results/phase4-protocol-composition.csv`](../results/phase4-protocol-composition.csv));
+> - **la versione controllata** ha dato un effetto piccolo: +0,0072 di AUC in combinata, con
+>   t appaiato 2,17 su 4 gradi di libertà; sulle sole abili t 1,86, che non esclude lo zero
+>   ([`../results/phase4-controlled-cv.csv`](../results/phase4-controlled-cv.csv)).
 >
-> Il disegno corretto tiene **identiche le decisioni valutate** nei due protocolli e
-> pareggia la composizione dell'addestramento per tipo di negativa, così l'unica
-> differenza resta la sovrapposizione di immagini e firmatari. Vale sia qui, sullo split
-> principale, sia un livello più in basso nella cross validation.
->
-> **Quanto è venuto in Fase 4**, un livello sotto, sui fold della cross validation:
-> differenza media di AUC **+0,0072** con deviazione standard fra fold di 0,0074, quattro
-> fold su cinque concordi, t appaiato 2,17 su 4 gradi di libertà; sulle sole falsificazioni
-> abili 1,86, che **non esclude lo zero**. Dati in
-> [`../results/phase4-controlled-cv.csv`](../results/phase4-controlled-cv.csv). Due
-> conseguenze per E1: il numero atteso è **piccolo**, e cinque ripetizioni non bastano —
-> va previsto o un numero maggiore di split o la dichiarazione esplicita che l'effetto non
-> è distinguibile da zero con la potenza che abbiamo. E1 della Fase 6 riguarda comunque le
-> decisioni per query sullo split principale, non le coppie dei fold.
+> In relazione si cita questo, con il suo limite: è misurato sui fold, non sul test.
 
-**Metriche.** Le standard come principali — accuracy, precision, recall, F1, matrice di confusione — più una sezione dedicata a **FAR, FRR ed EER** con la curva al variare della soglia. Qui la formulazione a coppie paga: c'è **un solo parametro operativo**, quindi l'EER è ben definito senza congelare niente di arbitrario, e i numeri sono confrontabili con la letteratura su CEDAR. Mezza pagina di relazione spiega cosa sono e perché in questo dominio accettare una falsificazione costa più che rifiutare una firma vera.
+### Metriche e unità di decisione
 
-**L'unità di decisione è la query, non la coppia.** Una decisione su una firma aggrega i punteggi contro i riferimenti registrati di quel firmatario. Si riportano le metriche per query — 209 autentiche e 264 falsificazioni abili, sul test — ed eventualmente quelle per coppia in appendice.
+**Metriche.** Le principali sono quelle standard: accuracy, precision, recall, F1 e matrice
+di confusione. Una sezione è dedicata a FAR, FRR ed EER, con la curva al variare della
+soglia. Qui la formulazione a coppie paga: c'è **un solo parametro operativo**, quindi
+l'EER è ben definito senza congelare niente di arbitrario, e i numeri sono confrontabili
+con la letteratura su CEDAR. Mezza pagina di relazione spiega che cosa sono e perché in
+questo dominio accettare una falsificazione costa più che rifiutare una firma vera.
 
-**Una regola, scritta e rispettata**: il test set si apre in questa fase, una volta. Ogni soglia, ogni iperparametro, ogni confronto fra architetture si decide su validation. Riaprire il test per "provare una cosa" trasforma il test in un secondo validation e invalida i numeri finali.
+**La soglia.** Ogni modello, e ogni seed di una rete, ha la soglia che su validation rende
+minimo (FAR + FRR) / 2. Si applica invariata a tutte le condizioni del test, perché un
+sistema reale non sa se ha davanti una falsificazione abile o una firma di un'altra persona.
+I modelli **non** si riaddestrano su training più validation: la soglia verrebbe da
+firmatari già visti.
 
-**Deliverable**: `notebooks/05-esperimenti.ipynb` · tabella di confronto completa in `results/` · curve FAR/FRR, ROC, matrici di confusione in `media/` · una selezione commentata di errori: firme autentiche rifiutate e falsificazioni accettate, con l'immagine accanto
+**L'unità di decisione è la query, non la coppia.** Una decisione su una firma aggrega i
+punteggi contro i riferimenti registrati di quel firmatario. Si riportano le metriche per
+query: 737 decisioni sul test, cioè 209 autentiche, 264 falsificazioni abili e 264 firme di
+altri firmatari. Le metriche per coppia, se servono, vanno in appendice.
 
-**Fatta quando**: la tabella è completa, ogni numero è riproducibile, e il gruppo sa spiegare a voce perché E1 dà il divario che dà — **e quali effetti quel divario mescola** se l'esperimento non è controllato.
+**Deliverable** (il notebook `05-esperimenti` del piano iniziale non serve più: i risultati
+escono dagli script, come nelle Fasi 4 e 5):
+- lo script `src/experiments/test_evaluation.py`, più quello di E5;
+- i CSV in `results/`;
+- `results/phase6-test.md`;
+- le curve FAR/FRR e ROC e le matrici di confusione in `media/`;
+- la selezione commentata degli errori, con l'immagine accanto.
 
-**Stima**: 5 mezze giornate.
+**Fatta quando** valgono tutte e quattro le condizioni:
+- la tabella su test è completa;
+- ogni numero è riproducibile con un comando;
+- le deviazioni dal protocollo sono scritte;
+- il gruppo sa spiegare a voce che cosa dicono i quattro confronti, e che cosa non possono
+  dire con 11 firmatari.
+
+**Stima**: circa 5 mezze giornate:
+- codice e controlli: 2;
+- apertura ed E4: 1;
+- E5: 1;
+- errori, figure e documento: 1.
 
 ---
 
@@ -372,7 +475,7 @@ Massimo **5000–6000 parole**, in `docs/report.md` oppure `docs/report.pdf`, co
 | Dataset — acquisizione | Fase 7 |
 | Dataset — preprocessing | Fase 1, con la figura prima/dopo |
 | Metodologia | Fasi 3, 4, 5: feature, `\|f_a − f_b\|`, architetture, iperparametri, grid search |
-| Esperimenti | Fase 6 per intero, E1 in evidenza |
+| Esperimenti | Fase 6 per intero, più il confronto controllato della Fase 4 sul leakage |
 | Demo | Fase 8 |
 | Conclusioni | Fase 6 più i limiti noti: pochi firmatari, varianza, scrittura latina |
 | Appendici | metriche per coppia, griglie complete di grid search, ablation estese |
@@ -411,11 +514,11 @@ In due persone, C si distribuisce fra A e B e la Fase 8 slitta dopo la Fase 6.
 
 ## Tre livelli di ambizione
 
-**Minimale** — Fasi 0, 1, 2, 3, 4, 7, 8, 9, più E1, E2 ed E5 della Fase 6. Nessuna rete neurale. CEDAR, coppie, split per firmatario, baseline a soglia e SVM con grid search, metriche complete con FAR/FRR/EER, l'esperimento sul leakage, le firme del gruppo, la demo, la relazione. **È già un progetto completo e difendibile**, e tocca SVM, kernel, regolarizzazione, k-fold, grid search e bias-variance, cioè il cuore del programma.
+**Minimale** — Fasi 0, 1, 2, 3, 4, 7, 8, 9, più E1, E2 ed E5 della Fase 6 (E1 tolto ed E5 ridotto il 2026-12-23: vedi la Fase 6). Nessuna rete neurale. CEDAR, coppie, split per firmatario, baseline a soglia e SVM con grid search, metriche complete con FAR/FRR/EER, l'esperimento sul leakage, le firme del gruppo, la demo, la relazione. **È già un progetto completo e difendibile**, e tocca SVM, kernel, regolarizzazione, k-fold, grid search e bias-variance, cioè il cuore del programma.
 
-**Raccomandato** — tutto il minimale più la Fase 5 e gli esperimenti E3 ed E4. Tre modelli in tabella, la CNN confrontata con una baseline che per costruzione non può barare, la generalizzazione misurata, il costo di registrazione quantificato.
+**Raccomandato** — tutto il minimale più la Fase 5 e gli esperimenti E3 ed E4 (E3 tolto il 2026-12-23: vedi la Fase 6). Tre modelli in tabella, la CNN confrontata con una baseline che per costruzione non può barare, la generalizzazione misurata, il costo di registrazione quantificato.
 
-**Estensioni, solo se c'è tempo dopo che la relazione è scritta** — un terzo insieme di test su un dataset diverso (BHSig260) per misurare il transfer fra scritture; un ResNet-18 pre-addestrato e congelato come estrattore di feature al posto del ramo scritto a mano, nello stile dell'Appendice A delle dispense; una mappa di salienza che mostri *dove* la rete guarda quando rifiuta una firma. Nessuna di queste è necessaria, e nessuna vale quanto un'analisi fatta bene di ciò che c'è già.
+**Estensioni, solo se c'è tempo dopo che la relazione è scritta** — un terzo insieme di test su un dataset diverso (BHSig260) per misurare il transfer fra scritture; un ResNet-18 pre-addestrato e congelato come estrattore di feature al posto del ramo scritto a mano, nello stile dell'Appendice A delle dispense (*fatto*: [`../results/frozen-resnet.md`](../results/frozen-resnet.md), poi la ResNet fine-tunata della Fase 5); una mappa di salienza che mostri *dove* la rete guarda quando rifiuta una firma. Nessuna di queste è necessaria, e nessuna vale quanto un'analisi fatta bene di ciò che c'è già.
 
 ---
 
@@ -456,7 +559,7 @@ Da decidere dentro il gruppo:
 | **Finire il tempo sull'implementazione e non averne per l'analisi e la relazione**, che sono la parte valutata | Il livello minimale è progettato per essere consegnabile da solo. La Fase 9 parte alla Fase 0 |
 | **Leakage non rilevato** | Le asserzioni della Fase 2 restano nel codice consegnato |
 | **CEDAR diverso dalle aspettative** | Punto di decisione nella Fase 0, prima di investire in codice |
-| **Differenze fra modelli non significative** su 11 firmatari di test | E5: tre seed, media e dispersione. E dirlo in relazione, invece di presentare due punti percentuali come un risultato |
+| **Differenze fra modelli non significative** su 11 firmatari di test | Il bootstrap sui firmatari, i tre seed delle reti ed E5 sui metodi senza apprendimento. E dirlo in relazione, invece di presentare due punti percentuali come un risultato |
 | **Demo rotta il giorno della consegna** | Fase 8 appena esiste un checkpoint, non alla fine; prova su una seconda macchina |
 | **Preprocessing che distrugge i tratti sottili** | Controllo visivo obbligatorio nella Fase 1 |
 | **Training troppo lento su CPU** | Numero di coppie per epoca, risoluzione, Colab |

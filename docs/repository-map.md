@@ -28,6 +28,7 @@ relazione.
 │   ├── implementation-plan.md  le dieci fasi, cosa resta da fare
 │   ├── finetuned-resnet-protocol.md  la ResNet fine-tunata: scelte fissate prima di addestrare
 │   ├── two-stage-resnet-protocol.md  variante esplorativa: prima la sola testa, poi il fine-tuning con learning rate più bassi
+│   ├── phase6-test-protocol.md  apertura del test: modelli, soglie, confronti ed esperimenti, fissati prima
 │   ├── analysis-and-proposal.md     perché il progetto è impostato così
 │   └── report-template.md        il template fornito dal corso
 │
