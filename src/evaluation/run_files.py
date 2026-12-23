@@ -17,6 +17,15 @@ def chosen_epoch(curve: list[dict]) -> int:
     return int(min(selection, key=lambda r: float(r["loss_selection"]))["epoch"])
 
 
+def chosen_stage_epochs(curve: list[dict]) -> tuple[int, int]:
+    """Two-stage ResNet: the epochs of the head and of the fine-tuning, which must beat the head's loss."""
+    def lowest(label: str) -> dict:
+        return min((r for r in curve if r["run"] == label), key=lambda r: float(r["loss_selection"]))
+    head, finetune = lowest("A1 selection, head"), lowest("A2 selection, fine-tuning")
+    improves = float(finetune["loss_selection"]) < float(head["loss_selection"])
+    return int(head["epoch"]), int(finetune["epoch"]) if improves else 0
+
+
 def check_alignment(reference: list[dict], other: list[dict]) -> None:
     """Both score files must hold the same decisions, computed from the same features."""
     keys = ("decision", "query", "claimed_signer", "kind", "label")

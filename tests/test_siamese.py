@@ -388,6 +388,23 @@ class TestFinetunedResNetSeeds(unittest.TestCase):
         self.assertEqual((row["seeds_below_cosine"], row["seeds_equal_cosine"], row["seeds_above_cosine"]),
                          (1, 1, 1))
 
+    def test_two_stage_epochs_from_the_curves(self):
+        def curve(head, finetune, final=None):
+            rows = ([{"run": "A1 selection, head", "epoch": str(i + 1), "loss_selection": str(v)}
+                     for i, v in enumerate(head)]
+                    + [{"run": "A2 selection, fine-tuning", "epoch": str(i + 1), "loss_selection": str(v)}
+                       for i, v in enumerate(finetune)])
+            head_epochs, finetune_epochs = final
+            return (rows + [{"run": "B1 final, head"}] * head_epochs
+                    + [{"run": "B2 final, fine-tuning"}] * finetune_epochs)
+        self.assertEqual(resnet_seeds.two_stage_epochs(curve([0.6, 0.5, 0.55], [0.52, 0.49], (2, 2))),
+                         {"head_epochs": 2, "finetune_epochs": 2})
+        # a tie with the head does not improve on it: zero epochs of fine-tuning
+        self.assertEqual(resnet_seeds.two_stage_epochs(curve([0.6, 0.5], [0.52, 0.5], (2, 0))),
+                         {"head_epochs": 2, "finetune_epochs": 0})
+        with self.assertRaises(ValueError):
+            resnet_seeds.two_stage_epochs(curve([0.6, 0.5], [0.52, 0.49], (2, 0)))
+
 
 if __name__ == "__main__":
     unittest.main()

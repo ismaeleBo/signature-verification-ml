@@ -1,0 +1,17 @@
+platform,seeds,resnet_aggregation,against,condition,resnet_worse,not_significant,resnet_better
+3070,3,mean,"rf phase 4 (both, max)",combined,3,0,0
+3070,3,mean,"rf phase 4 (both, max)",clean,2,1,0
+3070,3,mean,"rf phase 4 (both, max)",skilled,3,0,0
+3070,3,mean,"rf phase 4 (both, max)",density_matched,2,1,0
+3070,3,mean,hog cosine threshold (max),combined,2,1,0
+3070,3,mean,hog cosine threshold (max),clean,2,1,0
+3070,3,mean,hog cosine threshold (max),skilled,2,1,0
+3070,3,mean,hog cosine threshold (max),density_matched,2,1,0
+3070,3,max,"rf phase 4 (both, max)",combined,3,0,0
+3070,3,max,"rf phase 4 (both, max)",clean,3,0,0
+3070,3,max,"rf phase 4 (both, max)",skilled,3,0,0
+3070,3,max,"rf phase 4 (both, max)",density_matched,3,0,0
+3070,3,max,hog cosine threshold (max),combined,2,1,0
+3070,3,max,hog cosine threshold (max),clean,2,1,0
+3070,3,max,hog cosine threshold (max),skilled,2,1,0
+3070,3,max,hog cosine threshold (max),density_matched,2,1,0

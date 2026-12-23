@@ -54,7 +54,7 @@ src/
     ├── hog_ablations.py            sfocatura di HOG e funzione di coppia (verifica di Fase 4)
     ├── resnet_comparison.py        HOG contro ResNet congelata (proposta 1)
     ├── siamese_cnn.py              rete siamese (Fase 5), ResNet-18 fine-tunata (decisione 20) e in due fasi
-    ├── finetuned_resnet_seeds.py   la ResNet-18 fine-tunata sui tre seed (decisione 20)
+    ├── finetuned_resnet_seeds.py   la ResNet-18 fine-tunata, v1 o in due fasi, sui tre seed
     └── platform_comparison.py      la stessa rete su Mac e RTX 3070 (Fase 5)
 ```
 
@@ -173,7 +173,9 @@ Per ogni area, il vincolo che il codice rispetta e dove è motivato per esteso.
   dichiarati, perché le decisioni di uno stesso firmatario condividono i
   riferimenti. Limite in §7.
 - **I file di una corsa siamese** (`run_files.py`): l'epoca scelta letta dalla
-  curva, il controllo che le metriche di validation si ricalcolino dai punteggi
+  curva (per la ResNet in due fasi le epoche delle due fasi, `chosen_stage_epochs`,
+  con la stessa regola di `epochs_improving_on`), il controllo che le metriche di
+  validation si ricalcolino dai punteggi
   per decisione e quello che due file di punteggi contengano le stesse decisioni.
   Stavano in `platform_comparison`; il 2026-12-22 sono passati qui perché li usa
   anche `finetuned_resnet_seeds`, e un esperimento non ne importa un altro. I

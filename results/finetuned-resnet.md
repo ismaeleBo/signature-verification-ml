@@ -3,8 +3,9 @@
 Stato al 2026-12-22: **tre addestramenti su tre sulla 3070** (seed 42, 1042 e 2042),
 valutati su validation. Lo scarto della parità sulla 3070 veniva dal TF32, ora disattivato
 per la ResNet: è la prima deviazione dal protocollo (sezione *Controlli sulla 3070*).
-Manca il seed 42 di controllo sul Mac. La variante esplorativa in due fasi ha il codice
-pronto e non è ancora addestrata (sezione *Variante in due fasi*). Le scelte sono quelle del
+Manca il seed 42 di controllo sul Mac. La variante esplorativa in due fasi ha tre
+addestramenti su tre sulla 3070 e non va meglio (sezione *Variante in due fasi*); la
+*Conclusione sulla ResNet* chiude il capitolo. Le scelte sono quelle del
 [protocollo](../docs/finetuned-resnet-protocol.md), approvato il 2026-12-21 prima di
 scrivere il codice; ciò che cambia rispetto al protocollo va nella sua sezione
 *Deviazioni*.
@@ -301,7 +302,8 @@ Protocollo: [`two-stage-resnet-protocol.md`](../docs/two-stage-resnet-protocol.m
 approvato il 2026-12-22 prima di scrivere il codice. Codice: `--architecture
 two-stage-resnet` in [`src/experiments/siamese_cnn.py`](../src/experiments/siamese_cnn.py);
 le scelte nel codice sono in [`code-architecture.md`](../docs/code-architecture.md),
-sezione *Rete siamese*. Stato al 2026-12-22: **codice pronto, niente ancora addestrato.**
+sezione *Rete siamese*. Stato al 2026-12-22: **tre addestramenti su tre sulla 3070**,
+valutati su validation; mancano i controlli e il seed 42 di controllo sul Mac.
 
 **Verifiche fatte sul Mac il 2026-12-22, prima della 3070:**
 
@@ -327,7 +329,170 @@ sezione *Rete siamese*. Stato al 2026-12-22: **codice pronto, niente ancora adde
 esegue gli stessi controlli prima di addestrare. Il protocollo chiede i controlli e il
 seed 42 di controllo sul Mac, non che vengano prima: si fanno dopo, come per la v1.
 
+### Controlli sulla 3070
+
+Eseguiti dal collega il 2026-12-22 dal commit `443ead7`
+([`two-stage-resnet-cuda-checks.csv`](two-stage-resnet-cuda-checks.csv),
+[`two-stage-resnet-cuda-environment.csv`](two-stage-resnet-cuda-environment.csv)); passano
+tutti:
+
+- **pilota**: le due esecuzioni danno la stessa loss (0,67855 nella prima fase, 0,67565
+  nella seconda); un'epoca da 1.000 coppie dura 1,6–1,7 secondi nella prima fase e 2,9
+  nella seconda, quanto un'epoca della v1. La prima fase costa circa la metà, come il
+  protocollo si aspettava;
+- **overfitting**, **simmetria**, **parità** con la ResNet congelata e **TF32**: gli stessi
+  valori della v1, come deve, perché la rete di partenza è la stessa;
+- **la prima fase non tocca il ramo**: dopo un'epoca, nessuno dei 120 tensori del ramo
+  (pesi e statistiche delle BatchNorm) è cambiato, gli embedding delle immagini di
+  validation coincidono, la testa è cambiata.
+
+### Tre addestramenti sulla 3070
+
+Eseguiti dal collega il 2026-12-22 dal commit `443ead7`, con il TF32 disattivato. Durata,
+dall'output del collega: 6,0 minuti per il seed 42, 14,0 per il 1042, 13,1 per il 2042. Un'
+epoca della sola testa dura circa 17,5 secondi, una di fine-tuning circa 28; la differenza
+fra i seed viene dal numero di epoche, che l'arresto anticipato fa durare di più.
+
+File di ciascun seed, con il prefisso `two-stage-resnet-cuda-` più `seed1042-` o
+`seed2042-`: curve, validation (modello finale, sola testa, ResNet prima
+dell'addestramento), bootstrap, punteggi per decisione e ambiente in `results/`, la figura
+delle curve in `media/`. Il riepilogo sui tre seed è di
+[`finetuned_resnet_seeds.py`](../src/experiments/finetuned_resnet_seeds.py) con
+`--architecture two-stage-resnet`:
+[`two-stage-resnet-seeds.csv`](two-stage-resnet-seeds.csv),
+[`two-stage-resnet-seed-spread.csv`](two-stage-resnet-seed-spread.csv) e
+[`two-stage-resnet-seed-bootstrap.csv`](two-stage-resnet-seed-bootstrap.csv).
+
+**Controllato prima di leggere i numeri**, per i tre seed: commit senza modifiche locali,
+TF32 disattivato, batch di valutazione 32, il seed giusto e le stesse impronte di
+maschere, feature e pesi di ImageNet; le metriche di validation ricalcolate dai punteggi
+coincidono con i file; le 737 decisioni sono quelle della CNN; le due fasi
+dell'addestramento finale durano esattamente le epoche scelte. Con zero epoche di
+fine-tuning le righe del modello finale e della sola testa coincidono, come devono; il
+coseno dà gli stessi numeri della v1.
+
+#### La scelta delle epoche
+
+Sui firmatari di training, senza validation:
+
+| Seed | Epoche della prima fase, corse / scelte | Loss di selezione all'epoca scelta | Epoche della seconda fase, corse / scelte | Loss di selezione più bassa della seconda fase | Loss di training: fine della prima fase → prima epoca della seconda |
+|---|---|---|---|---|---|
+| 42 | 8 / 2 | 0,573 | 6 / **0** | 0,582 | 0,423 → 0,767 |
+| 1042 | 15 / 9 | 0,552 | 10 / **4** | 0,522 | 0,323 → 0,758 |
+| 2042 | 20 / 14 | 0,536 | 6 / **0** | 0,551 | 0,278 → 0,766 |
+
+- **Osservato: la sola testa impara piano e non memorizza.** All'epoca scelta la loss di
+  training è fra 0,28 e 0,42; nella v1, a fine corsa, era fra 0,014 e 0,024.
+- **Osservato: il fine-tuning viene scelto in un seed su tre.** Nei seed 42 e 2042 non
+  batte mai la loss della prima fase, e la procedura sceglie zero epoche, come il
+  protocollo prevedeva.
+- **Osservato: alla prima epoca di fine-tuning la loss di training salta**, in tutti e tre
+  i seed, da 0,28–0,42 a 0,76–0,77: sopra ln 2 ≈ 0,693, cioè peggio di una previsione
+  costante. Succede anche nell'addestramento finale del seed 1042 (da 0,364 a 0,777). La
+  seconda fase usa learning rate dieci volte più bassi di quelli della v1, quindi in
+  un'epoca i pesi si spostano poco. **Ipotesi**: sono le BatchNorm di `layer2`–`layer4`.
+  Nella prima fase sono in modalità di valutazione e usano le statistiche di ImageNet;
+  nella seconda passano alle statistiche dei batch di maschere, e la testa riceve feature
+  diverse da quelle su cui ha imparato. Il protocollo le lascia così, come nella v1; si
+  verificherebbe senza addestrare, calcolando la loss di training del modello della prima
+  fase con le BatchNorm nei due modi. Non è stato fatto.
+- **Osservato: con 7 firmatari la loss di selezione è rumorosa.** Nella prima fase, dove
+  il ramo non cambia, da un'epoca alla successiva si sposta fino a 0,024, 0,077 e 0,069
+  nei tre seed (mediana 0,008, 0,021 e 0,019). Nel seed 1042 il fine-tuning ha battuto la
+  prima fase di 0,030 (0,552 contro 0,522), meno degli spostamenti più grandi visti con il
+  ramo fermo. **Ipotesi**: quella scelta sta dentro il rumore della procedura.
+- **Osservato, come nella v1: loss e AUC di selezione non vanno d'accordo.** Durante il
+  fine-tuning l'AUC sui 7 firmatari arriva a 0,85, 0,89 e 0,86, sopra il massimo della
+  prima fase (0,82, 0,84 e 0,84), mentre la loss non migliora. Il criterio fissato è la
+  loss, e resta quello.
+
+#### Su validation
+
+EER, media ± deviazione standard sui tre seed, sulla 3070:
+
+| Modello | Aggregazione | Combinata | Pulita | Abili | Densità appaiata |
+|---|---|---|---|---|---|
+| variante, finale | media | 0,176 ± 0,048 | 0,072 ± 0,060 | 0,243 ± 0,046 | 0,226 ± 0,049 |
+| variante, sola testa | media | 0,145 ± 0,032 | 0,035 ± 0,016 | 0,216 ± 0,040 | 0,199 ± 0,023 |
+| v1 | media | 0,173 ± 0,019 | 0,101 ± 0,016 | 0,232 ± 0,043 | 0,179 ± 0,014 |
+| ResNet ferma, coseno | media | 0,119 | 0,015 | 0,192 | 0,142 |
+| CNN da zero | media | 0,121 ± 0,016 | 0,058 ± 0,013 | 0,177 ± 0,018 | 0,175 ± 0,023 |
+| variante, finale | massimo | 0,199 ± 0,048 | 0,104 ± 0,055 | 0,266 ± 0,046 | 0,249 ± 0,051 |
+| variante, sola testa | massimo | 0,167 ± 0,025 | 0,066 ± 0,015 | 0,239 ± 0,033 | 0,220 ± 0,019 |
+| v1 | massimo | 0,213 ± 0,032 | 0,119 ± 0,025 | 0,282 ± 0,044 | 0,233 ± 0,062 |
+| ResNet ferma, coseno | massimo | 0,130 | 0,011 | 0,197 | 0,150 |
+| CNN da zero | massimo | 0,116 ± 0,012 | 0,046 ± 0,008 | 0,168 ± 0,009 | 0,160 ± 0,010 |
+
+Le righe della v1 vengono da [`finetuned-resnet-seed-spread.csv`](finetuned-resnet-seed-spread.csv),
+quelle della CNN da [`phase5-seed-spread.csv`](phase5-seed-spread.csv) (colonne
+`mean_3070` e `sd_3070`).
+
+Seed per seed, con il massimo (AUC della condizione combinata nell'ultima colonna):
+
+| Seed | Epoche, testa + fine-tuning | Modello | Combinata | Pulita | Abili | Densità appaiata | AUC |
+|---|---|---|---|---|---|---|---|
+| 42 | 2 + 0 | finale = sola testa | 0,196 | 0,082 | 0,277 | 0,240 | 0,884 |
+| 1042 | 9 + 4 | finale | 0,248 | 0,167 | 0,306 | 0,305 | 0,844 |
+| 1042 | 9 + 4 | sola testa | 0,152 | 0,053 | 0,224 | 0,215 | 0,926 |
+| 2042 | 14 + 0 | finale = sola testa | 0,152 | 0,063 | 0,216 | 0,203 | 0,928 |
+
+Bootstrap appaiato sui firmatari, modello finale: in quanti seed su tre è affermabilmente
+peggiore; negli altri l'intervallo include lo zero, e in nessun seed è migliore
+([`two-stage-resnet-seed-bootstrap.csv`](two-stage-resnet-seed-bootstrap.csv)):
+
+| Condizione | contro la RF, media | contro HOG, media | contro la RF, massimo | contro HOG, massimo |
+|---|---|---|---|---|
+| Combinata | 3 | 2 | 3 | 2 |
+| Pulita | 2 | 2 | 3 | 2 |
+| Abili | 3 | 2 | 3 | 2 |
+| Densità appaiata | 2 | 2 | 3 | 2 |
+
+#### Che cosa risponde il protocollo della variante, su validation
+
+1. **Un fine-tuning più delicato evita il peggioramento? No.** Rispetto alla v1, seed per
+   seed, la variante ha l'EER più basso in 12 confronti su 24 (tre seed, quattro
+   condizioni, due aggregazioni): in tutti gli 8 del seed 2042, in 4 del seed 42, in
+   nessuno del seed 1042. In media con il massimo sta un po' sotto (0,199 contro 0,213 in
+   combinata), con la media è alla pari (0,176 contro 0,173). Ma la variante va meglio
+   proprio dove **non** ha fatto fine-tuning; nell'unico seed in cui l'ha fatto è peggiore
+   della v1 in tutti gli 8 confronti.
+2. **Una testa imparata sopra la ResNet ferma aiuta, rispetto al coseno? No.** In 23
+   confronti su 24 la sola testa ha l'EER più alto del coseno sulle stesse feature;
+   nell'ultimo, abili con la media nel seed 2042, è più bassa di due millesimi (0,190
+   contro 0,192). Con il massimo, in media: 0,167 contro 0,130 in combinata, 0,066 contro
+   0,011 nella pulita.
+3. **Il fine-tuning, fatto così, aiuta rispetto alla sola testa? No.** È stato scelto in un
+   seed solo, e lì ha peggiorato tutti gli 8 confronti: con il massimo la combinata passa
+   da 0,152 a 0,248.
+
+Sono risposte su validation, su tre seed di una macchina sola; tra la variante e la v1, e
+fra la sola testa e il coseno, non c'è un bootstrap: sono confronti descrittivi.
+
+### Conclusione sulla ResNet
+
+Con 33 firmatari di training, il modo migliore di usare la ResNet pre-addestrata, fra
+quelli provati, è **non addestrarla**: il coseno fra i suoi embedding. Ogni parte imparata
+peggiora su firmatari nuovi: adattare la rete (v1), anche con learning rate dieci volte
+più bassi (variante), e anche solo imparare la testa sopra la rete ferma. È la stessa
+direzione della CNN da zero, che con le stesse maschere arriva alla pari con i modelli
+classici che usano solo la forma ma non li supera
+([`phase4-svm.md`](phase4-svm.md), sezione sulla Random Forest senza pressione).
+
+**Ipotesi, non verificate:**
+
+- *pochi firmatari*: con 33 mani diverse, tutto ciò che si impara si adatta a quelle mani;
+  una somiglianza fissa non ha niente da adattare;
+- *le BatchNorm* spiegano il salto all'inizio del fine-tuning, e forse una parte del danno
+  della v1;
+- *la scelta delle epoche su 7 firmatari è rumorosa*, e può scegliere un fine-tuning che
+  non aiuta.
+
+Come da protocollo, dopo questa variante non se ne provano altre. Restano da fare, sul
+Mac, i controlli della variante e il seed 42 di controllo, della variante e della v1.
+
 ### Istruzioni per la 3070, variante
+
+Eseguite: i controlli e i tre addestramenti il 2026-12-22.
 
 1. Scaricare il ramo `resnet-fine-tunata` (`git pull`).
 2. Eseguire i controlli:
@@ -423,4 +588,8 @@ conda run -n signature-verification python -m src.experiments.siamese_cnn --arch
 
 ```bash
 conda run -n signature-verification python -m src.experiments.finetuned_resnet_seeds
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.finetuned_resnet_seeds --architecture two-stage-resnet
 ```
