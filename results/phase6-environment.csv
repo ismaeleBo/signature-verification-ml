@@ -12,7 +12,7 @@ matmul_allow_tf32,
 numpy,2.2.6
 scikit_learn,1.7.2
 eval_batch,"per model, in the checks file"
-commit,801ce10+modified
+commit,ba35843
 sha256_split,7b120fd63a054a78
 sha256_centered_masks,13884e999b4c74ca
 sha256_features,73da391deec5385a

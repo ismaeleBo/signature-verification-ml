@@ -1,7 +1,7 @@
 # Fase 6 — apertura del test
 
-**Stato al 2026-12-23: il test è ancora chiuso.** Lo script dell'apertura è scritto, e sul
-Mac i controlli su validation passano tutti. Mancano quelli sulla 3070.
+**Stato al 2026-12-24: il test è ancora chiuso.** Lo script dell'apertura è nel commit
+ba35843, e sul Mac i controlli su validation passano tutti. Mancano quelli sulla 3070.
 
 Le regole sono nel [protocollo](../docs/phase6-test-protocol.md), approvato il
 2026-12-23. Il codice è [`src/experiments/test_evaluation.py`](../src/experiments/test_evaluation.py).
@@ -47,8 +47,10 @@ sezione *Deviazioni*:
 
 ## I controlli sul Mac
 
-Eseguiti il 2026-12-23 con `--checks`, su validation, sul codice non ancora committato:
-commit 801ce10 più le modifiche. Vanno rifatti sul commit del codice, prima dell'apertura.
+Eseguiti con `--checks`, su validation, due volte:
+- il 2026-12-23, sul codice non ancora committato (801ce10 più le modifiche);
+- il 2026-12-24, sul commit del codice, ba35843. Il file dei controlli è uscito identico byte
+  per byte; nel file dell'ambiente è cambiato solo il commit.
 
 I dati completi sono in [`phase6-checks.csv`](phase6-checks.csv) e
 [`phase6-environment.csv`](phase6-environment.csv).
@@ -92,8 +94,7 @@ Se un controllo non passa, ci si ferma e si riporta l'output così com'è.
 
 ## Che cosa manca prima di aprire
 
-1. Il commit del codice, e i controlli del Mac rifatti su quel commit.
-2. I controlli della 3070.
-3. Il confronto delle impronte fra le due macchine: split, maschere, feature e pesi di
+1. I controlli della 3070.
+2. Il confronto delle impronte fra le due macchine: split, maschere, feature e pesi di
    ImageNet, dai due file `environment`.
-4. L'apertura, una volta per macchina, poi `--compare` sul Mac.
+3. L'apertura, una volta per macchina, poi `--compare` sul Mac.
