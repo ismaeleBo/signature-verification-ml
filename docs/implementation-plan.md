@@ -263,7 +263,9 @@ La differenza rispetto a una rete a immagine singola è di tre righe nel `forwar
 
 ## Fase 6 — Apertura del test ed esperimenti di metodo
 
-> **Stato: protocollo approvato il 2026-12-23. Il test è ancora chiuso.**
+> **Stato: protocollo approvato il 2026-12-23. Il test è ancora chiuso.** Lo script
+> dell'apertura è scritto e i controlli su validation passano sul Mac; mancano quelli della
+> 3070 ([`../results/phase6-test.md`](../results/phase6-test.md)).
 >
 > - Le regole esatte (modelli, soglie, confronti, disegno degli esperimenti) sono in
 >   [`phase6-test-protocol.md`](phase6-test-protocol.md). Questa sezione dice che cosa si fa

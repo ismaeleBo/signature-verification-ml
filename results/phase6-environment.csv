@@ -1,0 +1,26 @@
+key,value
+platform,mps
+gpu,Apple GPU (MPS)
+system,macOS-27.0-arm64-arm-64bit
+architecture,arm64
+python,3.10.22
+torch,2.13.0
+cuda,
+cudnn,
+cudnn_allow_tf32,
+matmul_allow_tf32,
+numpy,2.2.6
+scikit_learn,1.7.2
+eval_batch,"per model, in the checks file"
+commit,801ce10+modified
+sha256_split,7b120fd63a054a78
+sha256_centered_masks,13884e999b4c74ca
+sha256_features,73da391deec5385a
+sha256_resnet_weights,f37072fd47e89c5e
+sha256_rf_both,e829d528e3a5db8a
+sha256_svm_both,e722449bd38d159e
+sha256_rf_no_pressure,8a766607082846b5
+sha256_cnn_seed42,813d52ce7bd66d01
+sha256_cnn_seed1042,b048c8a7fe05a001
+sha256_cnn_seed2042,de6508e8122f209a
+models,hog_cosine resnet_cosine rf_both svm_both rf_no_pressure cnn_seed42 cnn_seed1042 cnn_seed2042

@@ -295,4 +295,19 @@ cose.
 
 ## Deviazioni
 
-Nessuna, finora.
+Due precisazioni del 2026-12-23, scritte con il codice dell'apertura, prima di aprire il
+test.
+
+- **Il controllo dei modelli senza punteggi pubblicati.** Il protocollo chiede di
+  confrontare i punteggi di validation ricalcolati con quelli pubblicati. Per alcuni
+  modelli i punteggi per decisione non sono mai stati pubblicati, ma solo le metriche:
+  - il coseno di HOG;
+  - i modelli classici;
+  - sul Mac, il coseno della ResNet pre-addestrata.
+
+  Per questi il controllo confronta EER e AUC in ogni condizione, alla quarta cifra, che
+  devono essere identici. Per le reti confronta sia le metriche sia i punteggi.
+- **La densità appaiata in E4.** Questa condizione dipende dai riferimenti, quindi cambia
+  con k. Nel bootstrap di E4 entrambe le serie usano le decisioni a densità appaiata con 5
+  riferimenti, così si confrontano le stesse decisioni. Le tabelle di E4 senza bootstrap
+  usano invece la condizione di ciascun k.

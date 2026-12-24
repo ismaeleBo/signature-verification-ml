@@ -130,6 +130,44 @@ def eval_decisions(split: dict, which: str, seed: int = 42,
     return out
 
 
+def reference_sweep_decisions(split: dict, which: str, n_references: int = 10,
+                              seed: int = 42) -> list[Decision]:
+    """Decisions with `n_references` nested references, for varying the number of references.
+
+    Per signer, in signer order: the enrolled references, then genuine queries drawn
+    to reach `n_references`; the first k references of every decision are the
+    enrollment with k signatures. Queries are the same for every k: the genuine
+    signatures never used as references, the forgeries, and as many random
+    negatives as forgeries, drawn among the other signers' remaining queries.
+    """
+    enrollment = split[{"val": "val_enrollment", "test": "test_enrollment"}[which]]
+    signers = sorted(int(s) for s in enrollment)
+    rng = np.random.default_rng(seed + (0 if which == "val" else 1))
+
+    references, queries = {}, {}
+    for s in signers:
+        record = enrollment[str(s)]
+        n_extra = n_references - len(record["references"])
+        if n_extra < 0 or n_extra >= len(record["queries_genuine"]):
+            raise ValueError(f"{n_references} references cannot be built for signer {s}")
+        extra = sorted(int(i) for i in rng.choice(sorted(record["queries_genuine"]), n_extra, replace=False))
+        references[s] = tuple(record["references"]) + tuple(extra)
+        queries[s] = sorted(set(record["queries_genuine"]) - set(extra))
+
+    out: list[Decision] = []
+    for s in signers:
+        for q in queries[s]:
+            out.append(Decision(q, s, s, references[s], SAME, POSITIVE))
+        for q in enrollment[str(s)]["queries_forged"]:
+            out.append(Decision(q, s, s, references[s], DIFF, SKILLED))
+    pool = [Decision(q, s, other, references[s], DIFF, RANDOM)
+            for s in signers for other in signers if other != s for q in queries[other]]
+    n_skilled = sum(1 for d in out if d.kind == SKILLED)
+    picked = rng.choice(len(pool), size=n_skilled, replace=False)
+    out.extend(pool[i] for i in picked)
+    return out
+
+
 def decisions_to_pairs(decisions: list[Decision]) -> list[Pair]:
     """Expand each decision into its query-reference comparisons."""
     return [Pair(d.query, r, d.label, d.kind, d.true_signer, d.claimed_signer)

@@ -177,7 +177,7 @@ rimisura i comparatori senza apprendimento su validation.
 | 3 — Baseline a soglia | **fatta**, su test | 2026-11-25 | [`phase3-baseline.md`](../results/phase3-baseline.md) + [`phase3-shape-diagnostics.md`](../results/phase3-shape-diagnostics.md) |
 | 4 — Feature esplicite, SVM, Random Forest | **fatta**, su validation | 2026-11-27, rieseguita 2026-12-04 | [`phase4-svm.md`](../results/phase4-svm.md) |
 | 5 — CNN a due rami | **fatta**, su validation | 2026-12-05 | [`phase5-cnn.md`](../results/phase5-cnn.md), [`04-cnn.ipynb`](../notebooks/04-cnn.ipynb) |
-| 6 — Apertura del test ed esperimenti di metodo | protocollo approvato, test ancora chiuso | — | [`phase6-test-protocol.md`](phase6-test-protocol.md), piano Fase 6 |
+| 6 — Apertura del test ed esperimenti di metodo | protocollo approvato; controlli del Mac passati, test ancora chiuso | — | [`phase6-test-protocol.md`](phase6-test-protocol.md), [`phase6-test.md`](../results/phase6-test.md) |
 | 7 — Acquisizione delle firme del gruppo | da fare | — | piano, Fase 7 |
 | 8 — Demo con interfaccia grafica | da fare | — | piano, Fase 8 |
 | 9 — Relazione | da fare | — | piano, Fase 9 |

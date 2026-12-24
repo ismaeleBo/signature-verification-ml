@@ -15,6 +15,7 @@ import math
 import os
 import random
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 # on CUDA this must be set before cuBLAS initializes, for reproducible matrix products
@@ -101,6 +102,17 @@ def configure_precision(architecture: str) -> None:
     if architecture in RESNET_ARCHITECTURES:
         torch.backends.cudnn.allow_tf32 = False
         torch.backends.cuda.matmul.allow_tf32 = False
+
+
+@contextmanager
+def evaluation_precision(architecture: str):
+    """The precision of `architecture` (`configure_precision`) inside the block, the previous one after."""
+    saved = torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32
+    try:
+        configure_precision(architecture)
+        yield
+    finally:
+        torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = saved
 
 
 def seed_everything(seed: int) -> None:
@@ -342,6 +354,18 @@ def embedding_cosine(model, images, left, right, batch: int) -> np.ndarray:
     embeddings /= np.linalg.norm(embeddings, axis=1, keepdims=True) + 1e-12
     left_rows, right_rows = np.split(inverse, 2)
     return (embeddings[left_rows] * embeddings[right_rows]).sum(axis=1)
+
+
+def pair_probabilities(model, images, left, right, batch: int) -> np.ndarray:
+    """Pair score of a trained network: the sigmoid of its logit, high = same hand."""
+    return 1 / (1 + np.exp(-pair_logits(model, images, left, right, batch)))
+
+
+def untrained_cosine(setup: TrainingSetup, seed: int, images, left, right, batch: int) -> np.ndarray:
+    """Embedding cosine of the network as `seed` initializes it: random weights for the CNN,
+    ImageNet weights for the ResNet."""
+    seed_everything(seed)
+    return embedding_cosine(setup.new_model().to(images.device), images, left, right, batch)
 
 
 @torch.no_grad()

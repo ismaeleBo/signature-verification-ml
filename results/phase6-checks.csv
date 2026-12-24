@@ -1,0 +1,9 @@
+model,kind,eval_batch,reference,metrics_mismatched,max_score_difference,passed,problem
+hog_cosine,hog,,phase4-validation.csv,,,True,
+resnet_cosine,untrained,32,frozen-resnet.csv,,,True,
+rf_both,classic,,phase4-validation.csv,,,True,
+svm_both,classic,,phase4-validation.csv,,,True,
+rf_no_pressure,classic,,phase4-validation.csv,,,True,
+cnn_seed42,network,128,"phase5-validation.csv, phase5-scores.csv:cnn_max",,0.0,True,
+cnn_seed1042,network,128,"phase5-seed1042-validation.csv, phase5-seed1042-scores.csv:cnn_max",,0.0,True,
+cnn_seed2042,network,128,"phase5-seed2042-validation.csv, phase5-seed2042-scores.csv:cnn_max",,0.0,True,

@@ -131,6 +131,11 @@ class FinetunedResNet(PairNet):
         super().__init__(ResNetBranch(pretrained), RESNET_WIDTH)
 
 
+def resnet_weights_path() -> Path:
+    """Where torchvision keeps the downloaded ImageNet weights."""
+    return Path(torch.hub.get_dir()) / "checkpoints" / Path(RESNET_WEIGHTS.url).name
+
+
 def n_parameters(model: nn.Module, trainable_only: bool = False) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad or not trainable_only)
 

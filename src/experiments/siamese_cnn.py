@@ -26,7 +26,6 @@ import json
 import platform
 import sys
 import time
-from pathlib import Path
 from dataclasses import dataclass
 
 import joblib
@@ -51,14 +50,15 @@ from src.features.pair_features import PAIR_NAMES, pair_matrix, pair_similaritie
 from src.features.resnet import EMBEDDINGS_PATH, load_embeddings
 from src.legacy import existing
 from src.models.classic import decision_scores
-from src.models.siamese import (CNN, FINETUNED_RESNET, RESNET_ARCHITECTURES, RESNET_WEIGHTS, TWO_STAGE_RESNET,
-                                n_parameters, save_checkpoint)
+from src.models.siamese import (CNN, FINETUNED_RESNET, RESNET_ARCHITECTURES, TWO_STAGE_RESNET, n_parameters,
+                                resnet_weights_path, save_checkpoint)
 from src.tables import print_validation_table, read_csv, write_csv
 from src.training.siamese import (EVAL_BATCH, RESNET_EVAL_BATCH, TrainingSetup, branch_embeddings,
                                   choose_device, configure_precision, dead_channels, embedding_cosine,
-                                  head_stage_check, overfit_check, pair_logits, pilot_run, seed_everything,
-                                  select_epoch, select_two_stage_epochs, symmetry_check, to_device,
-                                  train_final, train_two_stage_final, two_stage_pilot)
+                                  head_stage_check, overfit_check, pair_probabilities, pilot_run,
+                                  seed_everything, select_epoch, select_two_stage_epochs, symmetry_check,
+                                  to_device, train_final, train_two_stage_final, two_stage_pilot,
+                                  untrained_cosine)
 
 RF_MODEL = MODELS_DIR / "rf_both.joblib"
 FROZEN_RESNET_RESULTS = RESULTS_DIR / "frozen-resnet.csv"
@@ -131,15 +131,14 @@ def evaluate(run: CnnRun, model, images, data: PairData, split: dict,
     too, without bootstrap.
     """
     model_name, model_key, untrained_name = NAMES[run.architecture]
-    logits = pair_logits(model, images, data.val_left, data.val_right, run.eval_batch)
-    scored = [(model_name, model_key, 1 / (1 + np.exp(-logits)))]
+    scored = [(model_name, model_key,
+               pair_probabilities(model, images, data.val_left, data.val_right, run.eval_batch))]
     if head_model is not None:
-        head_logits = pair_logits(head_model, images, data.val_left, data.val_right, run.eval_batch)
-        scored.append((f"{model_name}, head only", "head", 1 / (1 + np.exp(-head_logits))))
-    seed_everything(run.seed)
-    untrained = run.setup.new_model().to(images.device)
-    untrained_cosine = embedding_cosine(untrained, images, data.val_left, data.val_right, 2 * run.eval_batch)
-    scored.append((untrained_name, "initial", untrained_cosine))
+        scored.append((f"{model_name}, head only", "head",
+                       pair_probabilities(head_model, images, data.val_left, data.val_right, run.eval_batch)))
+    scored.append((untrained_name, "initial",
+                   untrained_cosine(run.setup, run.seed, images, data.val_left, data.val_right,
+                                    2 * run.eval_batch)))
 
     rows, cnn_scores, columns = [], {}, {}
     for name, key, pair_score in scored:
@@ -171,11 +170,6 @@ def evaluate(run: CnnRun, model, images, data: PairData, split: dict,
                                        "outcome": outcome(result["diff_ci95"], f"{model_key} better",
                                                           f"{model_key} worse")})
     return rows, bootstrap_rows, per_decision
-
-
-def resnet_weights_path() -> Path:
-    """Where torchvision keeps the downloaded ImageNet weights."""
-    return Path(torch.hub.get_dir()) / "checkpoints" / Path(RESNET_WEIGHTS.url).name
 
 
 def environment(run: CnnRun, device: torch.device) -> list[dict]:

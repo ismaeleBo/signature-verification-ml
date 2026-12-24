@@ -87,6 +87,7 @@ Si eseguono con `conda run -n signature-verification python -m src.<pacchetto>.<
 | [`src/experiments/eval_batch.py`](../src/experiments/eval_batch.py) | 5 (verifica) | le reti finali valutate con due batch di valutazione (32 e 128; `--batches 16 32` sulla 3070): logit, loss della rete finale sulle coppie di selezione, EER e AUC; controlla i metadati dei checkpoint e che il batch dei file pubblicati ridia le metriche pubblicate; non dice se il batch potesse cambiare l'epoca scelta; non addestra | `results/phase5-eval-batch.csv` (`phase5-cuda-eval-batch.csv` sulla 3070) | [`platform-comparison.md`](../results/platform-comparison.md) |
 | [`src/experiments/platform_comparison.py`](../src/experiments/platform_comparison.py) | 5 | la stessa rete su Mac e 3070: controlli, epoca scelta, canali spenti, EER e bootstrap appaiato sulle stesse 737 decisioni; con tre seed per macchina, quanto si sposta l'EER cambiando solo il seed o solo la macchina, e quanto distano i punteggi (differenza massima e correlazione di Spearman); controlla le metriche contro i punteggi e si ferma se mancano file dei seed (`--skip-seeds` per il solo confronto con il seed 42); non addestra | `results/platform-comparison.csv`, `results/phase5-seeds.csv`, `results/phase5-seed-spread.csv`, `results/phase5-seed-score-agreement.csv` | [`platform-comparison.md`](../results/platform-comparison.md) |
 | [`src/experiments/finetuned_resnet_seeds.py`](../src/experiments/finetuned_resnet_seeds.py) | 5 | la ResNet fine-tunata sui seed di `TRAINING_SEEDS`: EER per seed; per una macchina con tutti i seed, media, deviazione standard e in quanti seed sta sotto, alla pari o sopra il coseno; in quanti seed ciascun esito del bootstrap. Controlla le metriche contro i punteggi, le decisioni contro quelle della CNN e la durata dell'addestramento finale contro le epoche scelte; non addestra. `--architecture two-stage-resnet` fa lo stesso per la variante in due fasi, con la sola testa fra i modelli confrontati con il coseno | `results/finetuned-resnet-seeds.csv`, `results/finetuned-resnet-seed-spread.csv`, `results/finetuned-resnet-seed-bootstrap.csv`; con `--architecture two-stage-resnet` gli stessi con il prefisso `two-stage-resnet-` | [`finetuned-resnet.md`](../results/finetuned-resnet.md) |
+| [`src/experiments/test_evaluation.py`](../src/experiments/test_evaluation.py) | 6 | i modelli salvati sul test, una volta. Ogni macchina valuta i suoi: il Mac il coseno di HOG, la ResNet pre-addestrata, i tre modelli classici e la CNN come controllo; la 3070 le reti con i tre seed e la ResNet pre-addestrata. Prima ricalcola su validation i risultati pubblicati di ogni modello e si ferma se uno non torna; `--checks` fa solo questo. Poi soglia da validation, metriche sul test e numero di riferimenti (E4); non apre il test se i file della macchina esistono già. `--compare` legge i file delle due macchine: bootstrap dei confronti, dispersione sui seed, parità della ResNet fra le macchine. Non addestra | `results/phase6-[cuda-]{checks,environment}.csv`; all'apertura `phase6-[cuda-]{scores,test,references,references-bootstrap}.csv`; con `--compare` `phase6-{comparisons,seed-summary,resnet-parity}.csv` | [`phase6-test.md`](../results/phase6-test.md) |
 
 ### I controlli automatici
 
@@ -198,6 +199,8 @@ Qui c'è solo cosa contiene ogni file.
 | [`two-stage-resnet-seeds.csv`](../results/two-stage-resnet-seeds.csv) | 18 | come `finetuned-resnet-seeds.csv`, per la variante in due fasi: al posto dell'epoca scelta, `head_epochs` e `finetune_epochs`; modelli: il finale, la sola testa e la rete prima dell'addestramento con il coseno. Scritto da `finetuned_resnet_seeds --architecture two-stage-resnet`; documento [`finetuned-resnet.md`](../results/finetuned-resnet.md), sezione *Variante in due fasi* |
 | [`two-stage-resnet-seed-spread.csv`](../results/two-stage-resnet-seed-spread.csv) | 24 | come `finetuned-resnet-seed-spread.csv`, per la variante; il confronto con il coseno c'è per il modello finale e per la sola testa |
 | [`two-stage-resnet-seed-bootstrap.csv`](../results/two-stage-resnet-seed-bootstrap.csv) | 16 | come `finetuned-resnet-seed-bootstrap.csv`, per il modello finale della variante |
+| [`phase6-checks.csv`](../results/phase6-checks.csv) | 8 | prima dell'apertura del test, per ogni modello del Mac: se ricalcolato su validation riproduce i risultati pubblicati (metriche mai diverse; per le reti anche la differenza massima dei punteggi), con il file di riferimento e il batch di valutazione. Sulla 3070 `phase6-cuda-checks.csv`, 13 righe. Scritto da `test_evaluation --checks` e prima di ogni apertura; documento [`phase6-test.md`](../results/phase6-test.md) |
+| [`phase6-environment.csv`](../results/phase6-environment.csv) | 25 | macchina, versioni, commit e impronte di split, maschere, feature, pesi di ImageNet e di ogni modello salvato; sulla 3070 `phase6-cuda-environment.csv` |
 
 ---
 
@@ -339,6 +342,10 @@ conda run -n signature-verification python -m src.experiments.finetuned_resnet_s
 
 ```bash
 conda run -n signature-verification python -m src.experiments.finetuned_resnet_seeds --architecture two-stage-resnet
+```
+
+```bash
+conda run -n signature-verification python -m src.experiments.test_evaluation --checks
 ```
 
 ```bash

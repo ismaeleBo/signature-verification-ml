@@ -19,7 +19,7 @@ src/
 │   ├── manifest.py        manifest e immagini preprocessate
 │   ├── splits.py          split per firmatario, riferimenti e query
 │   ├── pairs.py           coppie di training, decisioni di verifica, asserzioni del protocollo
-│   ├── pair_data.py       PairData: coppie e decisioni come array, per gli esperimenti
+│   ├── pair_data.py       PairData ed EvalData: coppie e decisioni come array, per gli esperimenti
 │   └── masks.py           cache delle maschere centrate (ingresso della CNN)
 ├── features/          descrittori
 │   ├── alignment.py       centraggio sul centroide su tela 192 x 384
@@ -55,7 +55,8 @@ src/
     ├── resnet_comparison.py        HOG contro ResNet congelata (proposta 1)
     ├── siamese_cnn.py              rete siamese (Fase 5), ResNet-18 fine-tunata (decisione 20) e in due fasi
     ├── finetuned_resnet_seeds.py   la ResNet-18 fine-tunata, v1 o in due fasi, sui tre seed
-    └── platform_comparison.py      la stessa rete su Mac e RTX 3070 (Fase 5)
+    ├── platform_comparison.py      la stessa rete su Mac e RTX 3070 (Fase 5)
+    └── test_evaluation.py          i modelli salvati sul test, una volta, e i confronti (Fase 6)
 ```
 
 Le dipendenze vanno in una sola direzione: `experiments` e `pipeline` usano gli
@@ -133,6 +134,10 @@ Per ogni area, il vincolo che il codice rispetta e dove è motivato per esteso.
   negative casuali sono campionate in numero pari alle abili.
 - `leaky_pairs` costruisce di proposito lo split sbagliato, per l'esperimento E1, che poi
   non si è fatto (decisione del 2026-12-23); lo usa il notebook 02.
+- Le decisioni di validation e di test diventano array con `pair_data.load_eval_data`
+  (`EvalData`); quelle di validation sono le stesse di `PairData`, e un test lo controlla.
+  `pairs.reference_sweep_decisions` costruisce le decisioni con 10 riferimenti annidati per
+  variare il numero di riferimenti: le query sono le stesse per ogni numero.
 
 ### Feature esplicite (`features/`)
 
@@ -213,6 +218,14 @@ Per ogni area, il vincolo che il codice rispetta e dove è motivato per esteso.
 - **Baseline con embedding a pesi casuali**: la stessa rete prima
   dell'addestramento, usata come distanza (coseno fra gli embedding del ramo).
   Vedi §7, punto (d), per che cosa può dire e che cosa no.
+- **Il punteggio di una rete** sta in `training.siamese`: `pair_probabilities` (sigmoide del
+  logit) e `untrained_cosine` (la rete come il seed la inizializza). Il 2026-12-23 sono
+  uscite da `siamese_cnn.evaluate`, perché le usa anche `test_evaluation`, e
+  `resnet_weights_path` è passata in `models.siamese`. Verificato sul Mac: le tre CNN
+  riproducono con differenza 0,0 i punteggi pubblicati, sia della rete addestrata (nei
+  controlli di `test_evaluation`) sia di quella a pesi casuali (con uno script temporaneo,
+  non nel repository; sulla 3070 è nei controlli). `evaluation_precision` valuta ogni
+  rete con la precisione con cui è stata addestrata e poi la ripristina.
 
 **La ResNet-18 fine-tunata** (dal 2026-12-21) usa la stessa procedura e lo
 stesso script, con `--architecture finetuned-resnet`. Le scelte sono quelle del
